@@ -1,14 +1,15 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "2.1",
-    "versionCode": 14,
+    "version": "2.2",
+    "versionCode": 15,
     "date": "2026-12-25",
-    "size": 17761171,
-    "url": "",
-    "sha256": "2129aae13cd3a3953c0576204695fb503d9b42ff37be497695ff8cf8be434ae5",
+    "size": 17777615,
+    "url": "https://github.com/Mus05/mouara/releases/download/v2.2/Mouara-2.2.apk",
+    "sha256": "4941e931e96857719f525fdb65f8598e599f03319021ea7894c384fb111b7de0",
     "notes": {
       "ms": [
+        "Update terus dari dalam app: Tetapan, Tentang, Semak kemas kini",
         "Video sampai 1080p terus dalam pemain",
         "Animasi baharu bila lagu disentuh",
         "Mix peribadi di Utama: Mix Harian, Teman Malam, Penemuan",
@@ -16,6 +17,7 @@
         "Halaman kekal di tempat yang sama bila kau kembali"
       ],
       "en": [
+        "Updates from inside the app: Settings, About, Check for updates",
         "Video up to 1080p right inside the player",
         "New animation when you tap a song",
         "Personal mixes on Home: Daily Mix, Night Companion, Discovery",

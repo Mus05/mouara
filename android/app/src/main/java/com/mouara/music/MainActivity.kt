@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
         watchDisplayPrefs()
         watchVideo()
         if (fresh) handle(intent)
+        if (fresh) offerUpdate()
         App.scope.launch {
             // A login that never fetched the account name (1.0 bug): fetch it now.
             if (Prefs.ytCookie.value.isNotBlank() && Prefs.ytName.value.isBlank()) {
@@ -80,6 +81,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
             YtMusicSync.maybeAutoSync()
+        }
+    }
+
+    /** Once a day, after the opening: a new version is offered once by itself, then waits in Settings. */
+    private fun offerUpdate() {
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(6000)
+            val r = com.mouara.music.core.Updater.autoCheck() ?: return@launch
+            // Never a sheet over the road, the player or something the user is in the middle of.
+            val busy = com.mouara.music.drive.Drive.open || Nav.playerOpen || com.mouara.music.playback.VideoMode.pip.value || com.mouara.music.ui.components.Overlay.entries.isNotEmpty()
+            if (busy) com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Mouara ${r.version} tersedia dalam Tetapan → Tentang", "Mouara ${r.version} is available in Settings → About"))
+            else com.mouara.music.ui.settings.updateSheet()
         }
     }
 

@@ -174,6 +174,9 @@ object Prefs {
     val lastBackup = long("last_backup", 0L)
     val firstRun = bool("first_run", true)
     val installedAt = long("installed_at", 0L)
+    val updateAuto = bool("update_auto", true)             // look for a new version once a day
+    val updateChecked = long("update_checked", 0L)
+    val updateSeen = int("update_seen", 0)                 // versionCode already offered by itself
 
     /** Preferences carried by a backup / QR transfer. Account secrets are deliberately left out. */
     val exportable: List<Pref<*>> by lazy {
@@ -188,7 +191,7 @@ object Prefs {
             appIcon, navLabels, cornerScale, glassLevel, motion, animatedBackground, highRefresh, introAnim, introSound,
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
-            widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes,
+            widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes, updateAuto,
         ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared
     }
 
@@ -196,7 +199,7 @@ object Prefs {
         listOf(
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
-            lastBackup, firstRun, installedAt, phoneScore,
+            lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen,
         ) + com.mouara.music.drive.DrivePrefs.privateToPhone
     }
 

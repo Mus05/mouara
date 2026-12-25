@@ -2,6 +2,7 @@
 <!-- Files shared through FileProvider (${applicationId}.files): backups and exported logs. -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="update" path="update/" />
     <external-files-path name="backups" path="backups/" />
     <files-path name="files" path="." />
 </paths>

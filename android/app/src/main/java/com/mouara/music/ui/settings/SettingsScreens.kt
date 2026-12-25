@@ -51,6 +51,7 @@ import com.mouara.music.backup.WifiShare
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Lang
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.Updater
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.lyrics.LyricsRepo
@@ -178,7 +179,8 @@ fun SettingsScreen() {
         item(key = "data") {
             SGroup {
                 SRow(R.drawable.ic_database, tr("Data", "Data"), tr("Muat turun, cache, sandaran, sejarah", "Downloads, cache, backup, history")) { Nav.push(Route.SettingsPage("data")) }
-                SRow(R.drawable.ic_info, tr("Tentang Mouara", "About Mouara"), tr("Versi, kemas kini, lesen", "Version, updates, licences"), divider = false) { Nav.push(Route.SettingsPage("about")) }
+                val update by Updater.state.collectAsState()
+                SRow(R.drawable.ic_info, tr("Tentang Mouara", "About Mouara"), if (Updater.pending(update) != null) UpdateText.row(update) else tr("Versi, kemas kini, lesen", "Version, updates, licences"), divider = false) { Nav.push(Route.SettingsPage("about")) }
             }
         }
     }
@@ -556,7 +558,9 @@ private fun AboutSettings() {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             SGroup {
-                SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), tr("Anda menggunakan versi terkini", "You're on the latest version")) { Overlay.toast(tr("Tiada kemas kini", "No updates")) }
+                val update by Updater.state.collectAsState()
+                SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
+                SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
                 SRow(R.drawable.ic_scroll_text, tr("Lesen sumber terbuka", "Open-source licences")) { Nav.push(Route.SettingsPage("licenses")) }
                 SRow(R.drawable.ic_octagon_exclamation_point, tr("Kongsi log ranap", "Share crash log"), if (CrashLog.read().isBlank()) tr("Tiada", "None") else null, divider = false) {
                     val log = CrashLog.read()
