@@ -1,14 +1,15 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "2.2",
-    "versionCode": 15,
+    "version": "2.2.1",
+    "versionCode": 16,
     "date": "2026-12-25",
-    "size": 17777615,
-    "url": "https://github.com/Mus05/mouara/releases/download/v2.2/Mouara-2.2.apk",
-    "sha256": "4941e931e96857719f525fdb65f8598e599f03319021ea7894c384fb111b7de0",
+    "size": 17777611,
+    "url": "https://github.com/Mus05/mouara/releases/download/v2.2.1/Mouara-2.2.1.apk",
+    "sha256": "e85eb963ba8bd43b3a2ac03707bfb67ba600f0a33354195e4d2c7c43a66fe6fa",
     "notes": {
       "ms": [
+        "2.2.1: versi kecil untuk memastikan update dari dalam app berjalan lancar",
         "Update terus dari dalam app: Tetapan, Tentang, Semak kemas kini",
         "Video sampai 1080p terus dalam pemain",
         "Animasi baharu bila lagu disentuh",
@@ -17,6 +18,7 @@
         "Halaman kekal di tempat yang sama bila kau kembali"
       ],
       "en": [
+        "2.2.1: a small release to make sure updating from inside the app works",
         "Updates from inside the app: Settings, About, Check for updates",
         "Video up to 1080p right inside the player",
         "New animation when you tap a song",
