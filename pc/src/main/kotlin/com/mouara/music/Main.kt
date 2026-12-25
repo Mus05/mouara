@@ -75,12 +75,13 @@ fun main() {
         val icon = rememberAppIconPainter()
 
         fun quit() {
-            MediaKeys.stop(); PlayerConn.shutdown()
+            MediaKeys.stop(); com.mouara.music.remote.RemoteServer.stop(); PlayerConn.shutdown()
             // A native browser window can keep the JVM alive; make sure Mouara really goes away.
             Thread { Thread.sleep(2500); Runtime.getRuntime().halt(0) }.apply { isDaemon = true }.start()
             exitApplication()
         }
 
+        LaunchedEffect(Unit) { com.mouara.music.core.Updater.quit = { quit() } }
         LaunchedEffect(mediaKeys) {
             if (mediaKeys) MediaKeys.start({ PlayerConn.toggle() }, { PlayerConn.next() }, { PlayerConn.prev() }, { PlayerConn.pause() })
             else MediaKeys.stop()
@@ -105,6 +106,7 @@ fun main() {
         )
 
         MiniPlayerWindow(onShowMain = { mainVisible = true })
+        com.mouara.music.ui.player.VideoWindowHost()
 
         val state = rememberWindowState(
             placement = if (Prefs.winMax.value) WindowPlacement.Maximized else WindowPlacement.Floating,
@@ -152,6 +154,15 @@ fun main() {
         ) {
             window.minimumSize = if (System.getProperty("mouara.script") != null) java.awt.Dimension(320, 300) else java.awt.Dimension(480, 560)
             LaunchedEffect(Unit) { DevHooks.start(window) }
+            LaunchedEffect(Unit) {
+                if (System.getProperty("mouara.script") != null) return@LaunchedEffect
+                kotlinx.coroutines.delay(6000)
+                val r = com.mouara.music.core.Updater.autoCheck() ?: return@LaunchedEffect
+                // Never a sheet over the player or something the user is in the middle of.
+                val overlay = com.mouara.music.ui.components.Overlay
+                if (Nav.playerOpen || com.mouara.music.ui.desk.Desk.open || overlay.entries.isNotEmpty()) overlay.toast(tr("Mouara ${r.version} tersedia dalam Tetapan → Tentang", "Mouara ${r.version} is available in Settings → About"))
+                else com.mouara.music.ui.settings.updateSheet()
+            }
             LaunchedEffect(mainVisible) { if (mainVisible) { window.toFront(); window.requestFocus() } }
             val lang by remember { androidx.compose.runtime.derivedStateOf { Nav.languageTick } }
             MouaraTheme {
@@ -164,6 +175,11 @@ fun main() {
                     ) {
                         CompositionLocalProvider(LocalConfiguration provides Configuration(maxWidth.value.toInt(), maxHeight.value.toInt())) {
                             MainShell()
+                            // Test scripts drive the app straight away, without the opening.
+                            var opening by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Prefs.introAnim.value && Nav.languageTick == 0 && (System.getProperty("mouara.script")?.startsWith("intro") ?: true)) }
+                            androidx.compose.animation.AnimatedVisibility(opening, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(420))) {
+                                com.mouara.music.ui.MouaraSplash { opening = false }
+                            }
                         }
                     }
                 }

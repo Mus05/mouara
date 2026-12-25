@@ -53,10 +53,16 @@ class MouaraPlayerConfigRepository(private val store: KeyValueStore) : PlayerCon
     }
 }
 
-enum class StreamQuality(val label: String, val audio: AudioQuality) {
-    Best("Best", AudioQuality.HIGH),
-    Auto("Automatic", AudioQuality.AUTO),
-    DataSaver("Data saver", AudioQuality.LOW),
+/** What to ask YouTube for. The numbers are what it usually serves; the player shows what really arrived. */
+enum class StreamQuality(val audio: AudioQuality) {
+    /** 256 kbps, only given to YouTube Premium accounts; everybody else gets [Best]. */
+    Max(AudioQuality.HIGH),
+    /** Opus, about 160 kbps. */
+    Best(AudioQuality.HIGH),
+    /** AAC, about 128 kbps. */
+    Balanced(AudioQuality.MP4),
+    /** About 50 kbps. */
+    DataSaver(AudioQuality.LOW),
 }
 
 /** A resolved, playable stream plus everything the data source needs to read it safely. */
@@ -74,10 +80,6 @@ data class ResolvedStream(
     val expiresAtMs: Long,
     val chunkSize: Long,
     val client: String,
-    val videoUrl: String? = null,
-    val videoMime: String? = null,
-    val videoHeight: Int? = null,
-    val videoContentLength: Long? = null,
 ) {
     /** "Opus · 135 kbps" style badge shown under the progress bar. */
     val badge: String
@@ -123,32 +125,51 @@ object Streams {
 
     fun clearAll() = synchronized(cache) { cache.clear() }
 
-    suspend fun resolve(videoId: String, quality: StreamQuality = StreamQuality.Best, wantVideo: Boolean = false, maxHeight: Int? = null): ResolvedStream {
-        val key = "$videoId|${quality.name}|$wantVideo|$maxHeight"
-        val now = Clock.System.now().toEpochMilliseconds()
-        synchronized(cache) { cache[key]?.takeIf { it.expiresAtMs - 30_000 > now }?.let { return it } }
+    /** A stream that was already looked up and is still valid. */
+    fun peek(videoId: String, quality: StreamQuality): ResolvedStream? = fresh("$videoId|${quality.name}")
+
+    private fun fresh(key: String): ResolvedStream? =
+        synchronized(cache) { cache[key]?.takeIf { it.expiresAtMs - 30_000 > Clock.System.now().toEpochMilliseconds() } }
+
+    private suspend fun cached(key: String, get: suspend () -> ExtractedStream?): ResolvedStream {
+        fresh(key)?.let { return it }
         return mutex.withLock {
-            synchronized(cache) { cache[key]?.takeIf { it.expiresAtMs - 30_000 > now }?.let { return it } }
-            val stream = extractOnce(videoId, quality, wantVideo, maxHeight, progressive = false)
-                ?: extractOnce(videoId, quality, wantVideo, maxHeight, progressive = true)
-                ?: throw YtException("No playable stream for $videoId")
-            val resolved = stream.toResolved()
+            fresh(key)?.let { return it }
+            val resolved = (get() ?: throw YtException("No playable stream for ${key.substringBefore('|')}")).toResolved()
             synchronized(cache) {
                 cache[key] = resolved
-                while (cache.size > 48) cache.remove(cache.keys.first())
+                while (cache.size > 64) cache.remove(cache.keys.first())
             }
             resolved
         }
     }
 
-    private suspend fun extractOnce(videoId: String, quality: StreamQuality, wantVideo: Boolean, maxHeight: Int?, progressive: Boolean): ExtractedStream? {
-        val hints = ContentHints(wantVideo = wantVideo, maxVideoHeight = maxHeight)
+    suspend fun resolve(videoId: String, quality: StreamQuality = StreamQuality.Best): ResolvedStream = cached("$videoId|${quality.name}") {
+        val premium = if (quality == StreamQuality.Max && YouTube.signedIn) extractOnce(videoId, quality, progressive = false, premium = true) else null
+        premium ?: extractOnce(videoId, quality, progressive = false) ?: extractOnce(videoId, quality, progressive = true)
+    }
+
+    /**
+     * The picture: one plain MP4 (H.264, 360p), the only kind YouTube hands to other apps in full. It is small, every
+     * phone decodes it in hardware, and it seeks well. Sharper pictures are only for YouTube's own player.
+     */
+    suspend fun resolveVideo(videoId: String): ResolvedStream = cached("$videoId|video") {
+        val hints = ContentHints(playbackClientOverrideId = "IOS_PRODUCER")
+            .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true, allowProgressive = true)
+        extract(videoId, hints, AudioQuality.HIGH)?.takeIf { it.mimeType?.startsWith("video/") == true }
+    }
+
+    private suspend fun extractOnce(videoId: String, quality: StreamQuality, progressive: Boolean, premium: Boolean = false): ExtractedStream? {
+        val hints = ContentHints().withPremium(premium)
             .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true, allowProgressive = progressive)
-        return runCatching { extractor.extract(videoId = videoId, hints = hints, audioQuality = quality.audio) }
-            .onFailure { log("Streams", "extract failed ($videoId, progressive=$progressive): ${it::class.simpleName} ${it.message}") }
+        return extract(videoId, hints, quality.audio)
+    }
+
+    private suspend fun extract(videoId: String, hints: ContentHints, audio: AudioQuality): ExtractedStream? =
+        runCatching { extractor.extract(videoId = videoId, hints = hints, audioQuality = audio) }
+            .onFailure { log("Streams", "extract failed ($videoId): ${it::class.simpleName} ${it.message}") }
             .getOrNull()
             ?.takeIf { it.audioUrl.startsWith("http") && it.sabrBootstrap == null }
-    }
 
     private fun ExtractedStream.toResolved(): ResolvedStream {
         val expires = expiresAt?.toEpochMilliseconds() ?: (Clock.System.now().toEpochMilliseconds() + 5 * 3600_000L)
@@ -168,10 +189,6 @@ object Streams {
             expiresAtMs = expires,
             chunkSize = chunk,
             client = clientName,
-            videoUrl = videoUrl?.takeIf { it != audioUrl },
-            videoMime = videoMimeType,
-            videoHeight = videoHeight,
-            videoContentLength = videoContentLengthBytes,
         )
     }
 }

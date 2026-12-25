@@ -141,11 +141,21 @@ fun LiquidBottomTabs(
                 }
         }
         LaunchedEffect(dampedDragAnimation) {
+            var last = currentIndex
             snapshotFlow { currentIndex }
                 .drop(1)
                 .collectLatest { index ->
+                    // The whole bar leans a little toward the new tab and springs back (Mouara 1.7.2).
+                    val dir = (index - last).sign.toFloat() * (if (isLtr) 1f else -1f)
+                    last = index
+                    animationScope.launch {
+                        offsetAnimation.snapTo(dir * constraints.maxWidth * 0.45f)
+                        offsetAnimation.animateTo(0f, spring(0.42f, 260f, 0.5f))
+                    }
                     dampedDragAnimation.animateToValue(index.toFloat())
-                    onTabSelected(index)
+                    // Only what was chosen here, by dragging. A change that came from outside (a tap) is already known;
+                    // reporting it back counted as a second tap on the same tab, which closes its open page.
+                    if (index != selectedTabIndex()) onTabSelected(index)
                 }
         }
 

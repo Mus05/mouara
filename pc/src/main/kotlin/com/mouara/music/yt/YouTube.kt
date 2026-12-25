@@ -146,6 +146,9 @@ object YouTube {
             parseNext(j)
         }
 
+    /** Raw answer for one song, for [Videos]. */
+    internal suspend fun nextJson(videoId: String): JsonElement = withContext(Dispatchers.IO) { call { it.next(client, videoId = videoId) } }
+
     /** Endless radio seeded from a song (YouTube Music "Start radio"). */
     suspend fun radio(videoId: String): NextResult = next(videoId, playlistId = "RDAMVM$videoId", params = "wAEB")
 

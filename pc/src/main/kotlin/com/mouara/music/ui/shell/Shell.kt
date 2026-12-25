@@ -1,5 +1,12 @@
 package com.mouara.music.ui.shell
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.Velocity
 import com.mouara.music.ui.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -52,6 +59,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -85,6 +94,8 @@ import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.glass.kit.LiquidBottomTab
 import com.mouara.music.ui.glass.kit.LiquidBottomTabs
 import com.mouara.music.ui.nav.Nav
+import com.mouara.music.ui.alive.TapFxHost
+import com.mouara.music.ui.alive.watchFinger
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.nav.Tab
 import com.mouara.music.ui.player.NowPlayingScreen
@@ -94,11 +105,16 @@ import com.mouara.music.ui.theme.M
 /** Space screens must leave at the bottom for the floating chrome. */
 val LocalChromePadding = compositionLocalOf { 160.dp }
 
-/** True in landscape / wide windows, where the navigation moves into a side rail. */
+/** True in landscape / wide windows, where the floating chrome sits in a single row. */
 val LocalWide = compositionLocalOf { false }
 
 object Chrome {
+    /** Settled state (compact chrome). Setting it springs [progress] there. */
     var collapsed by mutableStateOf(false)
+    /** 0 = full chrome … 1 = compact. Follows the scroll continuously, then springs to the nearest end. */
+    val progress = androidx.compose.animation.core.Animatable(0f)
+    /** Short-lived squash/stretch driven by scroll speed, so the floating bar feels liquid while you scroll. */
+    val kick = androidx.compose.animation.core.Animatable(0f)
 }
 
 private val tabs = listOf(Tab.Home, Tab.Explore, Tab.Radio, Tab.Library)
@@ -123,7 +139,7 @@ fun tabLabel(t: Tab) = when (t) {
 fun MainShell() {
     val c = M.c
     val conf = LocalConfiguration.current
-    // Three layouts: desktop (sidebar + player bar), rail (medium landscape windows) and phone (narrow).
+    // Three layouts: desktop (sidebar + player bar), a single row of chrome (medium landscape windows) and phone (narrow).
     val desktop = conf.screenWidthDp >= 900 && conf.screenHeightDp >= 520
     val wide = desktop || (conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560)
     val song by NowPlaying.song.collectAsState()
@@ -140,18 +156,39 @@ fun MainShell() {
 
     BackHandler(enabled = Nav.depth > 1 || Nav.playerOpen || Nav.tab != Tab.Home) { Nav.pop() }
 
-    val scrollWatcher = remember {
+    val chromeScope = rememberCoroutineScope()
+    val travel = with(LocalDensity.current) { 110.dp.toPx() }
+    // Settled state changes (scroll end, buttons) spring the chrome there.
+    LaunchedEffect(Chrome.collapsed) {
+        Chrome.progress.animateTo(if (Chrome.collapsed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 320f))
+    }
+    val scrollWatcher = remember(travel) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed.y < -18f && !Chrome.collapsed) Chrome.collapsed = true
-                else if (consumed.y > 18f && Chrome.collapsed) Chrome.collapsed = false
+                if (consumed.y == 0f) return Offset.Zero
+                if (NowPlaying.song.value == null) return Offset.Zero
+                // The chrome follows the content: shrinking as you scroll down, growing back as you scroll up.
+                val next = (Chrome.progress.value - consumed.y / travel).coerceIn(0f, 1f)
+                if (next != Chrome.progress.value) chromeScope.launch { Chrome.progress.snapTo(next) }
+                val k = (Chrome.kick.value + consumed.y / (travel * 18f)).coerceIn(-0.05f, 0.05f)
+                chromeScope.launch {
+                    Chrome.kick.snapTo(k)
+                    Chrome.kick.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = 210f))
+                }
                 return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val target = Chrome.progress.value > 0.5f
+                if (target == Chrome.collapsed) Chrome.progress.animateTo(if (target) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 320f))
+                else Chrome.collapsed = target
+                return Velocity.Zero
             }
         }
     }
 
     CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad) {
-        Box(Modifier.fillMaxSize().background(c.bg)) {
+        Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
             // Everything the overlays (menus, sheets) may refract.
             Box(Modifier.fillMaxSize().layerBackdrop(rootBackdrop)) {
                 Row(Modifier.fillMaxSize()) {
@@ -171,8 +208,11 @@ fun MainShell() {
             }
             CompositionLocalProvider(LocalBackdrop provides rootBackdrop) {
                 PlayerHost()
+                com.mouara.music.ui.alive.RecapHost()
+                com.mouara.music.ui.desk.DeskHost()
                 OverlayHost()
             }
+            TapFxHost()
         }
     }
 }
@@ -180,6 +220,14 @@ fun MainShell() {
 @Composable
 private fun ScreenHost() {
     val holder = rememberSaveableStateHolder()
+    // Pages still open keep their place; a page that was closed forgets it, so opening it anew starts at the top.
+    val open = Nav.openPages()
+    val known = remember { mutableSetOf<String>() }
+    LaunchedEffect(open) {
+        kotlinx.coroutines.delay(700) // after the closing animation
+        (known - open).forEach { holder.removeState(it) }
+        known.clear(); known.addAll(open)
+    }
     AnimatedContent(
         targetState = Triple(Nav.tab, Nav.current, Nav.depth),
         transitionSpec = {
@@ -193,7 +241,7 @@ private fun ScreenHost() {
         },
         label = "screens",
     ) { (tab, route, depth) ->
-        holder.SaveableStateProvider("${tab.name}/$depth/${route.hashCode()}") {
+        holder.SaveableStateProvider(Nav.pageKey(tab, depth, route)) {
             Box(Modifier.fillMaxSize().background(M.c.bg)) { RouteContent(route) }
         }
     }
@@ -202,20 +250,21 @@ private fun ScreenHost() {
 @Composable
 private fun PhoneChrome(hasSong: Boolean) {
     val c = M.c
-    val collapsed = Chrome.collapsed && hasSong
     Box(Modifier.fillMaxSize()) {
         // Soft fade so content does not collide with the floating chrome.
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.55f else 0.35f)))),
         )
-        AnimatedContent(
-            collapsed,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp).widthIn(max = 620.dp),
-            transitionSpec = { (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith (fadeOut(tween(150)) + scaleOut(targetScale = 0.96f)) },
-            label = "chrome",
-        ) { small ->
-            if (!small) Column {
+        // Both layouts morph into each other from one progress value (scroll-linked), instead of a hard swap.
+        val p = Chrome.progress
+        val showFull by remember(hasSong) { derivedStateOf { !hasSong || p.value < 0.995f } }
+        val showSmall by remember(hasSong) { derivedStateOf { hasSong && p.value > 0.005f } }
+        val q = { if (hasSong) p.value else 0f }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp).widthIn(max = 620.dp).graphicsLayer { jelly() }) {
+            if (showFull) Column(
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { fullLayer(q()) },
+            ) {
                 if (hasSong) {
                     MiniPlayer(Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
@@ -225,7 +274,11 @@ private fun PhoneChrome(hasSong: Boolean) {
                     Spacer(Modifier.width(10.dp))
                     SearchCircle()
                 }
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
+            }
+            if (showSmall) Row(
+                Modifier.align(Alignment.BottomCenter).graphicsLayer { smallLayer(q()) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 24.dp, tint = c.accent)
                 Spacer(Modifier.width(10.dp))
                 MiniPlayer(Modifier.weight(1f), compact = true)
@@ -263,7 +316,7 @@ private fun TabBar(modifier: Modifier = Modifier) {
     ) {
         tabs.forEachIndexed { i, t ->
             LiquidBottomTab({ Nav.select(t) }) {
-                Icon(painterResource(tabIcon(t, i == selected)), tabLabel(t), tint = c.text, modifier = Modifier.size(24.dp))
+                TabIcon(tabIcon(t, i == selected), tabLabel(t), c.text, i == selected)
                 if (labels) Text(tabLabel(t), style = M.t.caption2.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
             }
         }
@@ -277,30 +330,69 @@ private fun TabBar(modifier: Modifier = Modifier) {
 @Composable
 private fun WideChrome(hasSong: Boolean) {
     val c = M.c
-    val collapsed = Chrome.collapsed && hasSong
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.55f else 0.35f)))),
         )
-        AnimatedContent(
-            collapsed,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp).fillMaxWidth(),
-            transitionSpec = { (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith (fadeOut(tween(150)) + scaleOut(targetScale = 0.96f)) },
-            label = "chrome-wide",
-        ) { small ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (!small) TabBar(Modifier.weight(1f, fill = false).widthIn(max = 460.dp))
-                else GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 24.dp, tint = c.accent)
+        // Same scroll-linked morph and jelly as portrait, laid out in one row.
+        val p = Chrome.progress
+        val showFull by remember(hasSong) { derivedStateOf { !hasSong || p.value < 0.995f } }
+        val showSmall by remember(hasSong) { derivedStateOf { hasSong && p.value > 0.005f } }
+        val q = { if (hasSong) p.value else 0f }
+        Box(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp).fillMaxWidth()
+                .graphicsLayer { jelly() },
+        ) {
+            if (showFull) Row(
+                Modifier.fillMaxWidth().align(Alignment.BottomCenter).graphicsLayer { fullLayer(q()) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                TabBar(Modifier.weight(1f, fill = false).widthIn(max = 460.dp))
                 if (hasSong) {
                     Spacer(Modifier.width(10.dp))
-                    MiniPlayer(Modifier.weight(1f).widthIn(max = if (small) 620.dp else 460.dp), compact = small)
+                    MiniPlayer(Modifier.weight(1f).widthIn(max = 460.dp))
                 }
+                Spacer(Modifier.width(10.dp))
+                SearchCircle()
+            }
+            if (showSmall) Row(
+                Modifier.fillMaxWidth().align(Alignment.BottomCenter).graphicsLayer { smallLayer(q()) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 24.dp, tint = c.accent)
+                Spacer(Modifier.width(10.dp))
+                MiniPlayer(Modifier.weight(1f).widthIn(max = 620.dp), compact = true)
                 Spacer(Modifier.width(10.dp))
                 SearchCircle()
             }
         }
     }
+}
+
+/** Full chrome fading/shrinking away as [v] goes 0 → 1. */
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.fullLayer(v: Float) {
+    alpha = (1f - v * 1.5f).coerceIn(0f, 1f)
+    scaleX = 1f - 0.07f * v; scaleY = scaleX
+    translationY = v * 26.dp.toPx()
+    transformOrigin = TransformOrigin(0.5f, 1f)
+}
+
+/** Compact chrome growing in as [v] goes 0 → 1. */
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.smallLayer(v: Float) {
+    alpha = ((v - 0.3f) / 0.7f).coerceIn(0f, 1f)
+    scaleX = 0.9f + 0.1f * v; scaleY = scaleX
+    translationY = (1f - v) * 18.dp.toPx()
+    transformOrigin = TransformOrigin(0.5f, 1f)
+}
+
+/** Liquid squash-and-stretch from the scroll speed ([Chrome.kick]), anchored at the bottom. */
+private fun androidx.compose.ui.graphics.GraphicsLayerScope.jelly() {
+    val k = Chrome.kick.value
+    scaleY = 1f + k
+    scaleX = 1f - k * 0.45f
+    translationY = -k * 40f
+    transformOrigin = TransformOrigin(0.5f, 1f)
 }
 
 /** Floating glass mini player (art, title, like, play, next). Swipe sideways to skip, up to open. */
@@ -336,7 +428,9 @@ fun MiniPlayer(modifier: Modifier = Modifier, compact: Boolean = false) {
                 .clip(CircleShape).background(c.text.copy(alpha = 0.35f)),
         )
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(s.thumbnail, Modifier.size(if (compact) 44.dp else 48.dp), CircleShape, hdSize = 226)
+            Artwork(s.thumbnail, Modifier.size(if (compact) 44.dp else 48.dp).onGloballyPositioned { p ->
+                if (compact == (Chrome.progress.value > 0.5f)) com.mouara.music.ui.alive.TapFx.target = p.boundsInRoot().center
+            }, CircleShape, hdSize = 226)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -374,3 +468,19 @@ private fun PlayerHost() {
 /** Bottom padding every scrolling screen should add. */
 @Composable
 fun bottomPad(extra: Dp = 0.dp): PaddingValues = PaddingValues(bottom = LocalChromePadding.current + extra)
+
+/** Tab icon that pops (squash, then a springy overshoot) when its tab becomes selected. */
+@Composable
+private fun TabIcon(icon: Int, label: String, tint: Color, selected: Boolean) {
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            pop.snapTo(0.78f)
+            pop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 520f))
+        }
+    }
+    Icon(
+        painterResource(icon), label, tint = tint,
+        modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; translationY = (1f - pop.value) * 10f },
+    )
+}

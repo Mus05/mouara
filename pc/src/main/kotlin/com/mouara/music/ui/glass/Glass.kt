@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
@@ -92,7 +93,8 @@ fun Modifier.glass(
             .clip(shape)
             .background(solid)
             .then(if (tint.isSpecified) Modifier.background(tint.copy(alpha = tint.alpha * 0.6f)) else Modifier)
-            .border(0.6.dp, c.glassRim, shape)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.08f else 0.30f), 0.5f to Color.Transparent))
+            .border(0.8.dp, Brush.linearGradient(listOf(c.glassRim, c.glassRim.copy(alpha = c.glassRim.alpha * 0.15f), c.glassRim.copy(alpha = c.glassRim.alpha * 0.6f))), shape)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -102,12 +104,17 @@ fun Modifier.glass(
             blur(blur.toPx())
             if (level == GlassLevel.Full) {
                 val p = pressProgress()
-                lens(lens.toPx() * (1f + 0.3f * p), lensAmount.toPx() * (1f + 0.3f * p))
+                lens(lens.toPx() * (1f + 0.3f * p), lensAmount.toPx() * (1f + 0.3f * p), depthEffect = true, chromaticAberration = true)
             }
         },
         highlight = if (highlight) ({ Highlight.Default.copy(alpha = if (c.dark) 0.7f else 1f) }) else null,
         shadow = if (shadow) ({ Shadow(radius = 20.dp, color = Color.Black.copy(alpha = if (c.dark) 0.30f else 0.10f)) }) else null,
-        onDrawSurface = { drawRect(fill) },
+        onDrawSurface = {
+            drawRect(fill)
+            // Specular sheen across the upper half and a faint caustic at the bottom: the "wet" look of liquid glass.
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.10f else 0.24f), 0.48f to Color.Transparent))
+            drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.White.copy(alpha = if (c.dark) 0.05f else 0.10f)))
+        },
     )
 }
 
@@ -125,10 +132,14 @@ fun GlassIconButton(
 ) {
     val scope = rememberCoroutineScope()
     val hl = remember(scope) { InteractiveHighlight(scope) }
+    // Without real glass a button with its own surface (white icons over artwork) stays see-through instead of turning
+    // into an opaque white disc in the light theme.
+    val plain = surface.isSpecified && glassLevel() == GlassLevel.Frosted
     Box(
         modifier
             .size(size)
-            .glass(Capsule(), tint = surface, lens = 10.dp, lensAmount = 16.dp, pressProgress = { hl.pressProgress })
+            .then(if (plain) Modifier.clip(Capsule()).background(surface.copy(alpha = maxOf(surface.alpha, 0.16f))).border(0.8.dp, tint.copy(alpha = 0.22f), Capsule())
+                else Modifier.glass(Capsule(), tint = surface, lens = 10.dp, lensAmount = 16.dp, pressProgress = { hl.pressProgress }))
             .then(hl.modifier)
             .then(hl.gestureModifier)
             .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
@@ -167,7 +178,7 @@ fun GlassPill(
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
-    shape: Shape = com.kyant.shapes.RoundedRectangle(26.dp),
+    shape: Shape = com.kyant.shapes.RoundedRectangle(28.dp),
     tint: Color = Color.Unspecified,
     blur: Dp = 18.dp,
     content: @Composable BoxScope.() -> Unit,

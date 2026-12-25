@@ -50,6 +50,7 @@ object Backup {
         val b = Net.json.decodeFromString(BackupFile.serializer(), json)
         require(b.app == "Mouara" || b.app == "Muara") { tr("Bukan fail backup Mouara", "Not a Mouara backup") }
         Prefs.exportable.forEach { p -> b.prefs[p.key]?.let { p.setRaw(it) } }
+        com.mouara.music.playback.AudioFx.reload()
         Library.replaceAll(b.library)
         com.mouara.music.core.Lang.load()
         b.library.liked.size + b.library.playlists.size

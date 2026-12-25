@@ -118,7 +118,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val surface by NowPlaying.surface.collectAsState()
     val lightArt by NowPlaying.lightArt.collectAsState()
     val art by NowPlaying.art.collectAsState()
-    val video by NowPlaying.video.collectAsState()
+    val visual by Prefs.visualizer.flow.collectAsState()
+    val levels = rememberLevels(visual != "off" && bgMode == "flow")
     val ambient by Prefs.ambientMode.flow.collectAsState()
     val conf = LocalConfiguration.current
     val wide = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560
@@ -151,12 +152,12 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
                 bgMode == "solid" -> Box(Modifier.fillMaxSize().background(Color(surface)))
                 else -> {
-                    FlowBackground(palette, Color(surface), animate = animatedBg && motion == "full")
+                    FlowBackground(palette, Color(surface), animate = animatedBg && motion == "full") { levels.frame; levels.beat }
                     if (!lightArt || !immersive) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
                 }
             }
-            if (immersive && mode == Mode.Main) ImmersiveArt(s, video)
-            if (wide && immersiveStyle && mode == Mode.Main) ImmersiveArtWide(s, video)
+            if (immersive && mode == Mode.Main) ImmersiveArt(s)
+            if (wide && immersiveStyle && mode == Mode.Main) ImmersiveArtWide(s)
         }
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             if (wide) Box(Modifier.fillMaxSize()) {
@@ -168,7 +169,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             }
             else AnimatedContent(mode, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "mode") { m ->
                 when (m) {
-                    Mode.Main -> if (immersive) ImmersiveLayout(s, fg, dismissDrag) else CardLayout(s, fg, video, dismissDrag)
+                    Mode.Main -> if (immersive) ImmersiveLayout(s, fg, dismissDrag) else CardLayout(s, fg, dismissDrag)
                     Mode.Lyrics -> SubLayout(s, fg, dismissDrag) { LyricsView(fg, Modifier.weight(1f)) }
                     Mode.Queue -> SubLayout(s, fg, dismissDrag) { QueueView(fg, Modifier.weight(1f)) }
                 }
@@ -179,7 +180,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
 /** Landscape counterpart of [ImmersiveArt]: the artwork fills the left edge top to bottom and fades out to the right. */
 @Composable
-private fun ImmersiveArtWide(s: Song, video: Boolean) {
+private fun ImmersiveArtWide(s: Song) {
     Box(
         Modifier.fillMaxHeight().aspectRatio(1.12f)
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -198,7 +199,7 @@ private fun ImmersiveArtWide(s: Song, video: Boolean) {
 
 /** Full-bleed artwork (or the music video) fading into the flowing background. */
 @Composable
-private fun ImmersiveArt(s: Song, video: Boolean) {
+private fun ImmersiveArt(s: Song) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val h = maxWidth * 1.08f
         Box(
@@ -228,7 +229,6 @@ private fun Handle(fg: Color, modifier: Modifier = Modifier) {
 @Composable
 private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
     val name by NowPlaying.queueName.collectAsState()
-    val video by NowPlaying.video.collectAsState()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.fillMaxWidth().then(drag)) {
             Handle(Color.White)
@@ -241,7 +241,9 @@ private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
                 )
             }
         }
-        Spacer(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { swipeToSkip() })
+        Box(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { swipeToSkip() }) {
+            Visualizer(fg.copy(alpha = 0.9f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).padding(horizontal = 24.dp).padding(bottom = 6.dp))
+        }
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitleRow(s, fg)
             if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
@@ -254,12 +256,12 @@ private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
 }
 
 @Composable
-private fun CardLayout(s: Song, fg: Color, video: Boolean, drag: Modifier) {
+private fun CardLayout(s: Song, fg: Color, drag: Modifier) {
     val name by NowPlaying.queueName.collectAsState()
     val playing by NowPlaying.playing.collectAsState()
     val ambient by Prefs.ambientMode.flow.collectAsState()
     val accent by NowPlaying.accent.collectAsState()
-    val scale by animateFloatAsState(if (playing || video) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art")
+    val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art")
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 26.dp)) {
         Column(Modifier.fillMaxWidth().then(drag), horizontalAlignment = Alignment.CenterHorizontally) {
             Handle(fg)
@@ -323,13 +325,12 @@ private fun SubLayout(s: Song, fg: Color, drag: Modifier, content: @Composable C
  */
 @Composable
 private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersiveStyle: Boolean) {
-    val video by NowPlaying.video.collectAsState()
     val name by NowPlaying.queueName.collectAsState()
     val playing by NowPlaying.playing.collectAsState()
     val ambient by Prefs.ambientMode.flow.collectAsState()
     val accent by NowPlaying.accent.collectAsState()
     val cardStyle = !immersiveStyle
-    val scale by animateFloatAsState(if (playing || video) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art-wide")
+    val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art-wide")
     Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 8.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight().then(drag), contentAlignment = Alignment.Center) {
             when (mode) {
@@ -350,6 +351,7 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
                     }
                 }
             }
+            if (mode == Mode.Main) Visualizer(Color.White.copy(alpha = 0.85f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp))
         }
         Spacer(Modifier.width(28.dp))
         Column(Modifier.weight(1f).fillMaxHeight().widthIn(max = 520.dp)) {
@@ -466,8 +468,17 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
     if (!song.isLocal) MenuItem(tr("Kongsi saat ini", "Share this moment"), R.drawable.ic_users) {
         dismiss(); Actions.share("${song.title} — ${song.artistText}\n${Actions.link(song)}&t=${NowPlaying.position.value / 1000}s")
     }
+    MenuSection(tr("Paparan", "Display"))
+    if (!song.isLocal) {
+        val video by com.mouara.music.playback.VideoMode.state.collectAsState()
+        MenuItem(tr("Tonton video", "Watch video"), R.drawable.ic_clapperboard, value = if (video != com.mouara.music.playback.VideoMode.State.Off) tr("Hidup", "On") else null) { dismiss(); com.mouara.music.playback.VideoMode.toggle() }
+    }
+    MenuItem(tr("Mod meja", "Desk mode"), R.drawable.ic_clock, value = tr("Jam, piring hitam, lirik", "Clock, record, lyrics")) { dismiss(); com.mouara.music.ui.desk.Desk.open = true }
+    VisualiserItem()
+    MenuItem(tr("Mod ambien", "Ambient mode"), R.drawable.ic_moon, value = if (ambient) tr("Hidup", "On") else null) { Prefs.ambientMode.value = !ambient }
     MenuSection(tr("Bunyi", "Sound"))
-    MenuItem("Equalizer", R.drawable.ic_sliders_horizontal) { dismiss(); Nav.playerOpen = false; Nav.push(Route.Equalizer) }
+    MenuItem(tr("Kualiti", "Quality"), R.drawable.ic_gem, value = NowPlaying.badge.collectAsState().value.ifBlank { null }) { dismiss(); qualitySheet() }
+    MenuItem(tr("Studio bunyi", "Sound studio"), R.drawable.ic_sliders_horizontal) { dismiss(); Nav.playerOpen = false; Nav.push(Route.Equalizer) }
     MenuItem(tr("Gaya bunyi", "Sound style"), R.drawable.ic_sparkles, value = AudioFx.styleLabel(style)) { dismiss(); Actions.soundStyle() }
     MenuDivider()
     MenuItem(tr("Sumber lirik", "Lyrics source"), R.drawable.ic_message_square_text) { dismiss(); lyricsSourceSheet(song) }
@@ -475,6 +486,14 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
         dismiss(); PlayerConn.download(song); Overlay.toast(tr("Memuat turun…", "Downloading…"))
     }
     Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun VisualiserItem() {
+    val kind by Prefs.visualizer.flow.collectAsState()
+    MenuItem(tr("Visualiser", "Visualiser"), R.drawable.ic_audio_waveform, value = when (kind) { "off" -> tr("Mati", "Off"); "wave" -> tr("Gelombang", "Wave"); else -> tr("Bar", "Bars") }) {
+        Prefs.visualizer.value = when (kind) { "off" -> "bars"; "bars" -> "wave"; else -> "off" }
+    }
 }
 
 private fun lyricsSourceSheet(song: Song) = Overlay.sheet { dismiss ->

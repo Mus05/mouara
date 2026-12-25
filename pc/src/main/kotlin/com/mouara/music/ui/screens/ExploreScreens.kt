@@ -53,7 +53,7 @@ fun ExploreScreen() {
     val load = rememberLoad("explore") { YouTube.explore() }
     LargeTitleScreen(tr("Teroka", "Explore")) {
         when (val v = load.value) {
-            is Load.Loading -> item { Loading() }
+            is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { load.reload() } }
             is Load.Ok -> {
                 val shelves = v.value.shelves
@@ -142,7 +142,7 @@ fun RadioScreen() {
         }
         when (val v = moods.value) {
             is Load.Ok -> v.value.shelves.forEachIndexed { i, s -> shelf(s, "rm$i") }
-            is Load.Loading -> item { Loading() }
+            is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { moods.reload() } }
         }
     }
@@ -153,7 +153,7 @@ fun BrowseScreen(r: Route.Browse) {
     val load = rememberLoad("browse:${r.browseId}:${r.params}") { YouTube.browsePage(r.browseId, r.params) }
     LargeTitleScreen(r.title, actions = {}) {
         when (val v = load.value) {
-            is Load.Loading -> item { Loading() }
+            is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { load.reload() } }
             is Load.Ok -> {
                 if (v.value.shelves.isEmpty()) item { EmptyState(R.drawable.ic_layout_grid, tr("Kosong", "Nothing here")) }

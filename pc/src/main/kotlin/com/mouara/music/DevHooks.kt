@@ -42,18 +42,35 @@ object DevHooks {
                     "spotify" -> Nav.push(Route.SpotifyLogin)
                     "identify" -> Nav.push(Route.Identify)
                     "stats" -> Nav.push(Route.Stats)
+                    "intro" -> {}
+                    "remote" -> Nav.push(Route.Remote)
+                    "control" -> Nav.push(Route.RemoteControl(com.mouara.music.remote.RemoteServer.link.value.orEmpty()))
+                    "serve" -> File(dir, "remote-link.txt").writeText(com.mouara.music.remote.RemoteServer.start().orEmpty())
+                    "desk" -> { com.mouara.music.core.Prefs.deskFace.value = arg.toIntOrNull() ?: 0; com.mouara.music.ui.desk.Desk.open = true }
+                    "recap" -> com.mouara.music.ui.alive.Recap.open = true
+                    "video" -> com.mouara.music.playback.VideoMode.toggle()
+                    "say" -> println("DevHooks: $arg video=${com.mouara.music.playback.VideoMode.state.value} clip=${com.mouara.music.playback.VideoMode.match.value?.videoId} ${com.mouara.music.playback.VideoMode.height.value}p engine=${PlayerConn.engine.positionMs} picture=${com.mouara.music.playback.VideoMode.pictureMs} silent=${PlayerConn.engine.silent} playing=${com.mouara.music.playback.NowPlaying.playing.value} song=${com.mouara.music.playback.NowPlaying.song.value?.title}")
+                    "toggle" -> PlayerConn.toggle()
+                    "next" -> PlayerConn.next()
+                    "touch" -> com.mouara.music.ui.alive.TapFx.touched(androidx.compose.ui.geometry.Offset(arg.substringBefore('x').toFloat(), arg.substringAfter('x').toFloat()))
+                    "scene" -> com.mouara.music.playback.AudioFx.setStyle(arg)
+                    "quality" -> com.mouara.music.ui.player.qualitySheet()
+                    "lang" -> { com.mouara.music.core.Lang.set(arg); App.applyLocale(); Nav.languageTick++ }
+                    "update" -> com.mouara.music.core.Updater.check()
                     "player" -> Nav.playerOpen = true
                     "lyrics" -> { Nav.playerOpen = true; Nav.queueOpen = false; Nav.lyricsOpen = true }
                     "queue" -> { Nav.playerOpen = true; Nav.lyricsOpen = false; Nav.queueOpen = true }
                     "back" -> if (!com.mouara.music.ui.BackDispatcher.back()) Nav.pop()
                     "recv" -> File(dir, "recv-link.txt").writeText(com.mouara.music.backup.WifiReceive.start().orEmpty())
                     "mini" -> com.mouara.music.core.Prefs.miniPlayer.value = arg != "off"
-                    // Real screen pixels of one of Mouara's own windows (needed for the embedded browser and the mini player).
+                    // One of Mouara's own windows, drawn by Windows into a picture (needed for the embedded browser and the mini
+                    // player). Never a copy of the screen: that would also catch whatever else the user has open there.
                     "winshot" -> {
-                        val w = java.awt.Window.getWindows().firstOrNull { it.isShowing && ((it as? java.awt.Frame)?.title ?: "").contains(arg.substringBefore('=')) } ?: window
-                        w.toFront(); delay(500)
-                        ImageIO.write(java.awt.Robot().createScreenCapture(w.bounds), "png", File(dir, arg.substringAfter('=') + ".png"))
-                        println("DevHooks: saved ${arg.substringAfter('=')}.png (screen ${w.bounds})")
+                        val w = java.awt.Window.getWindows().firstOrNull { it.isShowing && ((it as? java.awt.Frame)?.title ?: "").contains(arg.substringBefore('=')) }
+                        if (w == null) println("DevHooks: no such window") else {
+                            ImageIO.write(ownPixels(w), "png", File(dir, arg.substringAfter('=') + ".png"))
+                            println("DevHooks: saved ${arg.substringAfter('=')}.png (own window ${w.size})")
+                        }
                     }
                     "wait" -> delay(arg.toLongOrNull() ?: 1000)
                     "play" -> {
@@ -76,11 +93,8 @@ object DevHooks {
                         // Ask Skia for the frame it drew, so the window does not have to be brought to the front.
                         val frame = skiaLayer(window)?.screenshot()?.let { org.jetbrains.skia.Image.makeFromBitmap(it).encodeToData()?.bytes }
                         if (frame != null) out.writeBytes(frame)
-                        else {
-                            window.toFront(); delay(350)
-                            ImageIO.write(java.awt.Robot().createScreenCapture(window.bounds), "png", out)
-                        }
-                        println("DevHooks: saved $arg.png (${if (frame != null) "skia" else "screen"})")
+                        else ImageIO.write(ownPixels(window), "png", out)
+                        println("DevHooks: saved $arg.png (${if (frame != null) "skia" else "window"})")
                     }
                     "ico" -> IconFile.write(File(arg.replace('|', ':')))
                     "menu" -> com.mouara.music.playback.NowPlaying.song.value?.let { com.mouara.music.ui.components.Actions.songMenu(it) }
@@ -99,6 +113,23 @@ object DevHooks {
             }.onFailure { println("DevHooks: step $step failed: $it"); it.printStackTrace() }
             delay(450)
         }
+    }
+
+    /** PrintWindow with PW_RENDERFULLCONTENT: only this window's own pixels, even when it is covered. */
+    private fun ownPixels(w: java.awt.Window): java.awt.image.BufferedImage {
+        val hwnd = com.sun.jna.platform.win32.WinDef.HWND(com.sun.jna.Native.getWindowPointer(w))
+        val u = com.sun.jna.platform.win32.User32.INSTANCE; val g = com.sun.jna.platform.win32.GDI32.INSTANCE
+        val r = com.sun.jna.platform.win32.WinDef.RECT(); u.GetWindowRect(hwnd, r)
+        val width = r.right - r.left; val height = r.bottom - r.top
+        val screen = u.GetDC(null); val dc = g.CreateCompatibleDC(screen); val bmp = g.CreateCompatibleBitmap(screen, width, height)
+        val old = g.SelectObject(dc, bmp)
+        try {
+            u.PrintWindow(hwnd, dc, 2)
+            val info = com.sun.jna.platform.win32.WinGDI.BITMAPINFO().apply { bmiHeader.biWidth = width; bmiHeader.biHeight = -height; bmiHeader.biPlanes = 1; bmiHeader.biBitCount = 32 }
+            val mem = com.sun.jna.Memory(width * height * 4L)
+            g.GetDIBits(dc, bmp, 0, height, mem, info, 0)
+            return java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB).also { it.setRGB(0, 0, width, height, mem.getIntArray(0, width * height), 0, width) }
+        } finally { g.SelectObject(dc, old); g.DeleteObject(bmp); g.DeleteDC(dc); u.ReleaseDC(null, screen) }
     }
 
     private fun skiaLayer(c: java.awt.Component): org.jetbrains.skiko.SkiaLayer? {

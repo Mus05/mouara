@@ -216,14 +216,6 @@ object Library {
     fun clearHistory() = change { it.copy(history = emptyList()) }
 
     /** Streak of consecutive days (ending today or yesterday) with listening. */
-    fun streak(): Int {
-        val days = _data.value.stats.days
-        var n = 0
-        val c = java.util.Calendar.getInstance()
-        if (dayFmt.format(c.time) !in days) c.add(java.util.Calendar.DAY_OF_YEAR, -1)
-        while (dayFmt.format(c.time) in days) { n++; c.add(java.util.Calendar.DAY_OF_YEAR, -1) }
-        return n
-    }
 
     // ---------------------------------------------------------------- searches
     fun addSearch(q: String) {

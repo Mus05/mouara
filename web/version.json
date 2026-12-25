@@ -29,11 +29,27 @@
     }
   },
   "windows": {
-    "version": "1.0.3",
-    "date": "2026-12-07",
-    "size": 81981952,
-    "url": "",
-    "sha256": "58e6b4b07fc94784c51234b22cc3e2bab65cedb743fc060e75801f5a83bb5dda"
+    "version": "2.2.1",
+    "date": "2026-12-25",
+    "size": 82727424,
+    "url": "https://github.com/Mus05/mouara/releases/download/pc-v2.2.1/Mouara-2.2.1.exe",
+    "sha256": "ff7ccccc76c2b3ddf9ccc9fbb594a268ab5328a77a328e8fcdf9638c5149e7a2",
+    "notes": {
+      "ms": [
+        "Setaraf dengan Mouara Android 2.2.1",
+        "Studio Bunyi: equalizer 10 jalur dan 14 suasana",
+        "Video muzik dalam tetingkap sendiri",
+        "Telefon dan PC boleh saling mengawal melalui Wi-Fi",
+        "Update terus dari dalam app"
+      ],
+      "en": [
+        "On par with Mouara for Android 2.2.1",
+        "Sound studio: a 10-band equalizer and 14 scenes",
+        "Music videos in a window of their own",
+        "Phone and PC can control each other over Wi-Fi",
+        "Updates from inside the app"
+      ]
+    }
   },
   "car": {
     "version": "1.0.1",

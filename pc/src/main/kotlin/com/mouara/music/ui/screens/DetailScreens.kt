@@ -192,11 +192,9 @@ fun AlbumScreen(r: Route.AlbumPage) {
 fun PlaylistScreen(r: Route.PlaylistPage) {
     val load = rememberLoad("playlist:${r.id}") { YouTube.playlist(r.id) }
     val page = (load.value as? Load.Ok)?.value
-    var extra by remember(r.id) { mutableStateOf<List<Song>>(emptyList()) }
-    var cont by remember(r.id, page) { mutableStateOf(page?.continuation) }
     var busy by remember { mutableStateOf(false) }
     val p = page?.playlist ?: r.seed ?: Playlist(r.id, "")
-    val songs = page?.songs.orEmpty() + extra
+    val songs = page?.songs.orEmpty()
     CollectionScreen(
         title = p.title,
         art = p.thumbnail ?: songs.firstOrNull()?.thumbnail,
@@ -212,14 +210,14 @@ fun PlaylistScreen(r: Route.PlaylistPage) {
         onRetry = { load.reload() },
         footer = if (songs.isNotEmpty()) "${songs.size} " + tr("lagu", "songs") else null,
         onEndReached = {
-            val c = cont
+            val c = page?.continuation
             if (c != null && !busy) {
                 busy = true
                 kotlinx.coroutines.MainScope().launchSafe {
-                    val (more, next) = YouTube.playlistMore(c)
-                    extra = extra + more
-                    cont = next
-                    busy = false
+                    try {
+                        val (more, next) = YouTube.playlistMore(c)
+                        load.set(page.copy(songs = page.songs + more, continuation = next))
+                    } finally { busy = false }
                 }
             }
         },

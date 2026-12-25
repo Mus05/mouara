@@ -1,96 +1,201 @@
 package com.mouara.music.playback
 
+import com.mouara.music.core.Net
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.Serializable
 
-/** Equalizer and sound styles. On PC these drive Mouara's own [Dsp] instead of Android's audio effects. */
+@Serializable
+data class SavedEq(val name: String, val bands: List<Float>)
+
+/**
+ * The sound settings, from the UI to [SoundEngine]. The same engine and the same numbers as the phone
+ * app, so a backup sounds alike on both.
+ */
 object AudioFx {
-    /** Band centre frequencies in Hz, and the level range in millibels. */
-    val bands = MutableStateFlow(listOf(60, 230, 910, 3600, 14000))
-    val range = MutableStateFlow(-1500 to 1500)
-    val levels = MutableStateFlow(List(5) { 0 })
-    val available = MutableStateFlow(true)
+    val bands: List<Int> = EQ_BANDS.toList()
+    const val RANGE = 12f
+    /** The ten band levels in dB. */
+    val levels = MutableStateFlow(List(EQ_BANDS.size) { 0f })
+    val saved = MutableStateFlow<List<SavedEq>>(emptyList())
+    /** True while the "original" button is held. */
+    val bypass = MutableStateFlow(false)
 
-    /** Relative curves (-1..1) stretched over however many bands the phone has. */
-    val presets: Map<String, List<Float>> = linkedMapOf(
-        "Flat" to listOf(0f, 0f, 0f, 0f, 0f),
-        "Acoustic" to listOf(0.3f, 0.15f, 0.1f, 0.25f, 0.3f),
-        "Bass" to listOf(0.65f, 0.4f, 0f, -0.05f, 0f),
-        "Vocal" to listOf(-0.15f, 0.05f, 0.4f, 0.3f, 0.05f),
-        "Pop" to listOf(-0.05f, 0.25f, 0.35f, 0.15f, -0.05f),
-        "Rock" to listOf(0.4f, 0.2f, -0.1f, 0.2f, 0.4f),
-        "Electronic" to listOf(0.5f, 0.3f, 0f, 0.25f, 0.45f),
-        "Hip-Hop" to listOf(0.55f, 0.35f, 0f, 0.1f, 0.25f),
-        "Classical" to listOf(0.3f, 0.15f, -0.1f, 0.15f, 0.3f),
-        "Late Night" to listOf(0.1f, 0.05f, 0.15f, 0.1f, -0.1f),
-        "Treble" to listOf(-0.1f, -0.05f, 0.05f, 0.35f, 0.55f),
+    //                                  31   62  125  250  500   1k   2k   4k   8k  16k
+    val presets: Map<String, FloatArray> = linkedMapOf(
+        "Flat" to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        "Bass" to floatArrayOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f),
+        "Deep Bass" to floatArrayOf(9f, 7.5f, 4.5f, 1f, -1.5f, -1f, 0f, 1f, 2f, 2f),
+        "Less Bass" to floatArrayOf(-7f, -5f, -3.5f, -1.5f, 0f, 0f, 0f, 0f, 0f, 0f),
+        "Treble" to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0.5f, 2f, 3.5f, 5f, 6f),
+        "Vocal" to floatArrayOf(-3f, -2.5f, -1.5f, 1f, 3f, 4f, 3.5f, 2f, 0.5f, -0.5f),
+        "Pop" to floatArrayOf(-1f, 0.5f, 2f, 3f, 2.5f, 1f, 0f, 0.5f, 1.5f, 2f),
+        "Rock" to floatArrayOf(5f, 4f, 2.5f, 0.5f, -1.5f, -1f, 1f, 3f, 4f, 4.5f),
+        "Metal" to floatArrayOf(4f, 4.5f, 3f, -1f, -3f, -2f, 1.5f, 4f, 4.5f, 3.5f),
+        "Hip-Hop" to floatArrayOf(6f, 5.5f, 3f, 2f, -1f, -0.5f, 1f, 0.5f, 2f, 3f),
+        "R&B" to floatArrayOf(4f, 6f, 4.5f, 1f, -1.5f, -1f, 1.5f, 2f, 2.5f, 3f),
+        "Electronic" to floatArrayOf(5.5f, 5f, 2f, 0f, -2f, 1f, 1f, 2f, 4.5f, 5f),
+        "Dance" to floatArrayOf(6f, 6.5f, 3.5f, 0f, 1f, 2.5f, 3.5f, 3f, 2.5f, 1f),
+        "K-Pop" to floatArrayOf(3.5f, 4f, 2f, 0f, -0.5f, 1.5f, 3f, 3.5f, 3.5f, 4f),
+        "Ballad" to floatArrayOf(1f, 1.5f, 2f, 1.5f, 1f, 2f, 2.5f, 2f, 1.5f, 1.5f),
+        "Dangdut" to floatArrayOf(3f, 5.5f, 5f, 1.5f, -1f, 1f, 3f, 3f, 2f, 2f),
+        "Nasyid" to floatArrayOf(-2f, -1f, 1f, 2.5f, 3f, 3f, 2.5f, 2f, 2f, 1.5f),
+        "Jazz" to floatArrayOf(3f, 2.5f, 1f, 1.5f, -1f, -1f, 0f, 1.5f, 2.5f, 3f),
+        "Acoustic" to floatArrayOf(3.5f, 3.5f, 2.5f, 0.5f, 1f, 1f, 2.5f, 3f, 2.5f, 1.5f),
+        "Classical" to floatArrayOf(3.5f, 3f, 2f, 1.5f, -1f, -1f, 0f, 1.5f, 2.5f, 3f),
+        "Piano" to floatArrayOf(1.5f, 1f, 0f, 2f, 2.5f, 1f, 2.5f, 3.5f, 2.5f, 2.5f),
+        "Lo-Fi" to floatArrayOf(2f, 3f, 3.5f, 2f, 1f, 0f, -1.5f, -3f, -5f, -7f),
+        "Loudness" to floatArrayOf(6f, 4.5f, 1f, 0f, -1.5f, -1f, 0f, 0.5f, 4f, 5f),
+        "Podcast" to floatArrayOf(-8f, -5f, -1f, 1f, 2f, 3f, 3.5f, 2.5f, 0f, -2f),
+        "Small Speaker" to floatArrayOf(-6f, -3f, 4f, 4f, 2f, 0.5f, 1f, 2f, 3f, 2f),
+        "Earbuds" to floatArrayOf(5f, 4f, 2f, 0f, 0f, 0f, -1f, 1.5f, 2f, 3.5f),
+        "Car" to floatArrayOf(4f, 3.5f, -1.5f, -2.5f, 0f, 1.5f, 2.5f, 3f, 3f, 3.5f),
+        "Late Night" to floatArrayOf(-4f, -2f, 0f, 1.5f, 2f, 2f, 1.5f, 1f, 0f, -1f),
     )
-    val styles = listOf("Normal", "Warm", "Bright", "Spatial", "Night")
+
+    /** One tap for a whole sound: everything except the equalizer curve, which stays yours. */
+    class Scene(
+        val key: String, val icon: Int, val space: String = "off", val amount: Int = 0, val bass: Int = 0, val clarity: Int = 0,
+        val resonance: Int = 0, val width: Int = 0, val vocal: Int = 0, val orbit: Int = 0, val night: Int = 0,
+    )
+
+    val scenes = listOf(
+        Scene("Normal", com.mouara.music.R.drawable.ic_circle_dot),
+        Scene("Superb", com.mouara.music.R.drawable.ic_sparkles, "studio", 26, bass = 22, clarity = 38, resonance = 24, width = 24),
+        Scene("Spatial", com.mouara.music.R.drawable.ic_headphones, "dome", 78, bass = 15, clarity = 25, width = 30),
+        Scene("Cinema", com.mouara.music.R.drawable.ic_tv, "cinema", 70, bass = 45, clarity = 18, resonance = 15, width = 35),
+        Scene("Concert", com.mouara.music.R.drawable.ic_mic_vocal, "concert", 62, bass = 30, clarity = 20, resonance = 20, width = 25),
+        Scene("Stadium", com.mouara.music.R.drawable.ic_users, "stadium", 60, bass = 35, clarity = 25, width = 30),
+        Scene("Studio", com.mouara.music.R.drawable.ic_audio_waveform, "studio", 45, clarity = 30, resonance = 10),
+        Scene("Warm", com.mouara.music.R.drawable.ic_flame, "room", 18, bass = 25, resonance = 65),
+        Scene("Bright", com.mouara.music.R.drawable.ic_sun, clarity = 75, width = 15),
+        Scene("Bass", com.mouara.music.R.drawable.ic_speaker, bass = 85, resonance = 15),
+        Scene("Vocal", com.mouara.music.R.drawable.ic_mic, clarity = 25, vocal = 60),
+        Scene("Karaoke", com.mouara.music.R.drawable.ic_mic_off, "room", 25, vocal = -100),
+        Scene("Orbit", com.mouara.music.R.drawable.ic_orbit, "dome", 35, bass = 15, orbit = 55),
+        Scene("Night", com.mouara.music.R.drawable.ic_moon, resonance = 10, night = 80),
+    )
+
+    val spaceKeys = SPACES.map { it.key }
 
     fun presetLabel(k: String) = when (k) {
-        "Flat" -> tr("Rata", "Flat"); "Late Night" -> tr("Lewat malam", "Late Night"); "Classical" -> tr("Klasik", "Classical")
-        "Treble" -> tr("Treble", "Treble"); "Vocal" -> tr("Vokal", "Vocal"); "Custom" -> tr("Sendiri", "Custom"); else -> k
+        "Flat" -> tr("Rata", "Flat"); "Deep Bass" -> tr("Bass dalam", "Deep Bass"); "Less Bass" -> tr("Kurang bass", "Less Bass")
+        "Late Night" -> tr("Lewat malam", "Late Night"); "Classical" -> tr("Klasik", "Classical"); "Vocal" -> tr("Vokal", "Vocal")
+        "Ballad" -> tr("Balada", "Ballad"); "Acoustic" -> tr("Akustik", "Acoustic"); "Small Speaker" -> tr("Pembesar suara kecil", "Small speaker")
+        "Earbuds" -> tr("Fon telinga", "Earbuds"); "Car" -> tr("Kereta", "Car"); "Custom" -> tr("Sendiri", "Custom"); else -> k
     }
 
     fun styleLabel(k: String) = when (k) {
-        "Warm" -> tr("Hangat", "Warm"); "Bright" -> tr("Terang", "Bright"); "Spatial" -> tr("Ruang", "Spatial")
-        "Night" -> tr("Malam", "Night"); else -> k
+        "Normal" -> tr("Asal", "Original"); "Spatial" -> tr("Spatial 360", "Spatial 360"); "Cinema" -> tr("Pawagam", "Cinema"); "Concert" -> tr("Konsert", "Concert")
+        "Stadium" -> tr("Stadium", "Stadium"); "Warm" -> tr("Hangat", "Warm"); "Bright" -> tr("Terang", "Bright"); "Bass" -> tr("Bass padu", "Big bass")
+        "Vocal" -> tr("Vokal", "Vocal"); "Orbit" -> "8D"; "Night" -> tr("Malam", "Night"); "Custom" -> tr("Sendiri", "Custom"); else -> k
     }
 
-    private fun savedLevels(): List<Int> {
-        val n = bands.value.size
-        val raw = Prefs.eqBands.value.split(",").mapNotNull { it.toIntOrNull() }
-        return if (raw.size == n) raw else List(n) { 0 }
+    fun spaceLabel(k: String) = when (k) {
+        "off" -> tr("Tiada", "None"); "dome" -> tr("Kubah 360", "360 dome"); "studio" -> "Studio"; "room" -> tr("Bilik", "Room")
+        "cinema" -> tr("Pawagam", "Cinema"); "concert" -> tr("Konsert", "Concert hall"); else -> "Stadium"
     }
 
-    fun applyAll() {
-        levels.value = savedLevels()
-        applyStyle()
+    // ------------------------------------------------------------------ settings
+
+    private var loaded = false
+
+    fun load() {
+        if (loaded) return
+        loaded = true
+        reload()
     }
 
-    fun setEnabled(on: Boolean) { Prefs.eqEnabled.value = on; applyAll() }
-
-    fun setBand(i: Int, level: Int) {
-        val l = levels.value.toMutableList()
-        if (i !in l.indices) return
-        l[i] = level.coerceIn(range.value.first, range.value.second)
-        levels.value = l
-        Prefs.eqBands.value = l.joinToString(",")
-        Prefs.eqPreset.value = "Custom"
-        if (!Prefs.eqEnabled.value) Prefs.eqEnabled.value = true
-        applyStyle()
-    }
-
-    fun applyPreset(name: String) {
-        val p = presets[name] ?: return
-        val n = bands.value.size
-        val max = range.value.second
-        val l = List(n) { i ->
-            val x = if (n == 1) 0f else i * (p.size - 1f) / (n - 1f)
-            val a = p[x.toInt().coerceAtMost(p.size - 1)]
-            val b = p[(x.toInt() + 1).coerceAtMost(p.size - 1)]
-            ((a + (b - a) * (x - x.toInt())) * max).toInt()
+    /** Also after a backup was restored. */
+    fun reload() {
+        val raw = Prefs.eqBands10.value.split(",").mapNotNull { it.toFloatOrNull() }
+        levels.value = when {
+            raw.size == EQ_BANDS.size -> raw
+            // 1.x stored the phone's own bands (usually five) in hundredths of a dB: stretch them over ten.
+            else -> Prefs.eqBands.value.split(",").mapNotNull { it.toIntOrNull() }.takeIf { it.size in 3..20 }?.let { old ->
+                List(EQ_BANDS.size) { i ->
+                    val x = i * (old.size - 1f) / (EQ_BANDS.size - 1); val a = x.toInt(); val b = minOf(a + 1, old.size - 1)
+                    ((old[a] + (old[b] - old[a]) * (x - a)) / 100f).coerceIn(-RANGE, RANGE)
+                }
+            } ?: List(EQ_BANDS.size) { 0f }
         }
-        Prefs.eqBands.value = l.joinToString(",")
-        Prefs.eqPreset.value = name
-        Prefs.eqEnabled.value = name != "Flat"
-        applyAll()
+        saved.value = runCatching { Net.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(SavedEq.serializer()), Prefs.eqSaved.value) }.getOrDefault(emptyList())
+        apply()
     }
 
-    fun setStyle(s: String) { Prefs.soundStyle.value = s; applyStyle() }
-
-    private fun applyStyle() {
-        val s = Prefs.soundStyle.value
-        PlayerConn.engine.dsp.configure(
-            eqOn = Prefs.eqEnabled.value,
-            levels = levels.value,
-            bassStrength = if (s == "Warm") 450 else Prefs.bassBoost.value,
-            widthStrength = if (s == "Spatial") 850 else Prefs.virtualizer.value,
-            style = s,
+    fun apply() {
+        val eq = Prefs.eqEnabled.value
+        fun pct(v: Int, max: Float = 100f) = (v / max).coerceIn(-1f, 1f)
+        PlayerConn.engine.sound.target = SoundParams(
+            on = Prefs.fxOn.value && !bypass.value,
+            bands = if (eq) levels.value.toFloatArray() else FloatArray(EQ_BANDS.size),
+            bass = pct(Prefs.bassBoost.value, 1000f), width = pct(Prefs.virtualizer.value, 1000f),
+            clarity = pct(Prefs.fxClarity.value), resonance = pct(Prefs.fxResonance.value), vocal = pct(Prefs.fxVocal.value),
+            space = Prefs.fxSpace.value, spaceAmount = pct(Prefs.fxSpaceAmount.value), orbit = pct(Prefs.fxOrbit.value), night = pct(Prefs.fxNight.value),
+            // Windows does not say what is plugged in, so the user chooses in the sound studio.
+            headphones = Prefs.fxOutput.value == "head",
         )
     }
 
-    fun setBass(v: Int) { Prefs.bassBoost.value = v; applyStyle() }
-    fun setVirtualizer(v: Int) { Prefs.virtualizer.value = v; applyStyle() }
+    fun setEnabled(on: Boolean) { load(); Prefs.eqEnabled.value = on; apply() }
+    fun compare(original: Boolean) { bypass.value = original; apply() }
+
+    private fun store(l: List<Float>, preset: String) {
+        levels.value = l
+        Prefs.eqBands10.value = l.joinToString(",") { "%.1f".format(java.util.Locale.ROOT, it) }
+        Prefs.eqPreset.value = preset
+    }
+
+    fun setBand(i: Int, db: Float) {
+        load()
+        if (i !in levels.value.indices) return
+        store(levels.value.toMutableList().also { it[i] = db.coerceIn(-RANGE, RANGE) }, "Custom")
+        Prefs.eqEnabled.value = true
+        apply()
+    }
+
+    fun applyPreset(name: String) {
+        load()
+        val p = presets[name] ?: saved.value.firstOrNull { it.name == name }?.bands?.toFloatArray() ?: return
+        store(p.toList(), name)
+        Prefs.eqEnabled.value = name != "Flat"
+        apply()
+    }
+
+    fun savePreset(name: String) {
+        val n = name.trim().take(24)
+        if (n.isEmpty() || n in presets) return
+        writeSaved(saved.value.filterNot { it.name == n } + SavedEq(n, levels.value))
+        Prefs.eqPreset.value = n
+    }
+
+    fun deletePreset(name: String) { writeSaved(saved.value.filterNot { it.name == name }); if (Prefs.eqPreset.value == name) Prefs.eqPreset.value = "Custom" }
+
+    private fun writeSaved(l: List<SavedEq>) {
+        saved.value = l
+        Prefs.eqSaved.value = Net.json.encodeToString(kotlinx.serialization.builtins.ListSerializer(SavedEq.serializer()), l)
+    }
+
+    fun setStyle(key: String) {
+        val s = scenes.firstOrNull { it.key == key } ?: scenes[0]
+        Prefs.fxOn.value = true
+        Prefs.fxSpace.value = s.space; Prefs.fxSpaceAmount.value = s.amount
+        Prefs.bassBoost.value = s.bass * 10; Prefs.virtualizer.value = s.width * 10
+        Prefs.fxClarity.value = s.clarity; Prefs.fxResonance.value = s.resonance; Prefs.fxVocal.value = s.vocal
+        Prefs.fxOrbit.value = s.orbit; Prefs.fxNight.value = s.night
+        Prefs.soundStyle.value = s.key
+        apply()
+    }
+
+    /** A slider was moved by hand. */
+    fun tweaked() { Prefs.soundStyle.value = "Custom"; Prefs.fxOn.value = true; apply() }
+
+    fun setSpace(key: String) {
+        Prefs.fxSpace.value = key
+        if (key != "off" && Prefs.fxSpaceAmount.value < 10) Prefs.fxSpaceAmount.value = 60
+        tweaked()
+    }
+
+    fun resetAll() { applyPreset("Flat"); setStyle("Normal") }
 }

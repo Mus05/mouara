@@ -27,6 +27,10 @@ sealed interface Route {
     data object Login : Route
     data object Equalizer : Route
     data object SyncPc : Route
+    /** Pair devices: let this PC be controlled, or control another device. */
+    data object Remote : Route
+    /** The remote control for another device, reached at [link] (http://ip:port/?k=key). */
+    data class RemoteControl(val link: String) : Route
     data object Stats : Route
     data object SpotifyLogin : Route
     data object Spotify : Route
@@ -45,6 +49,11 @@ object Nav {
     /** Bumped when the current tab is tapped again: screens scroll to top. */
     var reselect by mutableStateOf(0)
         private set
+    /** Name under which a page's scroll position and other state are kept. */
+    fun pageKey(t: Tab, depth: Int, r: Route) = "${t.name}/$depth/${r.hashCode()}"
+    /** Every page that can still be returned to, in all tabs. */
+    fun openPages(): Set<String> = stacks.flatMap { (t, s) -> s.mapIndexed { i, r -> pageKey(t, i + 1, r) } }.toSet()
+
     /** Bumped when the language changes, so the whole UI is rebuilt with the new strings. */
     var languageTick by mutableStateOf(0)
     /** Direction of the last navigation, for the slide animation. */

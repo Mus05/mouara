@@ -179,16 +179,16 @@ object Actions {
     fun soundStyle() = Overlay.sheet { dismiss ->
         val cur by Prefs.soundStyle.flow.collectAsState()
         SheetTitle(tr("Gaya bunyi", "Sound style"))
-        AudioFx.styles.forEach { s -> MenuItem(AudioFx.styleLabel(s), if (s == cur) R.drawable.ic_check else null, tint = M.c.accent) { AudioFx.setStyle(s); dismiss() } }
+        AudioFx.scenes.forEach { s -> MenuItem(AudioFx.styleLabel(s.key), if (s.key == cur) R.drawable.ic_check else s.icon, tint = if (s.key == cur) M.c.accent else M.c.text2) { AudioFx.setStyle(s.key); dismiss() } }
         Spacer(Modifier.height(6.dp))
     }
 
     /** Renders a shareable poster (artwork, title, artist, current lyric line) into the Pictures folder. */
-    fun makePoster(song: Song) = scope.launch {
+    fun makePoster(song: Song, lyric: String = NowPlaying.currentLineText()) = scope.launch {
         val art = NowPlaying.art.value
         val f = withContext(Dispatchers.IO) {
             runCatching {
-                val png = Poster.render(song.title, song.artistText, art, NowPlaying.currentLineText(), NowPlaying.palette.value)
+                val png = Poster.render(song.title, song.artistText, art, lyric, NowPlaying.palette.value)
                 val dir = File(System.getProperty("user.home"), "Pictures/Mouara").apply { mkdirs() }
                 File(dir, "Mouara - ${song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(60)}.png").also { it.writeBytes(png) }
             }.getOrNull()

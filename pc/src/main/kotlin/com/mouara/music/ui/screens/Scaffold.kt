@@ -81,7 +81,10 @@ fun LargeTitleScreen(
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 } }
     val fade by animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
     val reselect = Nav.reselect
-    LaunchedEffect(reselect) { if (reselect > 0) state.animateScrollToItem(0) }
+    // Up only when the tab is tapped again while this page is on screen. (It used to run whenever a page came back
+    // after any such tap, which threw away the place you were at.)
+    val before = remember { reselect }
+    LaunchedEffect(reselect) { if (reselect != before) state.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = state,

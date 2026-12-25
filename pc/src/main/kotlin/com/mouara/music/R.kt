@@ -16,206 +16,235 @@ object R {
         const val ic_arrow_up = 6
         const val ic_arrow_up_down = 7
         const val ic_audio_lines = 8
-        const val ic_badge_check = 9
-        const val ic_ban = 10
-        const val ic_bell = 11
-        const val ic_bell_off = 12
-        const val ic_blend = 13
-        const val ic_bluetooth = 14
-        const val ic_calendar = 15
-        const val ic_camera = 16
-        const val ic_captions = 17
-        const val ic_cast = 18
-        const val ic_chart_column = 19
-        const val ic_chart_no_axes_column = 20
-        const val ic_check = 21
-        const val ic_chevron_down = 22
-        const val ic_chevron_left = 23
-        const val ic_chevron_right = 24
-        const val ic_chevron_up = 25
-        const val ic_circle_dot = 26
-        const val ic_circle_pause = 27
-        const val ic_circle_play = 28
-        const val ic_circle_question_mark = 29
-        const val ic_circle_user = 30
-        const val ic_clock = 31
-        const val ic_clock_arrow_down = 32
-        const val ic_cloud_download = 33
-        const val ic_cloud_upload = 34
-        const val ic_contrast = 35
-        const val ic_copy = 36
-        const val ic_crop = 37
-        const val ic_database = 38
-        const val ic_disc = 39
-        const val ic_disc_3 = 40
-        const val ic_disc_album = 41
-        const val ic_download = 42
-        const val ic_droplet = 43
-        const val ic_ellipsis = 44
-        const val ic_ellipsis_vertical = 45
-        const val ic_equal = 46
-        const val ic_external_link = 47
-        const val ic_eye_off = 48
-        const val ic_fast_forward = 49
-        const val ic_file_down = 50
-        const val ic_file_music = 51
-        const val ic_file_up = 52
-        const val ic_flame = 53
-        const val ic_folder = 54
-        const val ic_gauge = 55
-        const val ic_globe = 56
-        const val ic_grip_vertical = 57
-        const val ic_hand = 58
-        const val ic_headphones = 59
-        const val ic_heart = 60
-        const val ic_heart_off = 61
-        const val ic_hourglass = 62
-        const val ic_house = 63
-        const val ic_image = 64
-        const val ic_infinity = 65
-        const val ic_info = 66
-        const val ic_key_round = 67
-        const val ic_keyboard_music = 68
-        const val ic_languages = 69
-        const val ic_layers = 70
-        const val ic_layout_grid = 71
-        const val ic_library = 72
-        const val ic_link = 73
-        const val ic_list = 74
-        const val ic_list_clock = 75
-        const val ic_list_music = 76
-        const val ic_list_ordered = 77
-        const val ic_list_plus = 78
-        const val ic_list_restart = 79
-        const val ic_lock = 80
-        const val ic_lock_open = 81
-        const val ic_log_out = 82
-        const val ic_maximize_2 = 83
-        const val ic_message_square_quote = 84
-        const val ic_message_square_text = 85
-        const val ic_mic = 86
-        const val ic_mic_off = 87
-        const val ic_mic_vocal = 88
-        const val ic_minus = 89
-        const val ic_monitor_smartphone = 90
-        const val ic_moon = 91
-        const val ic_moon_star = 92
-        const val ic_mouse_pointer_click = 93
-        const val ic_move = 94
-        const val ic_octagon_exclamation_point = 95
-        const val ic_palette = 96
-        const val ic_panel_top = 97
-        const val ic_pencil = 98
-        const val ic_piano = 99
-        const val ic_play = 100
-        const val ic_plus = 101
-        const val ic_qr_code = 102
-        const val ic_radio = 103
-        const val ic_rectangle_horizontal = 104
-        const val ic_refresh_cw = 105
-        const val ic_repeat = 106
-        const val ic_repeat_1 = 107
-        const val ic_rewind = 108
-        const val ic_rotate_ccw = 109
-        const val ic_rotate_cw = 110
-        const val ic_scan = 111
-        const val ic_scan_line = 112
-        const val ic_scroll_text = 113
-        const val ic_search = 114
-        const val ic_send = 115
-        const val ic_settings = 116
-        const val ic_share = 117
-        const val ic_shield = 118
-        const val ic_shuffle = 119
-        const val ic_skip_back = 120
-        const val ic_skip_forward = 121
-        const val ic_sliders_horizontal = 122
-        const val ic_smartphone = 123
-        const val ic_sparkles = 124
-        const val ic_speaker = 125
-        const val ic_square_library = 126
-        const val ic_square_play = 127
-        const val ic_star = 128
-        const val ic_star_off = 129
-        const val ic_stat_mouara = 130
-        const val ic_sun = 131
-        const val ic_sun_moon = 132
-        const val ic_text_align_center = 133
-        const val ic_text_align_start = 134
-        const val ic_text_cursor_input = 135
-        const val ic_timer = 136
-        const val ic_timer_reset = 137
-        const val ic_trash = 138
-        const val ic_trending_up = 139
-        const val ic_tv = 140
-        const val ic_type = 141
-        const val ic_user = 142
-        const val ic_user_round = 143
-        const val ic_users = 144
-        const val ic_vibrate = 145
-        const val ic_video = 146
-        const val ic_volume = 147
-        const val ic_volume_1 = 148
-        const val ic_volume_2 = 149
-        const val ic_wand_sparkles = 150
-        const val ic_waves_horizontal = 151
-        const val ic_wifi = 152
-        const val ic_x = 153
-        const val ic_zap = 154
-        const val icon_bg_aurora = 155
-        const val icon_bg_midnight = 156
-        const val icon_bg_mouara = 157
-        const val icon_bg_ocean = 158
-        const val icon_bg_pearl = 159
-        const val icon_bg_sunset = 160
-        const val icon_fg_drop = 161
-        const val icon_fg_drop_color = 162
-        const val icon_fg_mono = 163
-        const val io_albums = 164
-        const val io_albums_outline = 165
-        const val io_grid = 166
-        const val io_grid_outline = 167
-        const val io_heart = 168
-        const val io_heart_outline = 169
-        const val io_home = 170
-        const val io_home_outline = 171
-        const val io_library = 172
-        const val io_library_outline = 173
-        const val io_musical_note = 174
-        const val io_musical_notes = 175
-        const val io_pause = 176
-        const val io_person_circle = 177
-        const val io_play = 178
-        const val io_play_back = 179
-        const val io_play_forward = 180
-        const val io_play_skip_back = 181
-        const val io_play_skip_forward = 182
-        const val io_radio = 183
-        const val io_radio_outline = 184
-        const val io_search = 185
-        const val io_search_outline = 186
-        const val io_sparkles = 187
-        const val io_star = 188
+        const val ic_audio_waveform = 9
+        const val ic_badge_check = 10
+        const val ic_ban = 11
+        const val ic_bed = 12
+        const val ic_bell = 13
+        const val ic_bell_off = 14
+        const val ic_blend = 15
+        const val ic_bluetooth = 16
+        const val ic_brain = 17
+        const val ic_briefcase = 18
+        const val ic_calendar = 19
+        const val ic_camera = 20
+        const val ic_captions = 21
+        const val ic_car = 22
+        const val ic_cast = 23
+        const val ic_chart_column = 24
+        const val ic_chart_no_axes_column = 25
+        const val ic_check = 26
+        const val ic_chevron_down = 27
+        const val ic_chevron_left = 28
+        const val ic_chevron_right = 29
+        const val ic_chevron_up = 30
+        const val ic_circle_dot = 31
+        const val ic_circle_pause = 32
+        const val ic_circle_play = 33
+        const val ic_circle_question_mark = 34
+        const val ic_circle_user = 35
+        const val ic_clapperboard = 36
+        const val ic_clock = 37
+        const val ic_clock_arrow_down = 38
+        const val ic_cloud_download = 39
+        const val ic_cloud_moon = 40
+        const val ic_cloud_rain = 41
+        const val ic_cloud_upload = 42
+        const val ic_coffee = 43
+        const val ic_columns_2 = 44
+        const val ic_contrast = 45
+        const val ic_copy = 46
+        const val ic_crop = 47
+        const val ic_database = 48
+        const val ic_disc = 49
+        const val ic_disc_3 = 50
+        const val ic_disc_album = 51
+        const val ic_download = 52
+        const val ic_droplet = 53
+        const val ic_dumbbell = 54
+        const val ic_ellipsis = 55
+        const val ic_ellipsis_vertical = 56
+        const val ic_equal = 57
+        const val ic_external_link = 58
+        const val ic_eye_off = 59
+        const val ic_fast_forward = 60
+        const val ic_file_down = 61
+        const val ic_file_music = 62
+        const val ic_file_up = 63
+        const val ic_flame = 64
+        const val ic_folder = 65
+        const val ic_gamepad_2 = 66
+        const val ic_gauge = 67
+        const val ic_gem = 68
+        const val ic_gift = 69
+        const val ic_globe = 70
+        const val ic_grip_vertical = 71
+        const val ic_guitar = 72
+        const val ic_hand = 73
+        const val ic_headphones = 74
+        const val ic_heart = 75
+        const val ic_heart_off = 76
+        const val ic_hourglass = 77
+        const val ic_house = 78
+        const val ic_image = 79
+        const val ic_infinity = 80
+        const val ic_info = 81
+        const val ic_key_round = 82
+        const val ic_keyboard_music = 83
+        const val ic_languages = 84
+        const val ic_layers = 85
+        const val ic_layout_grid = 86
+        const val ic_leaf = 87
+        const val ic_library = 88
+        const val ic_link = 89
+        const val ic_list = 90
+        const val ic_list_clock = 91
+        const val ic_list_music = 92
+        const val ic_list_ordered = 93
+        const val ic_list_plus = 94
+        const val ic_list_restart = 95
+        const val ic_lock = 96
+        const val ic_lock_open = 97
+        const val ic_log_out = 98
+        const val ic_map = 99
+        const val ic_map_pin = 100
+        const val ic_maximize = 101
+        const val ic_maximize_2 = 102
+        const val ic_message_square_quote = 103
+        const val ic_message_square_text = 104
+        const val ic_mic = 105
+        const val ic_mic_off = 106
+        const val ic_mic_vocal = 107
+        const val ic_minimize = 108
+        const val ic_minus = 109
+        const val ic_monitor_smartphone = 110
+        const val ic_moon = 111
+        const val ic_moon_star = 112
+        const val ic_mouse_pointer_click = 113
+        const val ic_move = 114
+        const val ic_navigation = 115
+        const val ic_octagon_exclamation_point = 116
+        const val ic_orbit = 117
+        const val ic_palette = 118
+        const val ic_panel_top = 119
+        const val ic_party_popper = 120
+        const val ic_pencil = 121
+        const val ic_piano = 122
+        const val ic_play = 123
+        const val ic_plus = 124
+        const val ic_qr_code = 125
+        const val ic_radio = 126
+        const val ic_radio_receiver = 127
+        const val ic_rectangle_horizontal = 128
+        const val ic_refresh_cw = 129
+        const val ic_repeat = 130
+        const val ic_repeat_1 = 131
+        const val ic_rewind = 132
+        const val ic_rotate_ccw = 133
+        const val ic_rotate_cw = 134
+        const val ic_route = 135
+        const val ic_scan = 136
+        const val ic_scan_line = 137
+        const val ic_scroll_text = 138
+        const val ic_search = 139
+        const val ic_send = 140
+        const val ic_settings = 141
+        const val ic_share = 142
+        const val ic_shield = 143
+        const val ic_shuffle = 144
+        const val ic_skip_back = 145
+        const val ic_skip_forward = 146
+        const val ic_sliders_horizontal = 147
+        const val ic_smartphone = 148
+        const val ic_sparkles = 149
+        const val ic_speaker = 150
+        const val ic_square_library = 151
+        const val ic_square_play = 152
+        const val ic_star = 153
+        const val ic_star_off = 154
+        const val ic_stat_mouara = 155
+        const val ic_sun = 156
+        const val ic_sun_moon = 157
+        const val ic_sunrise = 158
+        const val ic_sunset = 159
+        const val ic_tag = 160
+        const val ic_text_align_center = 161
+        const val ic_text_align_start = 162
+        const val ic_text_cursor_input = 163
+        const val ic_timer = 164
+        const val ic_timer_reset = 165
+        const val ic_trash = 166
+        const val ic_trending_up = 167
+        const val ic_trophy = 168
+        const val ic_tv = 169
+        const val ic_type = 170
+        const val ic_user = 171
+        const val ic_user_round = 172
+        const val ic_users = 173
+        const val ic_vibrate = 174
+        const val ic_video = 175
+        const val ic_volume = 176
+        const val ic_volume_1 = 177
+        const val ic_volume_2 = 178
+        const val ic_wand_sparkles = 179
+        const val ic_waves_horizontal = 180
+        const val ic_wifi = 181
+        const val ic_x = 182
+        const val ic_zap = 183
+        const val icon_bg_aurora = 184
+        const val icon_bg_midnight = 185
+        const val icon_bg_mouara = 186
+        const val icon_bg_ocean = 187
+        const val icon_bg_pearl = 188
+        const val icon_bg_sunset = 189
+        const val icon_fg_drop = 190
+        const val icon_fg_drop_color = 191
+        const val icon_fg_mono = 192
+        const val io_albums = 193
+        const val io_albums_outline = 194
+        const val io_grid = 195
+        const val io_grid_outline = 196
+        const val io_heart = 197
+        const val io_heart_outline = 198
+        const val io_home = 199
+        const val io_home_outline = 200
+        const val io_library = 201
+        const val io_library_outline = 202
+        const val io_musical_note = 203
+        const val io_musical_notes = 204
+        const val io_pause = 205
+        const val io_person_circle = 206
+        const val io_play = 207
+        const val io_play_back = 208
+        const val io_play_forward = 209
+        const val io_play_skip_back = 210
+        const val io_play_skip_forward = 211
+        const val io_radio = 212
+        const val io_radio_outline = 213
+        const val io_search = 214
+        const val io_search_outline = 215
+        const val io_sparkles = 216
+        const val io_star = 217
     }
 
     object font {
-        const val albert_sans = 189
-        const val arimo = 190
-        const val bricolage_grotesque = 191
-        const val caveat = 192
-        const val dm_sans = 193
-        const val figtree = 194
-        const val gelasio = 195
-        const val inter = 196
-        const val jetbrains_mono = 197
-        const val jost = 198
-        const val newsreader = 199
-        const val nunito = 200
-        const val nunito_sans = 201
-        const val playfair_display = 202
-        const val plus_jakarta_sans = 203
-        const val rubik = 204
-        const val space_grotesk = 205
+        const val albert_sans = 218
+        const val arimo = 219
+        const val bricolage_grotesque = 220
+        const val caveat = 221
+        const val dm_sans = 222
+        const val figtree = 223
+        const val gelasio = 224
+        const val inter = 225
+        const val jetbrains_mono = 226
+        const val jost = 227
+        const val newsreader = 228
+        const val nunito = 229
+        const val nunito_sans = 230
+        const val playfair_display = 231
+        const val plus_jakarta_sans = 232
+        const val rubik = 233
+        const val space_grotesk = 234
     }
 
     val paths: Array<String> = arrayOf(
@@ -228,15 +257,20 @@ object R {
         "drawable/ic_arrow_up.xml",
         "drawable/ic_arrow_up_down.xml",
         "drawable/ic_audio_lines.xml",
+        "drawable/ic_audio_waveform.xml",
         "drawable/ic_badge_check.xml",
         "drawable/ic_ban.xml",
+        "drawable/ic_bed.xml",
         "drawable/ic_bell.xml",
         "drawable/ic_bell_off.xml",
         "drawable/ic_blend.xml",
         "drawable/ic_bluetooth.xml",
+        "drawable/ic_brain.xml",
+        "drawable/ic_briefcase.xml",
         "drawable/ic_calendar.xml",
         "drawable/ic_camera.xml",
         "drawable/ic_captions.xml",
+        "drawable/ic_car.xml",
         "drawable/ic_cast.xml",
         "drawable/ic_chart_column.xml",
         "drawable/ic_chart_no_axes_column.xml",
@@ -250,10 +284,15 @@ object R {
         "drawable/ic_circle_play.xml",
         "drawable/ic_circle_question_mark.xml",
         "drawable/ic_circle_user.xml",
+        "drawable/ic_clapperboard.xml",
         "drawable/ic_clock.xml",
         "drawable/ic_clock_arrow_down.xml",
         "drawable/ic_cloud_download.xml",
+        "drawable/ic_cloud_moon.xml",
+        "drawable/ic_cloud_rain.xml",
         "drawable/ic_cloud_upload.xml",
+        "drawable/ic_coffee.xml",
+        "drawable/ic_columns_2.xml",
         "drawable/ic_contrast.xml",
         "drawable/ic_copy.xml",
         "drawable/ic_crop.xml",
@@ -263,6 +302,7 @@ object R {
         "drawable/ic_disc_album.xml",
         "drawable/ic_download.xml",
         "drawable/ic_droplet.xml",
+        "drawable/ic_dumbbell.xml",
         "drawable/ic_ellipsis.xml",
         "drawable/ic_ellipsis_vertical.xml",
         "drawable/ic_equal.xml",
@@ -274,9 +314,13 @@ object R {
         "drawable/ic_file_up.xml",
         "drawable/ic_flame.xml",
         "drawable/ic_folder.xml",
+        "drawable/ic_gamepad_2.xml",
         "drawable/ic_gauge.xml",
+        "drawable/ic_gem.xml",
+        "drawable/ic_gift.xml",
         "drawable/ic_globe.xml",
         "drawable/ic_grip_vertical.xml",
+        "drawable/ic_guitar.xml",
         "drawable/ic_hand.xml",
         "drawable/ic_headphones.xml",
         "drawable/ic_heart.xml",
@@ -291,6 +335,7 @@ object R {
         "drawable/ic_languages.xml",
         "drawable/ic_layers.xml",
         "drawable/ic_layout_grid.xml",
+        "drawable/ic_leaf.xml",
         "drawable/ic_library.xml",
         "drawable/ic_link.xml",
         "drawable/ic_list.xml",
@@ -302,27 +347,35 @@ object R {
         "drawable/ic_lock.xml",
         "drawable/ic_lock_open.xml",
         "drawable/ic_log_out.xml",
+        "drawable/ic_map.xml",
+        "drawable/ic_map_pin.xml",
+        "drawable/ic_maximize.xml",
         "drawable/ic_maximize_2.xml",
         "drawable/ic_message_square_quote.xml",
         "drawable/ic_message_square_text.xml",
         "drawable/ic_mic.xml",
         "drawable/ic_mic_off.xml",
         "drawable/ic_mic_vocal.xml",
+        "drawable/ic_minimize.xml",
         "drawable/ic_minus.xml",
         "drawable/ic_monitor_smartphone.xml",
         "drawable/ic_moon.xml",
         "drawable/ic_moon_star.xml",
         "drawable/ic_mouse_pointer_click.xml",
         "drawable/ic_move.xml",
+        "drawable/ic_navigation.xml",
         "drawable/ic_octagon_exclamation_point.xml",
+        "drawable/ic_orbit.xml",
         "drawable/ic_palette.xml",
         "drawable/ic_panel_top.xml",
+        "drawable/ic_party_popper.xml",
         "drawable/ic_pencil.xml",
         "drawable/ic_piano.xml",
         "drawable/ic_play.xml",
         "drawable/ic_plus.xml",
         "drawable/ic_qr_code.xml",
         "drawable/ic_radio.xml",
+        "drawable/ic_radio_receiver.xml",
         "drawable/ic_rectangle_horizontal.xml",
         "drawable/ic_refresh_cw.xml",
         "drawable/ic_repeat.xml",
@@ -330,6 +383,7 @@ object R {
         "drawable/ic_rewind.xml",
         "drawable/ic_rotate_ccw.xml",
         "drawable/ic_rotate_cw.xml",
+        "drawable/ic_route.xml",
         "drawable/ic_scan.xml",
         "drawable/ic_scan_line.xml",
         "drawable/ic_scroll_text.xml",
@@ -352,6 +406,9 @@ object R {
         "drawable/ic_stat_mouara.xml",
         "drawable/ic_sun.xml",
         "drawable/ic_sun_moon.xml",
+        "drawable/ic_sunrise.xml",
+        "drawable/ic_sunset.xml",
+        "drawable/ic_tag.xml",
         "drawable/ic_text_align_center.xml",
         "drawable/ic_text_align_start.xml",
         "drawable/ic_text_cursor_input.xml",
@@ -359,6 +416,7 @@ object R {
         "drawable/ic_timer_reset.xml",
         "drawable/ic_trash.xml",
         "drawable/ic_trending_up.xml",
+        "drawable/ic_trophy.xml",
         "drawable/ic_tv.xml",
         "drawable/ic_type.xml",
         "drawable/ic_user.xml",

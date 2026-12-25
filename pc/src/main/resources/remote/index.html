@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e12">
+<title>Mouara Remote</title>
+<style>
+  :root { --bg:#0e0e12; --text:#f5f5f7; --text2:#a0a0a8; --accent:#ff375f; --glass:rgba(255,255,255,.08); --rim:rgba(255,255,255,.14); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font-family:"Plus Jakarta Sans",-apple-system,"Segoe UI",Roboto,sans-serif; }
+  #bgart { position:fixed; inset:-10%; background-size:cover; background-position:center; filter:blur(60px) saturate(1.4); opacity:.55; transition:background-image .6s; z-index:-2; }
+  #scrim { position:fixed; inset:0; background:linear-gradient(180deg,rgba(14,14,18,.35),rgba(14,14,18,.92)); z-index:-1; }
+  main { max-width:560px; margin:0 auto; padding:max(16px,env(safe-area-inset-top)) 18px 40px; }
+  header { display:flex; align-items:center; gap:10px; color:var(--text2); font-size:13px; font-weight:600; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#30d158; box-shadow:0 0 10px #30d158; }
+  .dot.off { background:#ff453a; box-shadow:0 0 10px #ff453a; }
+  #art { width:min(78vw,360px); aspect-ratio:1; border-radius:18px; margin:22px auto 18px; display:block; object-fit:cover; background:var(--glass); box-shadow:0 30px 60px rgba(0,0,0,.45); }
+  h1 { font-size:24px; margin:0; letter-spacing:-.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row { display:flex; align-items:center; gap:12px; }
+  #artist { color:var(--text2); font-size:16px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lyric { min-height:22px; margin-top:10px; font-weight:700; opacity:.9; }
+  input[type=range] { width:100%; accent-color:var(--text); height:28px; }
+  .times { display:flex; justify-content:space-between; color:var(--text2); font-size:12px; font-variant-numeric:tabular-nums; margin-top:-4px; }
+  .controls { display:flex; justify-content:space-between; align-items:center; margin:14px 6px; }
+  button { border:0; background:none; color:var(--text); cursor:pointer; font:inherit; }
+  .ic { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; }
+  .ic svg { width:30px; height:30px; fill:currentColor; }
+  .play { width:78px; height:78px; border-radius:50%; background:var(--text); color:var(--bg); display:grid; place-items:center; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .play svg { width:36px; height:36px; fill:currentColor; }
+  .small svg { width:22px; height:22px; }
+  .on { color:var(--accent); }
+  .vol { display:flex; align-items:center; gap:10px; color:var(--text2); }
+  .card { background:var(--glass); border:1px solid var(--rim); border-radius:24px; backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); padding:6px; margin-top:20px; }
+  .tabs { display:flex; gap:6px; padding:4px; }
+  .tabs button { flex:1; padding:10px; border-radius:16px; color:var(--text2); font-weight:700; }
+  .tabs button.sel { background:rgba(255,255,255,.12); color:var(--text); }
+  .list { max-height:420px; overflow:auto; padding:4px; }
+  .item { display:flex; gap:12px; align-items:center; padding:8px; border-radius:14px; cursor:pointer; }
+  .item:hover { background:rgba(255,255,255,.06); }
+  .item img { width:46px; height:46px; border-radius:8px; object-fit:cover; background:var(--glass); }
+  .item .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .a { color:var(--text2); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item.cur .t { color:var(--accent); }
+  .grow { flex:1; min-width:0; }
+  #q { width:100%; padding:12px 14px; border-radius:14px; border:0; background:rgba(255,255,255,.1); color:var(--text); font:inherit; outline:none; margin:4px 0 6px; }
+  .empty { color:var(--text2); text-align:center; padding:24px; }
+</style>
+</head>
+<body>
+<div id="bgart"></div><div id="scrim"></div>
+<main>
+  <header><span id="dot" class="dot"></span><span id="dev">Mouara</span></header>
+  <img id="art" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+  <div class="row"><div class="grow"><h1 id="title">—</h1><div id="artist"></div></div>
+    <button class="ic small" id="like" title="Like"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.5 2.3 4.5 6 4.5c2.2 0 3.6 1.2 6 3.7 2.4-2.5 3.8-3.7 6-3.7 3.7 0 5.6 4 4 7.2C19.5 16.4 12 21 12 21z"/></svg></button></div>
+  <div id="lyric"></div>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+  <div class="controls">
+    <button class="ic small" id="shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6c-1.2 0-2.3.6-3 1.6l-4 5.8A5.6 5.6 0 0 1 2.8 18H2v-2.2h.8c1.2 0 2.3-.6 3-1.6l4-5.8A5.6 5.6 0 0 1 14.4 6H17V3zm0 10l4 4-4 4v-3h-2.6c-1.8 0-3.5-.9-4.6-2.4l-.7-1 1.4-2 1 1.4c.7 1 1.8 1.6 3 1.6H17v-2.6zM2 6h.8c1.8 0 3.5.9 4.6 2.4l.7 1-1.4 2-1-1.4c-.7-1-1.8-1.6-3-1.6H2V6z"/></svg></button>
+    <button class="ic" id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="play" id="toggle" title="Play/Pause"><svg viewBox="0 0 24 24" id="pp"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="ic" id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button class="ic small" id="repeat" title="Repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
+  </div>
+  <div class="vol"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4z"/></svg>
+    <input id="vol" type="range" min="0" max="100" value="50"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9H4zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></div>
+  <div class="card">
+    <div class="tabs"><button id="tq" class="sel">Up next</button><button id="ts">Search</button></div>
+    <div id="pq" class="list"></div>
+    <div id="ps" class="list" style="display:none"><input id="q" placeholder="Search songs"><div id="res"></div></div>
+  </div>
+</main>
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const ms = (navigator.language||'').startsWith('ms');
+const T = ms ? {next:'Seterusnya',search:'Cari',ph:'Cari lagu',empty:'Barisan kosong',none:'Tiada keputusan',lost:'Terputus — pastikan Wi-Fi sama'} :
+               {next:'Up next',search:'Search',ph:'Search songs',empty:'The queue is empty',none:'No results',lost:'Disconnected — same Wi-Fi?'};
+document.getElementById('tq').textContent = T.next; document.getElementById('ts').textContent = T.search; document.getElementById('q').placeholder = T.ph;
+const $ = id => document.getElementById(id);
+let st = null, at = 0, dragging = false, volDrag = false, queueKey = '';
+const fmt = m => { m = Math.max(0, Math.floor(m/1000)); return Math.floor(m/60) + ':' + String(m%60).padStart(2,'0'); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path, params = {}) {
+  const u = new URL(path, location.origin); u.searchParams.set('k', K); u.searchParams.set('n', ms ? 'Pelayar' : 'Browser');
+  for (const [a,b] of Object.entries(params)) u.searchParams.set(a, b);
+  const r = await fetch(u, {cache:'no-store'}); if (!r.ok) throw new Error(r.status); return r.json();
+}
+function render(s) {
+  st = s; at = performance.now();
+  $('dot').className = 'dot'; $('dev').textContent = 'Mouara · ' + s.device;
+  $('title').textContent = s.title || '—'; $('artist').textContent = s.artist || '';
+  if (s.art && $('art').dataset.src !== s.art) { $('art').src = s.art; $('art').dataset.src = s.art; $('bgart').style.backgroundImage = `url("${s.art}")`; }
+  $('lyric').textContent = s.lyric || '';
+  $('pp').innerHTML = s.playing ? '<path d="M7 5h4v14H7zm6 0h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+  $('like').classList.toggle('on', !!s.liked); $('shuffle').classList.toggle('on', !!s.shuffle); $('repeat').classList.toggle('on', s.repeat > 0);
+  if (!volDrag) $('vol').value = Math.round(s.volume * 100);
+  const qk = s.queue.map(x => x.id).join() + '#' + s.index;
+  if (qk !== queueKey) {
+    queueKey = qk;
+    $('pq').innerHTML = s.queue.length ? s.queue.map((x,i) => `<div class="item${i===s.index?' cur':''}" data-i="${i}"><img src="${esc(x.art)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'"><div class="grow"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div></div></div>`).join('') : `<div class="empty">${T.empty}</div>`;
+    const cur = $('pq').querySelector('.cur'); if (cur) cur.scrollIntoView({block:'nearest'});
+  }
+}
+function tick() {
+  if (st && !dragging) {
+    const p = st.playing ? st.pos + (performance.now() - at) : st.pos;
+    const d = st.dur || 1; $('seek').value = Math.min(1000, p / d * 1000); $('pos').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(st.dur);
+  }
+  requestAnimationFrame(tick);
+}
+async function poll() { try { render(await api('/api/state')); } catch (e) { $('dot').className = 'dot off'; $('dev').textContent = T.lost; } setTimeout(poll, 1000); }
+const cmd = async (c, p = {}) => { try { render(await api('/api/cmd', {c, ...p})); } catch (e) {} };
+$('toggle').onclick = () => cmd('toggle'); $('next').onclick = () => cmd('next'); $('prev').onclick = () => cmd('prev');
+$('like').onclick = () => cmd('like'); $('shuffle').onclick = () => cmd('shuffle'); $('repeat').onclick = () => cmd('repeat');
+$('seek').oninput = () => { dragging = true; if (st) $('pos').textContent = fmt($('seek').value / 1000 * st.dur); };
+$('seek').onchange = () => { if (st) cmd('seek', {ms: Math.round($('seek').value / 1000 * st.dur)}); dragging = false; };
+$('vol').oninput = () => { volDrag = true; };
+$('vol').onchange = () => { cmd('volume', {v: $('vol').value / 100}); volDrag = false; };
+$('pq').onclick = e => { const it = e.target.closest('.item'); if (it) cmd('jump', {i: it.dataset.i}); };
+$('tq').onclick = () => { $('tq').classList.add('sel'); $('ts').classList.remove('sel'); $('pq').style.display = ''; $('ps').style.display = 'none'; };
+$('ts').onclick = () => { $('ts').classList.add('sel'); $('tq').classList.remove('sel'); $('ps').style.display = ''; $('pq').style.display = 'none'; $('q').focus(); };
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => {
+  const v = $('q').value.trim(); if (!v) { $('res').innerHTML = ''; return; }
+  try { const r = await api('/api/search', {q: v});
+    $('res').innerHTML = r.results.length ? r.results.map(x => `<div class="item" data-id="${esc(x.id)}"><img src="${esc(x.art)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'"><div class="grow"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div></div></div>`).join('') : `<div class="empty">${T.none}</div>`;
+  } catch (e) {}
+}, 350); };
+$('res').onclick = e => { const it = e.target.closest('.item'); if (it) { cmd('play', {id: it.dataset.id}); $('tq').click(); } };
+poll(); tick();
+</script>
+</body>
+</html>

@@ -93,8 +93,13 @@ object Prefs {
     val haptics = bool("haptics", true)
 
     // ---- Playback
-    val quality = str("quality", "best")                   // best | auto | saver
-    val qualityMobile = str("quality_mobile", "auto")      // best | auto | saver (on mobile data)
+    val quality = str("quality", "best")                   // max | best | saver (the phone also has balanced and auto)
+    val qualityMobile = str("quality_mobile", "auto")      // the phone's, kept for backups
+    val qualityDownload = str("quality_download", "best")
+    val hiFi = bool("hifi_out", true)                      // the phone's 32-bit output, kept for backups
+    val fadeSecs = int("fade_secs", 0)                     // songs melt into each other over this many seconds
+    val flipPause = bool("flip_pause", false)              // phone only, like shakeSkip
+    val shakeSkip = bool("shake_skip", false)
     val autoRadio = bool("auto_radio", true)
     val normalize = bool("normalize", true)
     val skipSilence = bool("skip_silence", false)
@@ -107,15 +112,23 @@ object Prefs {
     val pauseOnNoisy = bool("pause_noisy", true)
     val stopOnSwipe = bool("stop_on_swipe", true)          // stop when Mouara is swiped away from Recents
     val cacheMb = int("cache_mb", 1024)
-    val preferVideo = bool("prefer_video", false)
-    val videoHdr = bool("video_hdr", true)                 // HDR / Dolby Vision output when the screen supports it
-    val videoMaxHeight = int("video_max_h", 1080)
 
     // ---- Sound
     val eqEnabled = bool("eq_enabled", false)
     val eqBands = str("eq_bands", "")
     val eqPreset = str("eq_preset", "Flat")
-    val soundStyle = str("sound_style", "Normal")          // Normal | Warm | Bright | Spatial | Night
+    val eqBands10 = str("eq_bands10", "")                  // ten levels in dB; eqBands is the 1.x list
+    val eqSaved = str("eq_saved", "")                      // the user's own presets (JSON)
+    val soundStyle = str("sound_style", "Normal")          // AudioFx.scenes, or Custom
+    val fxOn = bool("fx_on", true)
+    val fxSpace = str("fx_space", "off")                   // SPACES
+    val fxSpaceAmount = int("fx_space_amount", 0)          // 0..100, like the ones below
+    val fxClarity = int("fx_clarity", 0)
+    val fxResonance = int("fx_resonance", 0)
+    val fxVocal = int("fx_vocal", 0)                       // -100 karaoke .. 100 voice forward
+    val fxOrbit = int("fx_orbit", 0)
+    val fxNight = int("fx_night", 0)
+    val fxOutput = str("fx_output", "auto")                // head | speaker (auto = speaker on a PC)
     val bassBoost = int("bass_boost", 0)                   // 0..1000
     val virtualizer = int("virtualizer", 0)                // 0..1000
     val ambientMode = bool("ambient_mode", false)
@@ -128,6 +141,14 @@ object Prefs {
     val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono
     val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
+    val visualizer = str("visualizer", "bars")             // off | bars | wave
+    val tapFx = str("tap_fx", "random")                    // off | drop | vinyl | notes | random
+    val deskFace = int("desk_face", 0)                     // the clock face last used on the desk
+    val art3d = bool("art_3d", true)                       // phone only, like the next four
+    val videoQuality = str("video_quality", "auto")
+    val videoAuto = bool("video_auto", false)
+    val videoMobile = bool("video_mobile", true)
+    val videoPip = bool("video_pip", true)
     val showCodec = bool("show_codec", true)
     val hdArtwork = bool("hd_artwork", true)
     val enhanceArtwork = bool("enhance_artwork", true)     // on-device detail enhancement of small covers
@@ -140,6 +161,8 @@ object Prefs {
     val motion = str("motion", "full")                     // full | reduced
     val animatedBackground = bool("animated_bg", true)
     val highRefresh = bool("high_refresh", true)
+    val introAnim = bool("intro_anim", true)               // opening animation
+    val introSound = bool("intro_sound", true)
     val phoneScore = int("phone_score", 0)
 
     // ---- Lyrics
@@ -181,16 +204,21 @@ object Prefs {
     val lastBackup = long("last_backup", 0L)
     val firstRun = bool("first_run", true)
     val installedAt = long("installed_at", 0L)
+    val updateAuto = bool("update_auto", true)             // look for a new version once a day
+    val updateChecked = long("update_checked", 0L)
+    val updateSeen = str("update_seen_pc", "")             // version already offered by itself
 
     /** Preferences carried by a backup / QR transfer. Account secrets are deliberately left out. */
     val exportable: List<Pref<*>> by lazy {
         listOf(
             language, region, startTab, hideExplicit, hideVideos, keepHistory, keepSearches, haptics,
             quality, qualityMobile, autoRadio, normalize, skipSilence, gapless, persistQueue, resumeOnStart, speed, pitch,
-            sleepFade, pauseOnNoisy, stopOnSwipe, cacheMb, preferVideo, videoHdr, videoMaxHeight,
-            eqEnabled, eqBands, eqPreset, soundStyle, bassBoost, virtualizer, ambientMode,
+            sleepFade, pauseOnNoisy, stopOnSwipe, cacheMb, qualityDownload, hiFi, fadeSecs, flipPause, shakeSkip,
+            eqEnabled, eqBands, eqBands10, eqSaved, eqPreset, soundStyle, bassBoost, virtualizer, ambientMode,
+            fxOn, fxSpace, fxSpaceAmount, fxClarity, fxResonance, fxVocal, fxOrbit, fxNight, fxOutput,
+            visualizer, videoQuality, tapFx, art3d, deskFace, videoAuto, videoMobile, videoPip, updateAuto,
             theme, pureBlack, font, lyricsFont, accent, playerStyle, playerBackground, showCodec, hdArtwork, enhanceArtwork,
-            appIcon, navLabels, cornerScale, glassLevel, motion, animatedBackground, highRefresh,
+            appIcon, navLabels, cornerScale, glassLevel, motion, animatedBackground, highRefresh, introAnim, introSound,
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes,
@@ -217,7 +245,7 @@ object Prefs {
         listOf(
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
-            lastBackup, firstRun, installedAt, phoneScore,
+            lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen,
             volume, miniPlayer, winW, winH, winMax, lastQueue, miniX, miniY,
         )
     }

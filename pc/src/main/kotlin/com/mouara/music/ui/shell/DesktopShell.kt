@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -232,12 +234,13 @@ private fun PlayerBar(modifier: Modifier = Modifier) {
     val s = song ?: return
     val liked = lib.likedAt.containsKey(s.id)
     Row(
-        modifier.glass(RoundedRectangle(28.dp), tint = c.glassTint).padding(horizontal = 14.dp),
+        // Wobbles when a song lands in it (ui/alive/TapFx.kt).
+        modifier.graphicsLayer { val k = Chrome.kick.value; scaleY = 1f + k; scaleX = 1f - k * 0.3f }.glass(RoundedRectangle(28.dp), tint = c.glassTint).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Song: click to open the full player.
         Row(Modifier.weight(1f).pressable({ Nav.playerOpen = true }), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(s.thumbnail, Modifier.size(56.dp), RoundedRectangle(12.dp), hdSize = 226)
+            Artwork(s.thumbnail, Modifier.size(56.dp).onGloballyPositioned { com.mouara.music.ui.alive.TapFx.target = it.boundsInRoot().center }, RoundedRectangle(12.dp), hdSize = 226)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f, fill = false)) {
                 Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -265,9 +268,13 @@ private fun PlayerBar(modifier: Modifier = Modifier) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             BarIcon(R.drawable.ic_message_square_quote, c.text2) { Nav.queueOpen = false; Nav.lyricsOpen = true; Nav.playerOpen = true }
             BarIcon(R.drawable.ic_list_music, c.text2) { Nav.lyricsOpen = false; Nav.queueOpen = true; Nav.playerOpen = true }
-            BarVolume(c.text, Modifier.width(128.dp))
+            // Clicking the song opens the player too, so in a narrower window its button makes room.
+            val roomy = com.mouara.music.ui.LocalConfiguration.current.screenWidthDp >= 1400
+            BarVolume(c.text, Modifier.width(if (roomy) 128.dp else 96.dp))
+            val video by com.mouara.music.playback.VideoMode.state.collectAsState()
+            if (!s.isLocal) BarIcon(R.drawable.ic_clapperboard, if (video != com.mouara.music.playback.VideoMode.State.Off) c.accent else c.text2) { com.mouara.music.playback.VideoMode.toggle() }
             BarIcon(R.drawable.ic_app_window, if (mini) c.accent else c.text2) { Prefs.miniPlayer.value = !mini }
-            BarIcon(R.drawable.ic_maximize_2, c.text2) { Nav.lyricsOpen = false; Nav.queueOpen = false; Nav.playerOpen = true }
+            if (roomy) BarIcon(R.drawable.ic_maximize_2, c.text2) { Nav.lyricsOpen = false; Nav.queueOpen = false; Nav.playerOpen = true }
         }
     }
 }

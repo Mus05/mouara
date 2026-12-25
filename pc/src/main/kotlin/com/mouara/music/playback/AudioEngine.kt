@@ -19,11 +19,16 @@ class AudioEngine {
     }
 
     var listener: Listener? = null
-    val dsp = Dsp()
+    /** Effects. One instance for all songs, so a room keeps ringing from one into the next. */
+    val sound = SoundEngine(RATE)
+    /** Songs melt into each other over this many seconds (0 = off). */
+    @Volatile var fadeSecs = 0
     /** User volume 0..1. */
     @Volatile var volume = 1f
     /** Loudness-normalisation gain. */
     @Volatile var gain = 1f
+    /** Keeps time without being heard, while a video window gives the sound (playback/VideoMode.kt). */
+    @Volatile var silent = false
     /** Level of what was just sent to the speakers (0..1), for visual effects. */
     @Volatile var level = 0f; private set
 
@@ -58,12 +63,13 @@ class AudioEngine {
 
     /** Starts a new song. With [flush] false, audio already queued keeps playing (gapless hand-over). */
     fun start(token: Int, startMs: Long, play: Boolean, flush: Boolean, open: () -> ByteSource) {
+        val rises = !flush && startMs == 0L
         val old = session
         session = null
         old?.close()
         if (flush) runCatching { line?.flush() }
         playing = play
-        val s = Session(token, startMs, open)
+        val s = Session(token, startMs, rises, open)
         session = s
         s.thread.start()
     }
@@ -96,7 +102,7 @@ class AudioEngine {
         line = null
     }
 
-    private inner class Session(val token: Int, startMs: Long, val open: () -> ByteSource) {
+    private inner class Session(val token: Int, startMs: Long, val rises: Boolean, val open: () -> ByteSource) {
         @Volatile var source: ByteSource? = null
         @Volatile var closed = false
         @Volatile var seekTo = if (startMs > 0) startMs else -1L
@@ -116,6 +122,15 @@ class AudioEngine {
             if (Thread.currentThread() !== thread) runCatching { thread.join(400) }
         }
 
+        /** 1 in the middle of a song; sinks before its end and, after another song, rises from its start. */
+        private fun fade(ms: Long): Float {
+            val f = fadeSecs * 1000f
+            if (f <= 0f || durationMs < f * 3) return 1f
+            val out = ((durationMs - ms) / f).coerceIn(0f, 1f)
+            val up = if (rises) (ms / f).coerceIn(0f, 1f) else 1f
+            return (out * up).let { it * it * (3 - 2 * it) }
+        }
+
         private fun run() {
             try {
                 listener?.onBuffering(token, true)
@@ -133,14 +148,18 @@ class AudioEngine {
                 var skip = demux.preSkip
                 var dropUntil = -1L
                 var buffering = true
+                var loud = -1f
+                var seed = 0x1234567
+                fun noise(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 16) and 0x7fff) / 32768f }
                 val l = line()
+                if (!rises) { sound.reset(); Spectrum.reset() }
 
                 while (!closed) {
                     val target = seekTo
                     if (target >= 0) {
                         demux.seek(target)
                         dec.resetState()
-                        l.flush()
+                        l.flush(); sound.reset(); Spectrum.reset()
                         skip = if (target == 0L) demux.preSkip else 0
                         dropUntil = target
                         writtenMs = target; floorMs = target
@@ -164,12 +183,21 @@ class AudioEngine {
                         if (frames == 0) continue
                     }
                     for (i in 0 until frames * 2) fl[i] = pcm[from * 2 + i] / 32768f
-                    dsp.process(fl, frames, gain * volume)
+                    sound.process(fl, frames)
+                    val fromMs = endMs - frames * 1000L / RATE
+                    Spectrum.feed(fl, frames, fromMs * 1000)
+                    // Volume comes last and glides, so neither the slider nor a fade ever clicks.
+                    val want = if (silent) 0f else gain * volume * fade(endMs)
+                    if (loud < 0f) loud = if (rises) 0f else want
+                    val step = (want - loud) / frames
+                    for (i in 0 until frames) { loud += step; fl[i * 2] *= loud; fl[i * 2 + 1] *= loud }
+                    loud = want
                     var peak = 0f
                     for (i in 0 until frames * 2) {
                         val v = fl[i]
                         if (v > peak) peak = v else if (-v > peak) peak = -v
-                        val s = (v * 32767f).toInt().coerceIn(-32768, 32767)
+                        // Rounding to 16 bits with a touch of noise (TPDF dither) instead of distortion; digital silence stays silent.
+                        val s = if (v == 0f) 0 else Math.round(v * 32767f + noise() - noise()).coerceIn(-32768, 32767)
                         out[i * 2] = s.toByte(); out[i * 2 + 1] = (s shr 8).toByte()
                     }
                     level = level * 0.8f + peak * 0.2f

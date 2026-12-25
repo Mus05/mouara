@@ -42,7 +42,9 @@ import com.mouara.music.backup.WifiShare
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Lang
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.Updater
 import com.mouara.music.core.tr
+import com.mouara.music.playback.PlayerConn
 import com.mouara.music.data.Library
 import com.mouara.music.lyrics.LyricsRepo
 import com.mouara.music.playback.AudioFx
@@ -117,7 +119,8 @@ fun SettingsScreen() {
         }
         item(key = "pc") {
             SGroup {
-                SRow(R.drawable.ic_qr_code, tr("Segerak dengan telefon", "Sync with your phone"), tr("Sambung dengan kod QR", "Connect with a QR code"), divider = false) { Nav.push(Route.SyncPc) }
+                SRow(R.drawable.ic_qr_code, tr("Segerak dengan telefon", "Sync with your phone"), tr("Sambung dengan kod QR", "Connect with a QR code")) { Nav.push(Route.SyncPc) }
+                SRow(R.drawable.ic_gamepad_2, tr("Kawal dari peranti lain", "Control from another device"), tr("Telefon kawal PC, atau PC kawal telefon", "The phone controls the PC, or the PC the phone"), divider = false) { Nav.push(Route.Remote) }
             }
         }
         item(key = "ytm") {
@@ -166,7 +169,8 @@ fun SettingsScreen() {
         item(key = "data") {
             SGroup {
                 SRow(R.drawable.ic_database, tr("Data", "Data"), tr("Muat turun, cache, sandaran, sejarah", "Downloads, cache, backup, history")) { Nav.push(Route.SettingsPage("data")) }
-                SRow(R.drawable.ic_info, tr("Tentang Mouara", "About Mouara"), tr("Versi, kemas kini, lesen", "Version, updates, licences"), divider = false) { Nav.push(Route.SettingsPage("about")) }
+                val update by Updater.state.collectAsState()
+                SRow(R.drawable.ic_info, tr("Tentang Mouara", "About Mouara"), if (Updater.pending(update) != null) UpdateText.row(update) else tr("Versi, kemas kini, lesen", "Version, updates, licences"), divider = false) { Nav.push(Route.SettingsPage("about")) }
             }
         }
     }
@@ -228,7 +232,7 @@ private val regions = listOf(
     "US" to "United States", "GB" to "United Kingdom", "AU" to "Australia", "CA" to "Canada", "DE" to "Germany", "FR" to "France", "BR" to "Brazil",
 )
 
-private val qualityOptions get() = listOf("best" to tr("Terbaik (Opus ~160 kbps)", "Best (Opus ~160 kbps)"), "auto" to tr("Automatik", "Automatic"), "saver" to tr("Jimat data", "Data saver"))
+private val qualityOptions get() = com.mouara.music.ui.player.QualityText.options()
 
 @Composable
 private fun PlaybackSettings() {
@@ -236,10 +240,12 @@ private fun PlaybackSettings() {
         item {
             SLabel(tr("Audio", "Audio"))
             SGroup {
-                SChoice(R.drawable.ic_wifi, tr("Kualiti audio", "Audio quality"), Prefs.quality, qualityOptions) { com.mouara.music.yt.Streams.clearAll() }
+                SChoice(R.drawable.ic_wifi, tr("Kualiti audio", "Audio quality"), Prefs.quality, qualityOptions) { PlayerConn.reloadStream() }
+                SChoice(R.drawable.ic_download, tr("Kualiti muat turun", "Download quality"), Prefs.qualityDownload, qualityOptions.filter { it.first != "saver" })
                 SToggle(R.drawable.ic_audio_lines, tr("Seimbangkan kelantangan", "Normalise volume"), Prefs.normalize, tr("Lagu kuat diperlahankan sedikit", "Loud masters are turned down a little"))
-                SRow(R.drawable.ic_sliders_horizontal, "Equalizer", AudioFx.presetLabel(Prefs.eqPreset.value)) { Nav.push(Route.Equalizer) }
-                SRow(R.drawable.ic_sparkles, tr("Gaya bunyi", "Sound style"), AudioFx.styleLabel(Prefs.soundStyle.value), divider = false) { Actions.soundStyle() }
+                SRow(R.drawable.ic_sliders_horizontal, tr("Studio bunyi", "Sound studio"), tr("Equalizer, spatial, resonans, karaoke, 8D", "Equalizer, spatial, resonance, karaoke, 8D")) { Nav.push(Route.Equalizer) }
+                SRow(R.drawable.ic_sparkles, tr("Gaya bunyi", "Sound style"), AudioFx.styleLabel(Prefs.soundStyle.value)) { Actions.soundStyle() }
+                SIntSlider(R.drawable.ic_blend, tr("Peralihan licin", "Smooth transitions"), Prefs.fadeSecs, 0..10, labelOf = { if (it == 0) tr("Mati", "Off") else tr("Lagu pudar $it saat sebelum tamat, yang baharu naik perlahan", "Songs sink away over $it seconds and the next one rises") }, divider = false)
             }
             SLabel(tr("Barisan", "Queue"))
             SGroup {
@@ -326,7 +332,10 @@ private fun PerformanceSettings() {
             }
             SLabel(tr("Gerakan", "Motion"))
             SGroup {
-                SChoice(R.drawable.ic_move, tr("Animasi", "Animations"), Prefs.motion, listOf("full" to tr("Penuh", "Full"), "reduced" to tr("Dikurangkan", "Reduced")), divider = false)
+                SChoice(R.drawable.ic_move, tr("Animasi", "Animations"), Prefs.motion, listOf("full" to tr("Penuh", "Full"), "reduced" to tr("Dikurangkan", "Reduced")))
+                SChoice(R.drawable.ic_droplet, tr("Animasi bila lagu ditekan", "Animation when a song is clicked"), Prefs.tapFx, com.mouara.music.ui.alive.TapFx.styles.map { it to com.mouara.music.ui.alive.TapFx.label(it) })
+                SToggle(R.drawable.ic_sparkles, tr("Animasi pembukaan", "Opening animation"), Prefs.introAnim)
+                SToggle(R.drawable.ic_volume_2, tr("Bunyi pembukaan", "Opening sound"), Prefs.introSound, divider = false)
             }
             SLabel(tr("Ujian PC", "PC test"))
             SGroup {
@@ -510,7 +519,9 @@ private fun AboutSettings() {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             SGroup {
-                SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), tr("Anda menggunakan versi terkini", "You're on the latest version")) { Overlay.toast(tr("Tiada kemas kini", "No updates")) }
+                val update by Updater.state.collectAsState()
+                SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
+                SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
                 SRow(R.drawable.ic_scroll_text, tr("Lesen sumber terbuka", "Open-source licences")) { Nav.push(Route.SettingsPage("licenses")) }
                 SRow(R.drawable.ic_octagon_exclamation_point, tr("Buka log ranap", "Open crash log"), if (CrashLog.read().isBlank()) tr("Tiada", "None") else null, divider = false) {
                     val log = CrashLog.read()

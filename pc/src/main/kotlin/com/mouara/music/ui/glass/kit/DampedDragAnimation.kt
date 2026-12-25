@@ -33,6 +33,9 @@ class DampedDragAnimation(
 
     private val valueAnimationSpec =
         spring(1f, 1000f, visibilityThreshold)
+    /** Tap-to-switch: softer than a drag so the glass bead visibly travels and wobbles into place (Mouara 1.7.2). */
+    private val tapValueAnimationSpec =
+        spring(0.68f, 340f, visibilityThreshold)
     private val velocityAnimationSpec =
         spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec =
@@ -120,9 +123,11 @@ class DampedDragAnimation(
             mutatorMutex.mutate {
                 press()
                 val targetValue = value.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
+                velocityTracker.resetTracking()
+                launch {
+                    // Track velocity while travelling so the bead stretches along its path, then let it settle.
+                    valueAnimation.animateTo(targetValue, tapValueAnimationSpec) { updateVelocity() }
+                    velocityAnimation.animateTo(0f, velocityAnimationSpec)
                 }
                 release()
             }

@@ -6,6 +6,6 @@ cd "$(dirname "$0")"
 OUT="${MOUARA_OUT:-$PWD/build/dev}"
 SH="$OUT/shots"
 mkdir -p "$SH"
-timeout "${2:-240}" ./gradlew --no-daemon run --project-cache-dir "$OUT/.gradle-project" \
+timeout "${2:-240}" ./gradlew run --project-cache-dir "$OUT/.gradle-project" \
   -PmouaraArgs="-Dmouara.script=$1 -Dmouara.shotDir=$SH -Dmouara.debug=${MOUARA_DEBUG:-false} -Dmouara.mute=true -Dmouara.data=$OUT/devdata -Dmouara.cache=$OUT/devcache ${MOUARA_EXTRA:-}" 2>&1 \
   | grep -vE '^\s*$|Deprecated|Gradle version|suppress|Solution|Daemon|NO-SOURCE|SKIPPED|UP-TO-DATE|^> Task|Problems report|actionable|Configure project'

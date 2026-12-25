@@ -33,10 +33,18 @@ object Repeat {
 }
 
 object Quality {
-    fun current(): StreamQuality = when (Prefs.quality.value) {
-        "auto" -> StreamQuality.Auto
-        "saver" -> StreamQuality.DataSaver
-        else -> StreamQuality.Best
+    /** What a PC offers. "balanced" (AAC) comes from the phone app: this engine plays Opus only, so it means "best". */
+    val keys = listOf("max", "best", "saver")
+
+    fun pref() = Prefs.quality
+    private fun of(key: String) = when (key) { "max" -> StreamQuality.Max; "saver" -> StreamQuality.DataSaver; else -> StreamQuality.Best }
+    fun current(): StreamQuality = of(Prefs.quality.value)
+    fun forDownload(): StreamQuality = of(Prefs.qualityDownload.value)
+
+    /** The stream for [id]; if YouTube hands out a format that is not Opus, the next quality that is. */
+    suspend fun resolve(id: String, q: StreamQuality): ResolvedStream {
+        val s = Streams.resolve(id, q)
+        return if (q == StreamQuality.Max && s.mimeType?.contains("webm") == false) Streams.resolve(id, StreamQuality.Best) else s
     }
 }
 
@@ -62,6 +70,8 @@ object PlayerConn : AudioEngine.Listener {
     val shuffle = MutableStateFlow(false)
     val repeat = MutableStateFlow(Repeat.OFF)
     val connected = MutableStateFlow(true)
+    /** Told which song is about to start because somebody asked for it (for the tap animation). */
+    var onStart: ((Song) -> Unit)? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var token = 0
@@ -72,6 +82,11 @@ object PlayerConn : AudioEngine.Listener {
     private var ticker: Job? = null
     private var sleepJob: Job? = null
     private var sleepFade = 1f
+    /** 1..0 while the sleep timer lets the music sink. */
+    val fade: Float get() = sleepFade
+    /** Counts the jumps the user makes, so the video window can follow them. */
+    var seeks = 0
+        private set
     private var listenStart = 0L
     private var listened = 0L
     private var lastSong: Song? = null
@@ -89,7 +104,8 @@ object PlayerConn : AudioEngine.Listener {
     val current: Song? get() = queue.value.getOrNull(index.value)
 
     fun init() {
-        AudioFx.applyAll()
+        AudioFx.load()
+        scope.launch { Prefs.fadeSecs.flow.collect { engine.fadeSecs = it } }
         applyVolume()
         scope.launch { Prefs.volume.flow.collect { applyVolume() } }
         scope.launch { Prefs.normalize.flow.collect { applyNormalization(NowPlaying.stream.value?.loudnessDb) } }
@@ -98,7 +114,7 @@ object PlayerConn : AudioEngine.Listener {
     }
 
     /** Developer switch: play silently while the app is being driven by a test script. */
-    private val muted = System.getProperty("mouara.mute") == "true"
+    internal val muted = System.getProperty("mouara.mute") == "true"
 
     private fun applyVolume() { engine.volume = if (muted) 0f else Prefs.volume.value.coerceIn(0f, 1f).pow(2) * sleepFade }
 
@@ -118,8 +134,9 @@ object PlayerConn : AudioEngine.Listener {
 
     /** Called on the audio thread: finds the bytes for a song (cache first, then YouTube). */
     private fun openSource(song: Song, t: Int): ByteSource {
-        AudioCache.find(song.id)?.let { f ->
-            val db = Prefs.keyValue.getString("ld_${song.id}")?.toDoubleOrNull()
+        val id = VideoMode.clipFor(song) ?: song.id
+        cachedFor(id)?.let { f ->
+            val db = Prefs.keyValue.getString("ld_$id")?.toDoubleOrNull()
             scope.launch {
                 if (t == token) {
                     NowPlaying.badge.value = "Opus · " + tr("disimpan", "cached")
@@ -128,16 +145,32 @@ object PlayerConn : AudioEngine.Listener {
             }
             return FileSource(f)
         }
-        val s = resolve(song.id)
-        s.loudnessDb?.let { Prefs.keyValue.putString("ld_${song.id}", it.toString()) }
+        val s = resolve(id)
+        s.loudnessDb?.let { Prefs.keyValue.putString("ld_$id", it.toString()) }
         scope.launch { if (t == token) { NowPlaying.onStreamResolved(song.id, s); applyNormalization(s.loudnessDb) } }
-        return HttpChunkSource(s, AudioCache.file(song.id, s.itag)) {
-            Streams.invalidate(song.id)
-            runCatching { resolve(song.id) }.getOrNull()
+        return HttpChunkSource(s, AudioCache.file(id, s.itag)) {
+            Streams.invalidate(id)
+            runCatching { resolve(id) }.getOrNull()
         }
     }
 
-    private fun resolve(id: String): ResolvedStream = runBlocking(Dispatchers.IO) { Streams.resolve(id, Quality.current()) }
+    /** The kept file, unless it is a data-saver copy and better sound is wanted now. */
+    private fun cachedFor(id: String): File? = AudioCache.find(id)?.takeIf {
+        Prefs.quality.value == "saver" || Library.isDownloaded(id) || it.nameWithoutExtension.substringAfterLast('_') !in setOf("139", "249", "250", "599", "600")
+    }
+
+    /** The same song from another source (its video's sound, or back), from [ms]. */
+    internal fun restartAt(ms: Long) { if (current != null && engine.hasSession && !ended) { seeks++; startCurrent(wantPlay, ms.coerceAtLeast(0)) } }
+
+    /** Quality or output changed: carry on from the same moment with the new one. */
+    fun reloadStream() {
+        val s = current ?: return
+        if (!engine.hasSession || ended) return
+        Streams.invalidate(s.id)
+        startCurrent(wantPlay, NowPlaying.position.value)
+    }
+
+    private fun resolve(id: String): ResolvedStream = runBlocking(Dispatchers.IO) { Quality.resolve(id, Quality.current()) }
 
     // ------------------------------------------------------------------ transitions
 
@@ -157,7 +190,7 @@ object PlayerConn : AudioEngine.Listener {
         NowPlaying.stream.value = null
         NowPlaying.buffered.value = 0f
         NowPlaying.playing.value = play
-        if (lastSong?.id != s.id) { retries = 0; onNewSong(s) }
+        if (lastSong?.id != s.id) { retries = 0; onNewSong(s); VideoMode.onSong(s) }
         lastSong = s
         engine.start(t, startMs, play, flush) { openSource(s, t) }
         if (play) { listenStart = System.currentTimeMillis(); startTicker() }
@@ -288,7 +321,7 @@ object PlayerConn : AudioEngine.Listener {
 
     private fun updateLine() {
         val l = NowPlaying.lyrics.value
-        val idx = l?.indexAt(NowPlaying.position.value + Prefs.lyricsOffset.value + 120) ?: -1
+        val idx = l?.indexAt(VideoMode.toSong(NowPlaying.position.value) + Prefs.lyricsOffset.value + 120) ?: -1
         if (idx != NowPlaying.line.value) NowPlaying.line.value = idx
     }
 
@@ -306,7 +339,7 @@ object PlayerConn : AudioEngine.Listener {
     private fun preloadNext() {
         val next = nextIndex()?.let { queue.value.getOrNull(it) } ?: return
         if (next.isLocal || AudioCache.find(next.id) != null) return
-        scope.launch(Dispatchers.IO) { runCatching { Streams.resolve(next.id, Quality.current()) } }
+        scope.launch(Dispatchers.IO) { runCatching { Quality.resolve(next.id, Quality.current()) } }
     }
 
     /** Endless radio: near the end of the queue, add songs YouTube Music would play next. */
@@ -360,6 +393,7 @@ object PlayerConn : AudioEngine.Listener {
         queue.value = list
         index.value = if (shuffle) list.indices.random() else startIdx
         if (shuffle) reshuffle()
+        current?.let { s -> runCatching { onStart?.invoke(s) } }
         lastSong?.let { if (it.id == current?.id) lastSong = null }   // same song chosen again: reload lyrics state
         startCurrent(true)
     }
@@ -426,6 +460,7 @@ object PlayerConn : AudioEngine.Listener {
         val d = NowPlaying.duration.value
         val to = if (d > 0) ms.coerceIn(0, (d - 500).coerceAtLeast(0)) else ms.coerceAtLeast(0)
         NowPlaying.position.value = to
+        seeks++
         if (engine.hasSession && !ended) engine.seek(to) else { resumeAt = to; if (ended) startCurrent(false, to) }
         updateLine()
     }
@@ -473,6 +508,7 @@ object PlayerConn : AudioEngine.Listener {
     }
 
     fun stopAll() {
+        VideoMode.off()
         flushListen()
         token++
         engine.stop()
@@ -524,7 +560,7 @@ object PlayerConn : AudioEngine.Listener {
         scope.launch(Dispatchers.IO) {
             val ok = runCatching {
                 if (AudioCache.find(song.id) == null) {
-                    val s = Streams.resolve(song.id, Quality.current())
+                    val s = Quality.resolve(song.id, Quality.forDownload())
                     val src = HttpChunkSource(s, AudioCache.file(song.id, s.itag)) { null }
                     try {
                         val buf = ByteArray(65_536)

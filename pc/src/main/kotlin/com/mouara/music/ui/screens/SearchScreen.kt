@@ -136,6 +136,10 @@ fun SearchScreen() {
     }
     val nearEnd by remember { derivedStateOf { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= listState.layoutInfo.totalItemsCount - 4 } }
     LaunchedEffect(nearEnd) { if (nearEnd) SearchState.more() }
+    // A new search starts at the top; coming back to the old one does not move.
+    val asked = SearchState.submitted + SearchState.filter.name
+    val askedBefore = remember { arrayOf(asked) }
+    LaunchedEffect(asked) { if (asked != askedBefore[0]) { askedBefore[0] = asked; listState.scrollToItem(0) } }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(

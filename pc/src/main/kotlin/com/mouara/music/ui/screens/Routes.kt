@@ -29,5 +29,7 @@ fun RouteContent(route: Route) {
         Route.SyncPc -> SyncPcScreen()
         Route.SpotifyLogin -> SpotifyLoginScreen()
         Route.Spotify -> SpotifyScreen()
+        Route.Remote -> RemoteScreen()
+        is Route.RemoteControl -> RemoteControlScreen(route.link)
     }
 }

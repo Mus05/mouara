@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.mouara.music"
-version = "1.0.3"
+version = "2.2.1"
 
 // Heavy build output lives outside OneDrive so it does not sync gigabytes.
 layout.buildDirectory.set(file("${System.getenv("LOCALAPPDATA")}/MuaraTools/build-mouara-pc/app"))
@@ -68,7 +68,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe)
             packageName = "Mouara"
-            packageVersion = "1.0.3"
+            packageVersion = "2.2.1"
             description = "Mouara — YouTube Music player"
             vendor = "Mouara"
             licenseFile.set(project.file("licenses/GPL-3.0.txt"))

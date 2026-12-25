@@ -58,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import coil3.request.crossfade
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import coil3.request.ImageRequest
@@ -92,7 +94,7 @@ fun Artwork(
     Box(modifier.clip(shape).background(M.c.chip)) {
         if (url != null) {
             SubcomposeAsyncImage(
-                model = remember(target) { ImageRequest.Builder(ctx).data(target).build() },
+                model = remember(target) { ImageRequest.Builder(ctx).data(target).crossfade(220).build() },
                 contentDescription = null,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
@@ -132,9 +134,16 @@ fun ArtPlaceholder(loading: Boolean = false) {
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
+    // Sinks quickly under the pointer, springs back with a small bounce.
+    val s by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.965f else 1f,
+        if (pressed) androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 1400f)
+        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.45f, stiffness = 520f),
+        label = "press",
+    )
     val menu by androidx.compose.runtime.rememberUpdatedState(onLongClick)
     return this
-        .scale(if (pressed) 0.97f else 1f)
+        .graphicsLayer { scaleX = s; scaleY = s }
         .pointerHoverIcon(PointerIcon.Hand)
         .then(
             if (onLongClick == null) Modifier else Modifier.pointerInput(Unit) {
@@ -289,7 +298,7 @@ fun EqBars(playing: Boolean, color: Color, modifier: Modifier = Modifier, bars: 
 @Composable
 fun Loading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = M.c.text3, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+        com.mouara.music.ui.alive.DropsLoading()
     }
 }
 
@@ -297,8 +306,8 @@ fun Loading(modifier: Modifier = Modifier) {
 fun EmptyState(icon: Int, title: String, message: String? = null, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val c = M.c
     Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(painterResource(icon), null, tint = c.text3, modifier = Modifier.size(44.dp))
-        Spacer(Modifier.height(14.dp))
+        com.mouara.music.ui.alive.FloatingIcon(icon, c.text2, c.accent)
+        Spacer(Modifier.height(6.dp))
         Text(title, style = M.t.headline, color = c.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (message != null) {
             Spacer(Modifier.height(6.dp))

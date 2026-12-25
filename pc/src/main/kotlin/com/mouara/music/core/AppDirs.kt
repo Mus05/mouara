@@ -4,7 +4,7 @@ import java.io.File
 
 /** Where Mouara keeps its files on this PC: settings in Roaming, caches in Local. */
 object AppDirs {
-    const val VERSION = "1.0.3"
+    const val VERSION = "2.2.1"
 
     val data: File by lazy {
         val base = System.getProperty("mouara.data")

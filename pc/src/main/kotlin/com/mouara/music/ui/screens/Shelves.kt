@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import com.mouara.music.ui.components.ScrollRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.mouara.music.ui.alive.reveal
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
@@ -76,19 +78,21 @@ fun longPress(item: YtItem) {
 
 fun LazyListScope.shelf(s: Shelf, keyPrefix: String) {
     when (s.style) {
-        ShelfStyle.QuickPicks -> item(key = "$keyPrefix-${s.title}") { QuickPicks(s) }
-        ShelfStyle.Moods -> item(key = "$keyPrefix-${s.title}") { MoodGrid(s) }
+        ShelfStyle.QuickPicks -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { QuickPicks(s) } }
+        ShelfStyle.Moods -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { MoodGrid(s) } }
         ShelfStyle.List -> {
             item(key = "$keyPrefix-h-${s.title}") {
-                SectionHeader(s.title, onMore = s.moreBrowseId?.let { id -> { moreOf(s, id) } })
+                SectionHeader(s.title, Modifier.reveal("$keyPrefix-h-${s.title}"), onMore = s.moreBrowseId?.let { id -> { moreOf(s, id) } })
             }
             items(s.items.take(8).size, key = { i -> "$keyPrefix-${s.title}-$i-${s.items[i].key}" }) { i ->
                 val it = s.items[i]
-                if (it is Song) SongRow(it, { open(it, s.items, s.title) }, onMore = { Actions.songMenu(it) })
-                else CompactRow(it)
+                Box(Modifier.reveal("$keyPrefix-${s.title}-$i-${it.key}", delayMs = i * 35L)) {
+                    if (it is Song) SongRow(it, { open(it, s.items, s.title) }, onMore = { Actions.songMenu(it) })
+                    else CompactRow(it)
+                }
             }
         }
-        ShelfStyle.Carousel, ShelfStyle.Grid -> item(key = "$keyPrefix-${s.title}") { Carousel(s) }
+        ShelfStyle.Carousel, ShelfStyle.Grid -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { Carousel(s) } }
     }
 }
 
@@ -126,9 +130,9 @@ fun Carousel(s: Shelf, title: String = s.title) {
     Column {
         SectionHeader(title, subtitle = s.subtitle, onMore = s.moreBrowseId?.let { id -> { moreOf(s, id) } })
         ScrollRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(s.items, key = { it.key }) { item ->
+            itemsIndexed(s.items, key = { _, it -> it.key }) { i, item ->
                 val video = item is Song && item.isVideo
-                ItemCard(item, { open(item, s.items, s.title) }, width = if (video) (if (wide) 300.dp else 248.dp) else (if (wide) 180.dp else 152.dp), onLongClick = { longPress(item) })
+                ItemCard(item, { open(item, s.items, s.title) }, modifier = Modifier.reveal("car-${s.title}-${item.key}", delayMs = (i.coerceAtMost(6)) * 55L), width = if (video) (if (wide) 300.dp else 248.dp) else (if (wide) 180.dp else 152.dp), onLongClick = { longPress(item) })
             }
         }
     }

@@ -104,7 +104,7 @@ fun ListeningCard(name: String) {
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text((name.ifBlank { "Mouara" }).uppercase(), style = M.t.callout.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
-                Text(tr("${st.plays} main · ${Library.streak()} hari berturut", "${st.plays} plays · ${Library.streak()}-day streak"), style = M.t.footnote, color = Color.White.copy(alpha = 0.85f))
+                Text(tr("${st.plays} main · ${st.days.size} hari aktif", "${st.plays} plays · ${st.days.size} active days"), style = M.t.footnote, color = Color.White.copy(alpha = 0.85f))
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(tr("AHLI SEJAK", "MEMBER SINCE"), style = M.t.caption2.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f))
@@ -220,7 +220,7 @@ fun StatsScreen() {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatBox(formatMinutes(st.totalMs), tr("Masa mendengar", "Time listening"), Modifier.weight(1f))
                 StatBox("${st.days.size}", tr("Hari aktif", "Active days"), Modifier.weight(1f))
-                StatBox("${Library.streak()}", tr("Hari berturut", "Day streak"), Modifier.weight(1f))
+                StatBox("${st.songPlays.size}", tr("Lagu berbeza", "Different songs"), Modifier.weight(1f))
             }
         }
         if (topArtists.isNotEmpty()) {

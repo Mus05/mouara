@@ -26,10 +26,11 @@ object PageCache {
     fun clear() = synchronized(map) { map.clear() }
 }
 
-class LoadHandle<T>(private val state: androidx.compose.runtime.MutableState<Load<T>>, private val bump: () -> Unit) {
+class LoadHandle<T : Any>(private val key: String, private val state: androidx.compose.runtime.MutableState<Load<T>>, private val bump: () -> Unit) {
     val value: Load<T> get() = state.value
     fun reload() = bump()
-    fun set(v: T) { state.value = Load.Ok(v) }
+    /** Also remembered, so a list that grew while scrolling is just as long when you come back to it. */
+    fun set(v: T) { PageCache.put(key, v); state.value = Load.Ok(v) }
 }
 
 @Composable
@@ -45,5 +46,5 @@ fun <T : Any> rememberLoad(key: String, loader: suspend () -> T): LoadHandle<T> 
             { if (state.value is Load.Ok) state.value else Load.Err(it) },
         )
     }
-    return remember(key) { LoadHandle(state) { tick++ } }
+    return remember(key) { LoadHandle(key, state) { tick++ } }
 }

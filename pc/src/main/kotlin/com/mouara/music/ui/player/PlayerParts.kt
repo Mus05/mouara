@@ -69,7 +69,7 @@ import kotlin.math.sin
 
 /** Slow, flowing gradient made from the artwork's colours (the "river" behind the player). */
 @Composable
-fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, animate: Boolean = true) {
+fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, animate: Boolean = true, beat: () -> Float = { 0f }) {
     val t = rememberInfiniteTransition(label = "flow")
     val ph by if (animate) t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Restart), label = "p")
     else remember { mutableFloatStateOf(0.8f) }
@@ -78,7 +78,7 @@ fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier
         drawRect(base)
         val w = size.width
         val h = size.height
-        val r = maxOf(w, h) * 0.75f
+        val r = maxOf(w, h) * (0.75f + 0.13f * beat()) // the colours breathe with the bass
         val centers = listOf(
             Offset(w * (0.25f + 0.15f * cos(ph)), h * (0.2f + 0.10f * sin(ph * 1.3f))),
             Offset(w * (0.80f + 0.12f * sin(ph * 0.8f)), h * (0.35f + 0.12f * cos(ph))),
@@ -124,10 +124,14 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
         if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val shown = if (dragging) (dragFrac * dur).toLong() else pos
             Text(formatTime(shown), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f), modifier = Modifier.weight(1f))
-            if (showCodec && badge.isNotBlank()) Text(
-                badge, style = M.t.caption, color = fg.copy(alpha = 0.7f),
-                modifier = Modifier.border(0.8.dp, fg.copy(alpha = 0.35f), Capsule()).padding(horizontal = 10.dp, vertical = 2.dp),
-            )
+            if (showCodec && badge.isNotBlank()) Row(
+                Modifier.clip(Capsule()).border(0.8.dp, fg.copy(alpha = 0.35f), Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (superbOn()) Icon(painterResource(R.drawable.ic_gem), null, tint = fg.copy(alpha = 0.85f), modifier = Modifier.padding(end = 5.dp).size(12.dp))
+                Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.8f))
+                Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = fg.copy(alpha = 0.6f), modifier = Modifier.padding(start = 3.dp).size(12.dp))
+            }
             Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f),
                 modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
@@ -208,29 +212,12 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Segmented glass switch (Audio | Video), as in the reference. */
-@Composable
-fun AudioVideoSwitch(video: Boolean, fg: Color, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.height(38.dp).clip(Capsule()).background(fg.copy(alpha = 0.12f)).border(0.6.dp, fg.copy(alpha = 0.25f), Capsule()).padding(3.dp),
-    ) {
-        listOf(false to tr("Audio", "Audio"), true to "Video").forEach { (v, label) ->
-            val sel = v == video
-            Box(
-                Modifier.width(96.dp).fillMaxSize().clip(Capsule()).background(if (sel) Color.White.copy(alpha = if (fg == Color.White) 0.22f else 0.9f) else Color.Transparent)
-                    .pressable({ onChange(v) }),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, style = M.t.callout.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), color = if (sel && fg != Color.White) Color.Black else fg.copy(alpha = if (sel) 1f else 0.75f)) }
-        }
-    }
-}
-
 /** One-line lyric preview under the title: the sung part fills in, like the reference. */
 @Composable
 fun LyricPreview(fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val lyrics by NowPlaying.lyrics.collectAsState()
     val line by NowPlaying.line.collectAsState()
-    val pos by NowPlaying.position.collectAsState()
+    val pos by com.mouara.music.playback.rememberPlaybackClock()
     val l = lyrics ?: return
     if (!l.synced) return
     val idx = line.coerceAtLeast(0)
