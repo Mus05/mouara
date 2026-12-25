@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from library-outline.svg (Ionicons, MIT). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M48,96 h32 a16,16 0 0 1 16,16 v336 a16,16 0 0 1 -16,16 h-32 a16,16 0 0 1 -16,-16 v-336 a16,16 0 0 1 16,-16 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M112,224 L240,224"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M112,400 L240,400"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M128,160 h96 a16,16 0 0 1 16,16 v272 a16,16 0 0 1 -16,16 h-96 a16,16 0 0 1 -16,-16 v-272 a16,16 0 0 1 16,-16 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M272,48 h64 a16,16 0 0 1 16,16 v384 a16,16 0 0 1 -16,16 h-64 a16,16 0 0 1 -16,-16 v-384 a16,16 0 0 1 16,-16 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M422.46,96.11l-40.4,4.25c-11.12,1.17-19.18,11.57-17.93,23.1l34.92,321.59c1.26,11.53,11.37,20,22.49,18.84l40.4-4.25c11.12-1.17,19.18-11.57,17.93-23.1L445,115C443.69,103.42,433.58,94.94,422.46,96.11Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+</vector>

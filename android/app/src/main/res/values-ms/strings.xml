@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_now">Sedang Dimainkan</string>
+    <string name="widget_now_desc">Lagu yang sedang dimainkan, dengan kawalan dan kemajuan</string>
+    <string name="widget_lyric">Lirik</string>
+    <string name="widget_lyric_desc">Lirik segerak baris demi baris, dengan pemain mini</string>
+    <string name="widget_pill">Pil</string>
+    <string name="widget_pill_desc">Pemain kaca yang ramping dengan kawalan</string>
+    <string name="widget_hint">Sentuh untuk mula mendengar</string>
+    <string name="widget_lyric_hint">Mainkan lagu, liriknya akan muncul di sini</string>
+    <string name="widget_art">Artwork</string>
+    <string name="widget_like">Suka</string>
+    <string name="widget_prev">Sebelum</string>
+    <string name="widget_play">Main atau jeda</string>
+    <string name="widget_next">Seterusnya</string>
+</resources>

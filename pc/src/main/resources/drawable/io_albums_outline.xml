@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from albums-outline.svg (Ionicons, MIT). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M92.87,176 h326.26 a28.87,28.87 0 0 1 28.87,28.87 v198.26 a28.87,28.87 0 0 1 -28.87,28.87 h-326.26 a28.87,28.87 0 0 1 -28.87,-28.87 v-198.26 a28.87,28.87 0 0 1 28.87,-28.87 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M144,80 L368,80"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="miter" />
+    <path android:pathData="M112,128 L400,128"
+        android:fillColor="#FF000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="32"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="miter" />
+</vector>

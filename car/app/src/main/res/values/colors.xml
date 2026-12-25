@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window and splash background; matches the Compose palette in ui/theme/Theme.kt. -->
+    <color name="window_bg">#FFF2F2F7</color>
+    <color name="mouara_rose">#FFFF375F</color>
+    <color name="mouara_violet">#FF7357FF</color>
+</resources>

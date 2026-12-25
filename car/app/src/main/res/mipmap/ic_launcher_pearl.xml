@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.x fallback for the adaptive icon in mipmap-anydpi-v26. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/icon_bg_pearl" />
+    <item android:drawable="@drawable/icon_fg_drop_color" />
+</layer-list>

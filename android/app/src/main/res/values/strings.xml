@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Mouara</string>
+    <string name="widget_now">Now Playing</string>
+    <string name="widget_now_desc">The song that\'s playing, with controls and progress</string>
+    <string name="widget_lyric">Lyrics</string>
+    <string name="widget_lyric_desc">Synced lyrics line by line, with a mini player</string>
+    <string name="widget_pill">Pill</string>
+    <string name="widget_pill_desc">A slim glass player with controls</string>
+    <string name="widget_hint">Tap to start listening</string>
+    <string name="widget_lyric_hint">Play a song and its lyrics show up here</string>
+    <string name="widget_art">Artwork</string>
+    <string name="widget_like">Like</string>
+    <string name="widget_prev">Previous</string>
+    <string name="widget_play">Play or pause</string>
+    <string name="widget_next">Next</string>
+</resources>

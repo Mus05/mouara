@@ -1,0 +1,38 @@
+package com.mouara.music.core
+
+import com.mouara.music.R
+
+/**
+ * Icon choices. On PC the chosen one is used for the window, the taskbar and the tray.
+ */
+object IconSwitcher {
+    data class AppIcon(val key: String, val bg: Int, val fg: Int) {
+        val label: String get() = when (key) {
+            "Default" -> "Mouara"
+            "Midnight" -> tr("Tengah Malam", "Midnight")
+            "Pearl" -> tr("Mutiara", "Pearl")
+            "Sunset" -> tr("Senja", "Sunset")
+            "Ocean" -> tr("Lautan", "Ocean")
+            else -> key
+        }
+    }
+
+    val icons = listOf(
+        AppIcon("Default", R.drawable.icon_bg_mouara, R.drawable.icon_fg_drop),
+        AppIcon("Midnight", R.drawable.icon_bg_midnight, R.drawable.icon_fg_drop),
+        AppIcon("Pearl", R.drawable.icon_bg_pearl, R.drawable.icon_fg_drop_color),
+        AppIcon("Sunset", R.drawable.icon_bg_sunset, R.drawable.icon_fg_drop),
+        AppIcon("Ocean", R.drawable.icon_bg_ocean, R.drawable.icon_fg_drop),
+        AppIcon("Aurora", R.drawable.icon_bg_aurora, R.drawable.icon_fg_drop),
+    )
+
+    val options: List<String> get() = icons.map { it.key }
+
+    fun labelOf(key: String): String = icons.firstOrNull { it.key == key }?.label ?: key
+
+    fun current(): AppIcon = icons.firstOrNull { it.key == Prefs.appIcon.value } ?: icons.first()
+
+    fun apply(key: String) {
+        Prefs.appIcon.value = (icons.firstOrNull { it.key == key } ?: icons.first()).key
+    }
+}

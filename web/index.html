@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mouara</title>
+<meta name="description" content="Pemain muzik untuk Android, Windows dan kereta, dengan lirik yang bergerak ikut perkataan dan Studio Bunyi sendiri.">
+<meta property="og:title" content="Mouara">
+<meta property="og:description" content="Pemain muzik dengan lirik yang bergerak ikut perkataan dan Studio Bunyi sendiri.">
+<meta property="og:type" content="website">
+<!-- Selepas deploy: tukar kepada alamat penuh, cth. https://nama-kau.pages.dev/assets/og.png -->
+<meta property="og:image" content="assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff5c7f">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/plus_jakarta_sans.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-en="Skip to content">Terus ke kandungan</a>
+
+<header class="hero">
+  <nav aria-label="Mouara">
+    <a class="brand" href="#top" id="top"><img src="assets/icon.svg" alt="" width="36" height="36">Mouara</a>
+    <a class="navlink" href="#ciri" data-en="Features">Ciri</a>
+    <a class="navlink" href="#pasang" data-en="Install">Cara pasang</a>
+    <button id="lang" type="button" aria-label="Switch to English">English</button>
+    <a class="navget" href="#muat-turun" data-en="Download">Muat turun</a>
+  </nav>
+
+  <div class="stage">
+    <div class="say">
+      <h1 data-en="Drop into the music.">Setitis masuk ke dalam muzik.</h1>
+      <p data-en="Mouara is a music player for Android, Windows and your car. Lyrics move word by word, and you shape the sound yourself.">Mouara ialah pemain muzik untuk Android, Windows dan kereta. Lirik bergerak ikut perkataan, dan bunyinya kau bentuk sendiri.</p>
+      <div class="cta">
+        <a class="btn" href="#muat-turun" data-en="Download Mouara">Muat turun Mouara</a>
+        <a class="btn ghost" href="#ciri" data-en="See what it does">Tengok ciri</a>
+      </div>
+      <p class="small" id="heroVersion" data-en="Android 8.0 or later">Android 8.0 ke atas</p>
+    </div>
+    <div class="scene">
+      <svg class="drop" viewBox="30 21 48 64" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient></defs>
+        <path d="M54 25C60.5 35 74 47 74 61a20 20 0 0 1-40 0C34 47 47.5 35 54 25Z" fill="url(#g)" stroke="#fff" stroke-opacity=".75" stroke-width=".3"/>
+        <path d="M37.500 57C38.500 49 44 41.500 49 35" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width=".9" stroke-linecap="round"/>
+      </svg>
+      <img class="phone" src="assets/player.webp" width="720" height="1561" alt="Skrin pemain Mouara sedang memainkan lagu" data-en-alt="The Mouara player screen with a song playing">
+    </div>
+  </div>
+  <i class="bead" aria-hidden="true"></i>
+  <div class="water" aria-hidden="true">
+    <svg viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60C100 10 200 10 300 60S500 110 600 60 800 10 900 60s200 50 300 0 200-50 300 0 200 50 300 0 200-50 300 0 200 50 300 0V120H0Z"/></svg>
+    <svg viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60C100 10 200 10 300 60S500 110 600 60 800 10 900 60s200 50 300 0 200-50 300 0 200 50 300 0 200-50 300 0 200 50 300 0V120H0Z"/></svg>
+    <svg viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60C100 10 200 10 300 60S500 110 600 60 800 10 900 60s200 50 300 0 200-50 300 0 200 50 300 0 200-50 300 0 200 50 300 0V120H0Z"/></svg>
+  </div>
+</header>
+
+<main id="main">
+  <section class="band lyrics" id="ciri">
+    <div class="wrap two">
+      <div>
+        <h2 data-en="Lyrics that sing along with you">Lirik yang menyanyi bersama kau</h2>
+        <p data-en="Each word lights up as it is sung. Tap a line to jump to it, just like in the app. If one source has no lyrics, Mouara tries the next.">Setiap perkataan menyala tepat bila dinyanyikan. Sentuh satu baris untuk lompat ke situ, sama macam dalam app. Kalau satu sumber tiada lirik, Mouara cuba sumber lain.</p>
+        <button class="btn soft" id="playLyrics" type="button" aria-pressed="true">Jeda</button>
+        <p class="small" data-en="Sample lyrics written for this demo, no sound.">Lirik contoh untuk demo ini, tanpa bunyi.</p>
+      </div>
+      <div id="lines"></div>
+    </div>
+  </section>
+
+  <section class="band sound">
+    <div class="wrap two">
+      <div class="shotbox"><img src="assets/studio.webp" width="616" height="1330" loading="lazy" alt="Studio bunyi dengan suasana Spatial 360 dan equalizer 10 jalur" data-en-alt="Sound studio with the Spatial 360 scene and a 10-band equalizer"></div>
+      <div>
+        <h2 data-en="A sound studio in your pocket">Studio bunyi dalam poket</h2>
+        <p data-en="Mouara has its own sound engine, so it does not rely on the equalizer your phone maker supplies. Hold one button to compare with the original.">Mouara ada enjin bunyi sendiri, jadi ia tak bergantung pada equalizer pengeluar telefon kau. Tahan satu butang untuk banding dengan bunyi asal.</p>
+        <dl class="nums">
+          <div><dt data-en="one-tap scenes">suasana sekali sentuh</dt><dd>14</dd></div>
+          <div><dt data-en="EQ presets, plus your own">pratetap EQ, campur ciptaan kau</dt><dd>28</dd></div>
+          <div><dt data-en="equalizer bands">jalur equalizer</dt><dd>10</dd></div>
+          <div><dt data-en="spatial rooms">ruang spatial</dt><dd>6</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="band drive">
+    <div class="wrap two">
+      <div>
+        <h2 data-en="Eyes on the road">Mata kekal di jalan</h2>
+        <p data-en="Drive Mode puts the clock, big buttons and voice search on one screen. Pick a destination and Google Maps opens, with Mouara beside it on phones that support split screen. Otherwise, a small floating bar keeps the music within reach.">Mod Memandu letak jam, butang besar dan carian suara dalam satu skrin. Pilih destinasi dan Google Maps dibuka, dengan Mouara di sebelahnya kalau telefon kau menyokong skrin belah. Kalau tidak, bar kecil terapung kekalkan muzik dekat dengan jari.</p>
+      </div>
+      <img class="pic" src="assets/drive.webp" width="880" height="822" loading="lazy" alt="Mod Memandu dengan butang main yang besar" data-en-alt="Drive Mode with a large play button">
+    </div>
+  </section>
+
+  <section class="band desk">
+    <div class="wrap">
+      <img class="pic" src="assets/desk.webp" width="1400" height="646" loading="lazy" alt="Mod Meja dengan piring hitam dan jam" data-en-alt="Desk Mode with a vinyl record and a clock">
+      <div class="under">
+        <h2 data-en="Stand it up, let it spin">Sandarkan telefon, biar ia berputar</h2>
+        <p data-en="Desk Mode turns a phone on your table into a record player, a big clock or a lyrics screen.">Mod Meja jadikan telefon di atas meja sebagai pemain piring hitam, jam besar atau skrin lirik.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band more">
+    <div class="wrap two">
+      <div class="video"><img src="assets/video.webp" width="640" height="1387" loading="lazy" alt="Video dalam pemain Mouara pada 1080p" data-en-alt="Video in the Mouara player at 1080p"></div>
+      <div>
+        <h2 data-en="Little things you will use every day">Perkara kecil yang kau guna setiap hari</h2>
+        <img class="pic isl" src="assets/island.webp" width="1126" height="688" loading="lazy" alt="Dynamic Island Mouara dalam keadaan kembang" data-en-alt="The expanded Mouara Dynamic Island">
+        <dl class="list">
+          <div><dt>Dynamic Island</dt><dd data-en="Control the song from the top of the screen, over any app.">Kawal lagu dari atas skrin, dalam mana-mana app.</dd></div>
+          <div><dt data-en="Song or video">Lagu atau video</dt><dd data-en="Switch in the player, up to 1080p when the video allows it.">Tukar terus dalam pemain, sampai 1080p jika video itu menyokong.</dd></div>
+          <div><dt data-en="Made for you">Dicipta untuk kau</dt><dd data-en="Daily mixes, built on your phone from what you play.">Mix harian, dibina dalam telefon kau daripada lagu yang kau main.</dd></div>
+          <div><dt data-en="Name that song">Kenal lagu</dt><dd data-en="Let Mouara listen for a few seconds and find the title.">Biar Mouara dengar beberapa saat dan cari tajuknya.</dd></div>
+          <div><dt data-en="Remote control">Kawalan jauh</dt><dd data-en="A friend on the same Wi-Fi scans a QR code and picks the next song.">Kawan dalam Wi-Fi yang sama imbas QR dan pilih lagu seterusnya.</dd></div>
+          <div><dt data-en="Move by QR">Pindah guna QR</dt><dd data-en="Send playlists and likes between phone and PC.">Hantar playlist dan lagu disukai antara telefon dan PC.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="band get" id="muat-turun">
+    <div class="wrap">
+      <h2 data-en="Get Mouara">Dapatkan Mouara</h2>
+      <p id="loadError" hidden data-en="Version details could not be loaded. Refresh the page to try again.">Maklumat versi tak dapat dimuat. Muat semula halaman untuk cuba lagi.</p>
+      <div class="files">
+        <article data-app="android"><h3>Android</h3><p data-en="Phones and tablets, Android 8.0 or later">Telefon dan tablet, Android 8.0 ke atas</p><p class="meta"></p><a class="btn" hidden></a><span class="soon" data-en="Opening soon">Akan dibuka</span><details hidden><summary data-en="Verify the file (SHA-256)">Sahkan fail (SHA-256)</summary><code></code></details></article>
+        <article data-app="windows"><h3>Windows</h3><p data-en="64-bit PC, no admin rights needed">PC 64-bit, tak perlu akses admin</p><p class="meta"></p><a class="btn" hidden></a><span class="soon" data-en="Opening soon">Akan dibuka</span><details hidden><summary data-en="Verify the file (SHA-256)">Sahkan fail (SHA-256)</summary><code></code></details></article>
+        <article data-app="car"><h3 data-en="Car">Kereta</h3><p data-en="Android head units, Android 7.0 or later">Head unit Android, Android 7.0 ke atas</p><p class="meta"></p><a class="btn" hidden></a><span class="soon" data-en="Opening soon">Akan dibuka</span><details hidden><summary data-en="Verify the file (SHA-256)">Sahkan fail (SHA-256)</summary><code></code></details></article>
+      </div>
+      <div class="news" hidden><h3 id="newsTitle"></h3><ul id="news"></ul></div>
+    </div>
+  </section>
+
+  <section class="band help" id="pasang">
+    <div class="wrap two">
+      <div>
+        <h2 data-en="Installing on Android">Cara pasang di Android</h2>
+        <ol>
+          <li data-en="Download the APK from this page.">Muat turun APK dari laman ini.</li>
+          <li data-en="Open the file. Android will ask whether your browser may install apps; allow it for this one install.">Buka fail itu. Android akan tanya sama ada pelayar boleh memasang app; benarkan untuk pemasangan ini.</li>
+          <li data-en="Tap Install, then turn that permission off again.">Tekan Pasang, kemudian matikan semula kebenaran itu.</li>
+        </ol>
+        <p data-en="To update, install the new version over the old one. Your playlists and settings stay.">Untuk update, pasang versi baharu di atas versi lama. Playlist dan tetapan kau kekal.</p>
+      </div>
+      <div class="faq">
+        <details open><summary data-en="Is this an official YouTube app?">Ini app rasmi YouTube?</summary><p data-en="No. Mouara is an independent, unofficial client for YouTube Music. It is not affiliated with or endorsed by Google or YouTube, and it can stop working when they change their service.">Bukan. Mouara ialah klien bebas dan tidak rasmi untuk YouTube Music. Ia tiada kaitan dengan Google atau YouTube dan tidak disahkan oleh mereka, dan boleh terganggu bila perkhidmatan itu berubah.</p></details>
+        <details><summary data-en="Do I need an account?">Perlu akaun?</summary><p data-en="No. You can search and play without signing in. Sign in only if you want to sync your YouTube Music library.">Tak perlu. Kau boleh cari dan main lagu tanpa log masuk. Log masuk hanya kalau kau nak segerakkan pustaka YouTube Music.</p></details>
+        <details><summary data-en="Why does my device show a warning?">Kenapa peranti aku tunjuk amaran?</summary><p data-en="Android and Windows warn about apps from outside their stores. Only install a file you downloaded from this page. If you are unsure, compare its SHA-256 with the one listed above.">Android dan Windows beri amaran untuk app dari luar kedai rasmi mereka. Pasang hanya fail yang kau muat turun dari laman ini. Kalau ragu, bandingkan SHA-256 fail itu dengan yang tertera di atas.</p></details>
+        <details><summary data-en="Which permissions does it use?">Kebenaran apa yang diminta?</summary><p data-en="Microphone to identify songs and search by voice, camera to scan QR codes, music files for songs on your phone, and display over other apps for the Dynamic Island and driving bar.">Mikrofon untuk kenal lagu dan carian suara, kamera untuk imbas QR, fail muzik untuk lagu dalam telefon, dan paparan di atas app lain untuk Dynamic Island serta bar memandu.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band">
+  <div class="wrap foot">
+    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="36" height="36">Mouara</a>
+    <p data-en="Free software under GPL-3.0. Not affiliated with Google, YouTube or YouTube Music; those names belong to their owners.">Perisian bebas di bawah GPL-3.0. Tiada kaitan dengan Google, YouTube atau YouTube Music; nama tersebut milik pemilik masing-masing.</p>
+    <a id="source" hidden data-en="Source code">Kod sumber</a>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

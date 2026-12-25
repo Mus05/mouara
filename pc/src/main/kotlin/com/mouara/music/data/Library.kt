@@ -1,0 +1,246 @@
+package com.mouara.music.data
+
+
+import com.mouara.music.core.Net
+import com.mouara.music.core.Prefs
+import com.mouara.music.yt.Album
+import com.mouara.music.yt.Artist
+import com.mouara.music.yt.Playlist
+import com.mouara.music.yt.Song
+import com.mouara.music.yt.YouTube
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+@Serializable
+data class LocalPlaylist(
+    val id: String = "mp_" + UUID.randomUUID().toString().take(12),
+    val name: String,
+    val songs: List<Song> = emptyList(),
+    /** mouara | ytm | spotify */
+    val source: String = "mouara",
+    val sourceRef: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+) {
+    val cover: String? get() = songs.firstOrNull { it.thumbnail != null }?.thumbnail
+    fun asPlaylist() = Playlist(id = id, title = name, author = "Mouara", thumbnail = cover, countLabel = "${songs.size} songs", local = true)
+}
+
+@Serializable
+data class PlayEvent(val song: Song, val at: Long, val ms: Long)
+
+@Serializable
+data class Identified(val title: String, val artist: String, val art: String? = null, val songId: String? = null, val at: Long = System.currentTimeMillis())
+
+@Serializable
+data class Stats(
+    val totalMs: Long = 0,
+    val plays: Int = 0,
+    val days: Set<String> = emptySet(),
+    val artistMs: Map<String, Long> = emptyMap(),
+    val songPlays: Map<String, Int> = emptyMap(),
+    val firstAt: Long = 0,
+)
+
+@Serializable
+data class LibraryData(
+    val liked: List<Song> = emptyList(),
+    val likedAt: Map<String, Long> = emptyMap(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+    val savedPlaylists: List<Playlist> = emptyList(),
+    val playlists: List<LocalPlaylist> = emptyList(),
+    val history: List<PlayEvent> = emptyList(),
+    val searches: List<String> = emptyList(),
+    val identified: List<Identified> = emptyList(),
+    val local: List<Song> = emptyList(),
+    val downloads: List<Song> = emptyList(),
+    val stats: Stats = Stats(),
+)
+
+/** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
+object Library {
+    private val _data = MutableStateFlow(LibraryData())
+    val data: StateFlow<LibraryData> get() = _data
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var file: File? = null
+    private var saveJob: Job? = null
+
+    fun init(dir: File = com.mouara.music.core.AppDirs.data) {
+        val f = File(dir, "library.json")
+        file = f
+        if (f.exists()) runCatching { _data.value = Net.json.decodeFromString(LibraryData.serializer(), f.readText()) }
+    }
+
+    private fun change(block: (LibraryData) -> LibraryData) {
+        _data.update(block)
+        saveJob?.cancel()
+        saveJob = scope.launch {
+            delay(1200)
+            saveNow()
+        }
+    }
+
+    fun saveNow() {
+        val f = file ?: return
+        runCatching {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(Net.json.encodeToString(LibraryData.serializer(), _data.value))
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        }
+    }
+
+    fun replaceAll(d: LibraryData) = change { d }
+
+    // ---------------------------------------------------------------- likes
+    fun isLiked(id: String) = _data.value.likedAt.containsKey(id)
+
+    fun toggleLike(song: Song): Boolean {
+        val now = !isLiked(song.id)
+        setLiked(song, now)
+        if (!song.isLocal && Prefs.ytCookie.value.isNotBlank() && Prefs.ytPushLikes.value) {
+            scope.launch { YouTube.like(song.id, now) }
+        }
+        return now
+    }
+
+    fun setLiked(song: Song, liked: Boolean) = change { d ->
+        if (liked) {
+            if (d.likedAt.containsKey(song.id)) d
+            else d.copy(liked = listOf(song) + d.liked, likedAt = d.likedAt + (song.id to System.currentTimeMillis()))
+        } else d.copy(liked = d.liked.filterNot { it.id == song.id }, likedAt = d.likedAt - song.id)
+    }
+
+    /** Two-way merge used by YouTube Music sync: remote likes are added, local ones kept. */
+    fun mergeLiked(remote: List<Song>) = change { d ->
+        val have = d.likedAt.keys
+        val add = remote.filter { it.id !in have }
+        val now = System.currentTimeMillis()
+        d.copy(liked = d.liked + add, likedAt = d.likedAt + add.mapIndexed { i, s -> s.id to now - i })
+    }
+
+    // ---------------------------------------------------------------- saved items
+    fun isAlbumSaved(id: String) = _data.value.albums.any { it.browseId == id }
+    fun toggleAlbum(a: Album) = change { d ->
+        if (d.albums.any { it.browseId == a.browseId }) d.copy(albums = d.albums.filterNot { it.browseId == a.browseId })
+        else d.copy(albums = listOf(a) + d.albums)
+    }
+
+    fun isArtistFollowed(id: String) = _data.value.artists.any { it.id == id }
+    fun toggleArtist(a: Artist) = change { d ->
+        if (d.artists.any { it.id == a.id }) d.copy(artists = d.artists.filterNot { it.id == a.id })
+        else d.copy(artists = listOf(a) + d.artists)
+    }
+
+    fun isPlaylistSaved(id: String) = _data.value.savedPlaylists.any { it.id == id }
+    fun togglePlaylist(p: Playlist) = change { d ->
+        if (d.savedPlaylists.any { it.id == p.id }) d.copy(savedPlaylists = d.savedPlaylists.filterNot { it.id == p.id })
+        else d.copy(savedPlaylists = listOf(p) + d.savedPlaylists)
+    }
+
+    // ---------------------------------------------------------------- own playlists
+    fun createPlaylist(name: String, songs: List<Song> = emptyList(), source: String = "mouara", ref: String = ""): LocalPlaylist {
+        val p = LocalPlaylist(name = name.ifBlank { "Playlist" }, songs = songs.distinctBy { it.id }, source = source, sourceRef = ref)
+        change { d -> d.copy(playlists = listOf(p) + d.playlists) }
+        return p
+    }
+
+    fun upsertImported(name: String, songs: List<Song>, source: String, ref: String) = change { d ->
+        val existing = d.playlists.firstOrNull { it.source == source && it.sourceRef == ref && ref.isNotBlank() }
+        if (existing != null) d.copy(playlists = d.playlists.map {
+            if (it.id == existing.id) it.copy(name = name, songs = songs.distinctBy { s -> s.id }, updatedAt = System.currentTimeMillis()) else it
+        })
+        else d.copy(playlists = listOf(LocalPlaylist(name = name, songs = songs.distinctBy { it.id }, source = source, sourceRef = ref)) + d.playlists)
+    }
+
+    fun playlist(id: String) = _data.value.playlists.firstOrNull { it.id == id }
+
+    fun addToPlaylist(id: String, songs: List<Song>) = change { d ->
+        d.copy(playlists = d.playlists.map { p ->
+            if (p.id == id) p.copy(songs = (p.songs + songs).distinctBy { it.id }, updatedAt = System.currentTimeMillis()) else p
+        })
+    }
+
+    fun removeFromPlaylist(id: String, songId: String) = change { d ->
+        d.copy(playlists = d.playlists.map { p -> if (p.id == id) p.copy(songs = p.songs.filterNot { it.id == songId }) else p })
+    }
+
+    fun movePlaylistSong(id: String, from: Int, to: Int) = change { d ->
+        d.copy(playlists = d.playlists.map { p ->
+            if (p.id != id || from !in p.songs.indices || to !in p.songs.indices) p
+            else p.copy(songs = p.songs.toMutableList().apply { add(to, removeAt(from)) })
+        })
+    }
+
+    fun renamePlaylist(id: String, name: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(name = name) else it }) }
+    fun deletePlaylist(id: String) = change { d -> d.copy(playlists = d.playlists.filterNot { it.id == id }) }
+
+    // ---------------------------------------------------------------- history & stats
+    private val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+
+    fun logPlay(song: Song, ms: Long) {
+        if (ms < 1500) return
+        change { d ->
+            val st = d.stats
+            val artistKey = song.artists.firstOrNull()?.name ?: song.artistText
+            val stats = st.copy(
+                totalMs = st.totalMs + ms,
+                plays = st.plays + if (ms > 30_000) 1 else 0,
+                days = (st.days + dayFmt.format(Date())).let { if (it.size > 800) it.sorted().takeLast(800).toSet() else it },
+                artistMs = if (artistKey.isBlank()) st.artistMs else (st.artistMs + (artistKey to (st.artistMs[artistKey] ?: 0L) + ms))
+                    .let { m -> if (m.size > 400) m.entries.sortedByDescending { it.value }.take(300).associate { it.key to it.value } else m },
+                songPlays = if (ms > 30_000) (st.songPlays + (song.id to (st.songPlays[song.id] ?: 0) + 1))
+                    .let { m -> if (m.size > 2000) m.entries.sortedByDescending { it.value }.take(1500).associate { it.key to it.value } else m }
+                else st.songPlays,
+                firstAt = if (st.firstAt == 0L) System.currentTimeMillis() else st.firstAt,
+            )
+            if (!Prefs.keepHistory.value) d.copy(stats = stats)
+            else d.copy(history = (listOf(PlayEvent(song, System.currentTimeMillis(), ms)) + d.history).take(3000), stats = stats)
+        }
+    }
+
+    fun recentSongs(limit: Int = 50): List<Song> = _data.value.history.map { it.song }.distinctBy { it.id }.take(limit)
+    fun clearHistory() = change { it.copy(history = emptyList()) }
+
+    /** Streak of consecutive days (ending today or yesterday) with listening. */
+    fun streak(): Int {
+        val days = _data.value.stats.days
+        var n = 0
+        val c = java.util.Calendar.getInstance()
+        if (dayFmt.format(c.time) !in days) c.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        while (dayFmt.format(c.time) in days) { n++; c.add(java.util.Calendar.DAY_OF_YEAR, -1) }
+        return n
+    }
+
+    // ---------------------------------------------------------------- searches
+    fun addSearch(q: String) {
+        if (!Prefs.keepSearches.value || q.isBlank()) return
+        change { d -> d.copy(searches = (listOf(q.trim()) + d.searches.filterNot { it.equals(q.trim(), true) }).take(30)) }
+    }
+    fun removeSearch(q: String) = change { d -> d.copy(searches = d.searches - q) }
+    fun clearSearches() = change { it.copy(searches = emptyList()) }
+
+    // ---------------------------------------------------------------- misc
+    fun setLocal(songs: List<Song>) = change { it.copy(local = songs) }
+    fun addLocal(songs: List<Song>) = change { d -> d.copy(local = (d.local + songs).distinctBy { it.id }) }
+    fun addIdentified(i: Identified) = change { d -> d.copy(identified = (listOf(i) + d.identified).take(200)) }
+    fun clearIdentified() = change { it.copy(identified = emptyList()) }
+    fun markDownloaded(song: Song, done: Boolean) = change { d ->
+        if (done) d.copy(downloads = (listOf(song) + d.downloads).distinctBy { it.id })
+        else d.copy(downloads = d.downloads.filterNot { it.id == song.id })
+    }
+    fun isDownloaded(id: String) = _data.value.downloads.any { it.id == id }
+}

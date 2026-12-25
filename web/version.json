@@ -1,0 +1,42 @@
+{
+  "source": "https://github.com/Mus05/mouara",
+  "android": {
+    "version": "2.1",
+    "versionCode": 14,
+    "date": "2026-12-25",
+    "size": 17761171,
+    "url": "",
+    "sha256": "2129aae13cd3a3953c0576204695fb503d9b42ff37be497695ff8cf8be434ae5",
+    "notes": {
+      "ms": [
+        "Video sampai 1080p terus dalam pemain",
+        "Animasi baharu bila lagu disentuh",
+        "Mix peribadi di Utama: Mix Harian, Teman Malam, Penemuan",
+        "Mod Meja dengan jam, piring hitam dan lirik",
+        "Halaman kekal di tempat yang sama bila kau kembali"
+      ],
+      "en": [
+        "Video up to 1080p right inside the player",
+        "New animation when you tap a song",
+        "Personal mixes on Home: Daily Mix, Night Companion, Discovery",
+        "Desk Mode with a clock, vinyl record and lyrics",
+        "Pages keep their place when you go back"
+      ]
+    }
+  },
+  "windows": {
+    "version": "1.0.3",
+    "date": "2026-12-07",
+    "size": 81981952,
+    "url": "",
+    "sha256": "58e6b4b07fc94784c51234b22cc3e2bab65cedb743fc060e75801f5a83bb5dda"
+  },
+  "car": {
+    "version": "1.0.1",
+    "versionCode": 2,
+    "date": "2026-12-10",
+    "size": 17680997,
+    "url": "",
+    "sha256": "66ef7974ae94c88f47b0191562a54af6f65132c7e535adc25240e6ea0281be15"
+  }
+}
