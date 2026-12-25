@@ -17,6 +17,8 @@ interface ByteSource : Closeable {
     fun read(pos: Long, buf: ByteArray, off: Int, len: Int): Int
     /** Hint that reading will continue from [pos] (after a seek). */
     fun prioritize(pos: Long) {}
+    /** Set when the rest of the file cannot be had, usually long before the music gets there. */
+    val failed: IOException? get() = null
     /** 0..1 of the file that is already on this PC. */
     val buffered: Float get() = 1f
 }
@@ -31,6 +33,9 @@ class FileSource(file: File) : ByteSource {
     }
     override fun close() { runCatching { raf.close() } }
 }
+
+/** YouTube will not serve (the rest of) this stream. */
+class RefusedException(code: Int, chunk: Int) : IOException("HTTP $code at part $chunk")
 
 /**
  * A YouTube audio file read in ~1 MiB `Range:` requests (larger direct requests get throttled or 403).
@@ -53,6 +58,12 @@ class HttpChunkSource(
     private var done = 0
     private val worker = Thread({ run() }, "mouara-fetch").apply { isDaemon = true; start() }
 
+    companion object {
+        /** Tests only: this many streams are refused after their first part, like YouTube does. */
+        @Volatile var cutsForTest = 0
+    }
+
+    override val failed: IOException? get() = failure
     override val buffered: Float get() = if (count == 0) 1f else done.toFloat() / count
 
     private fun request(first: Long, last: Long): Request =
@@ -104,8 +115,9 @@ class HttpChunkSource(
     private fun fetch(i: Int): ByteArray {
         val first = i.toLong() * chunkSize
         val last = minOf(length, first + chunkSize) - 1
-        var resolves = 0
+        if (first > 0 && cutsForTest > 0) { cutsForTest--; throw RefusedException(403, i) }
         var attempt = 0
+        var fresh = false
         var lastError: IOException? = null
         while (!closed) {
             try {
@@ -118,12 +130,19 @@ class HttpChunkSource(
                             return all.readNBytes((last - first + 1).toInt())
                         }
                         401, 403, 404, 410 -> {
-                            if (resolves++ >= 2) throw IOException("HTTP ${r.code}")
-                            stream = reresolve() ?: throw IOException("HTTP ${r.code}")
+                            // An address may simply have expired: one new one. If that is refused as well, waiting will not help.
+                            if (fresh) throw RefusedException(r.code, i)
+                            fresh = true
+                            val s = reresolve() ?: throw RefusedException(r.code, i)
+                            // Never splice two different files together.
+                            if (s.itag != stream.itag || (s.contentLength ?: length) != length) throw RefusedException(r.code, i)
+                            stream = s
                         }
                         else -> throw IOException("HTTP ${r.code}")
                     }
                 }
+            } catch (e: RefusedException) {
+                throw e
             } catch (e: IOException) {
                 lastError = e
                 if (++attempt >= 5) throw e

@@ -66,16 +66,18 @@ object MediaCache {
 
     /** Writes a whole song into the permanent downloads cache. Blocking: call from a worker thread. */
     fun download(song: Song, onProgress: (Float) -> Unit = {}): Boolean {
-        val ds = CacheDataSource.Factory()
+        val from = CacheDataSource.Factory()
             .setCache(downloads!!)
             .setCacheKeyFactory { "a:${song.id}" }
             .setUpstreamDataSourceFactory(RoutingDataSource.Factory(app, YtDataSource.Factory(downloads) { Quality.forDownload() }))
-            .createDataSource()
         val spec = DataSpec.Builder().setUri("$SCHEME://$HOST_AUDIO/${song.id}").build()
-        return runCatching {
-            CacheWriter(ds, spec, null) { len, done, _ -> if (len > 0) onProgress(done.toFloat() / len) }.cache()
-            true
-        }.getOrDefault(false)
+        // A stream that YouTube cuts off is replaced by another one; that file starts from the beginning.
+        repeat(4) {
+            val r = runCatching { CacheWriter(from.createDataSource(), spec, null) { len, done, _ -> if (len > 0) onProgress(done.toFloat() / len) }.cache() }
+            if (r.isSuccess) return true
+            if (r.exceptionOrNull() is RefusedException) removeDownload(song.id)
+        }
+        return false
     }
 
     fun removeDownload(id: String) { runCatching { downloads?.removeResource("a:$id") } }

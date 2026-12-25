@@ -49,6 +49,8 @@ class AudioEngine {
     val isPlaying: Boolean get() = playing && session != null
     val hasSession: Boolean get() = session != null
     val durationMs: Long get() = session?.durationMs ?: 0L
+    /** The current song cannot be fetched to its end. */
+    val failed: java.io.IOException? get() = session?.source?.failed
     val buffered: Float get() = session?.source?.buffered ?: 0f
 
     val positionMs: Long

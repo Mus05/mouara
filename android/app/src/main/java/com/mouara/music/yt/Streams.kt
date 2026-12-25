@@ -119,6 +119,17 @@ object Streams {
 
     suspend fun prewarm() { runCatching { extractor.prewarm() } }
 
+    /** How often each song's stream was cut off. Every step asks YouTube in a more modest way. */
+    private val cuts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** YouTube did not serve this account's "premium" stream to the end: not asked for again until the app restarts. */
+    @Volatile var premiumRefused = false
+
+    /** The stream now in use stopped before its end with a refusal; the next [resolve] takes another one. */
+    fun refused(videoId: String) {
+        cuts.merge(videoId, 1, Int::plus)
+        invalidate(videoId)
+    }
+
     fun invalidate(videoId: String) {
         synchronized(cache) { cache.keys.removeAll { it.startsWith("$videoId|") } }
     }
@@ -145,8 +156,38 @@ object Streams {
     }
 
     suspend fun resolve(videoId: String, quality: StreamQuality = StreamQuality.Best): ResolvedStream = cached("$videoId|${quality.name}") {
-        val premium = if (quality == StreamQuality.Max && YouTube.signedIn) extractOnce(videoId, quality, progressive = false, premium = true) else null
-        premium ?: extractOnce(videoId, quality, progressive = false) ?: extractOnce(videoId, quality, progressive = true)
+        val cut = cuts[videoId] ?: 0
+        // Only YouTube can tell whether the account is Premium, and what it hands to others stops after the first part.
+        val premium = if (quality == StreamQuality.Max && YouTube.signedIn && !premiumRefused && cut == 0)
+            whole(2) { extractOnce(videoId, quality, progressive = false, premium = true) }.also { if (it == null) premiumRefused = true }
+        else null
+        premium
+            ?: (if (cut < 2) whole(3) { extractOnce(videoId, quality, progressive = false) } else null)
+            ?: whole(3) { extract(videoId, ContentHints(playbackClientOverrideId = "VISIONOS").withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true, allowProgressive = false), quality.audio) }
+            ?: extractOnce(videoId, quality, progressive = true)
+    }
+
+    /**
+     * Now and then YouTube hands out an address that is broken from the start: the first megabyte (58 seconds of music)
+     * comes, the rest is refused for good. A new address is fine. So the very end of the file is tried before the song
+     * starts, and a broken address is thrown away.
+     */
+    private suspend fun whole(tries: Int, get: suspend () -> ExtractedStream?): ExtractedStream? {
+        repeat(tries) { n ->
+            val s = get() ?: return null
+            val length = s.contentLengthBytes?.takeIf { it > 0 } ?: return s
+            if (!isCut(s.audioUrl, s.headers, length)) return s
+            log("Streams", "address ${n + 1} stops early (itag ${s.itag}, ${s.clientName})")
+        }
+        return null
+    }
+
+    /** True only when YouTube refuses the last byte. A slow or lost connection says nothing about the address. */
+    internal suspend fun isCut(url: String, headers: Map<String, String>, length: Long): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val req = okhttp3.Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.header("Accept-Encoding", "identity").header("Range", "bytes=${length - 1}-${length - 1}").build()
+            Net.okHttp.newCall(req).execute().use { it.code in setOf(401, 403, 404, 410) }
+        }.getOrDefault(false)
     }
 
     /**

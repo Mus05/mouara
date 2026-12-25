@@ -77,11 +77,18 @@ object Quality {
 }
 
 /**
+ * YouTube will not serve (the rest of) this stream. A FileNotFoundException on purpose: the player's own loader does not
+ * retry those. It would go on at the same byte, and the replacement is another file.
+ */
+class RefusedException(code: Int, at: Long) : java.io.FileNotFoundException("HTTP $code at byte $at")
+
+/**
  * Reads YouTube media for `mouara://yt/<id>` (sound) and `mouara://video/<id>` (picture).
  *
  * The stream is fetched as a chain of bounded `Range:` requests (~1 MiB, like Metrolist) instead of one
  * open-ended request, which is what googlevideo throttles or answers with 403. A 403/410 mid-song
- * re-resolves a fresh URL and continues from the same byte, so the listener never hears a gap.
+ * re-resolves a fresh URL and continues from the same byte, so the listener never hears a gap. If that one is refused
+ * too, or is a different file, [RefusedException] tells the service to start over with another stream.
  */
 class YtDataSource(private val cache: Cache?, private val quality: (String) -> StreamQuality) : BaseDataSource(true) {
     private var uri: Uri? = null
@@ -94,6 +101,7 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
     private var body: InputStream? = null
     private var chunkLeft = 0L
     private var opened = false
+    private var renewed = false
     private var spec: DataSpec? = null
 
     override fun open(dataSpec: DataSpec): Long {
@@ -149,6 +157,7 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
         val s = stream ?: resolve(false)
         val chunk = s.chunkSize
         val last = minOf(end, position + chunk) - 1
+        if (cutsForTest > 0 && position >= cutFrom && uri?.host != HOST_VIDEO) { cutsForTest--; refuse(403) }
         val req = Request.Builder().url(urlOf(s)).apply { s.headers.forEach { (k, v) -> header(k, v) } }
             .header("Accept", "*/*")
             .header("Accept-Encoding", "identity")
@@ -165,6 +174,7 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
                 response = r
                 body = r.body.byteStream()
                 chunkLeft = last - position + 1
+                renewed = false
                 if (r.code == 200 && position > 0) {
                     // Server ignored the range: skip forward to where we are.
                     body?.skip(position)
@@ -172,8 +182,13 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
             }
             403, 410, 401, 404 -> {
                 r.close()
-                if (attempt < 2) { resolve(force = true); openChunk(attempt + 1); return }
-                throw HttpDataSource.InvalidResponseCodeException(r.code, r.message, null, emptyMap(), spec ?: DataSpec(uri!!), ByteArray(0))
+                // An address may simply have expired: one new one. If that is refused as well, waiting will not help.
+                if (renewed) refuse(r.code)
+                renewed = true
+                val n = resolve(force = true)
+                if (n.itag != s.itag || (n.contentLength ?: total) != total) refuse(r.code)
+                openChunk(attempt + 1)
+                return
             }
             416 -> { r.close(); throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE) }
             else -> {
@@ -206,6 +221,11 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
         return n
     }
 
+    private fun refuse(code: Int): Nothing {
+        if (uri?.host != HOST_VIDEO) Streams.refused(videoId)
+        throw RefusedException(code, position)
+    }
+
     private fun closeChunk() {
         runCatching { body?.close() }
         runCatching { response?.close() }
@@ -222,6 +242,12 @@ class YtDataSource(private val cache: Cache?, private val quality: (String) -> S
             opened = false
             transferEnded()
         }
+    }
+
+    companion object {
+        /** Tests only: this many times the file is refused from [cutFrom] on, like YouTube does. */
+        @Volatile internal var cutsForTest = 0
+        @Volatile internal var cutFrom = 1_048_576L
     }
 
     class Factory(private val cache: Cache?, private val quality: (String) -> StreamQuality = Quality::forSong) : DataSource.Factory {

@@ -53,6 +53,9 @@ object DevHooks {
                     "toggle" -> PlayerConn.toggle()
                     "next" -> PlayerConn.next()
                     "touch" -> com.mouara.music.ui.alive.TapFx.touched(androidx.compose.ui.geometry.Offset(arg.substringBefore('x').toFloat(), arg.substringAfter('x').toFloat()))
+                    "cut" -> com.mouara.music.playback.HttpChunkSource.cutsForTest = arg.toIntOrNull() ?: 1
+                    "nocache" -> com.mouara.music.playback.AudioCache.clear()
+                    "toend" -> PlayerConn.seek(com.mouara.music.playback.NowPlaying.duration.value - (arg.toLongOrNull() ?: 8000))
                     "scene" -> com.mouara.music.playback.AudioFx.setStyle(arg)
                     "quality" -> com.mouara.music.ui.player.qualitySheet()
                     "lang" -> { com.mouara.music.core.Lang.set(arg); App.applyLocale(); Nav.languageTick++ }

@@ -1,15 +1,15 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "2.2.1",
-    "versionCode": 16,
+    "version": "2.2.3",
+    "versionCode": 18,
     "date": "2026-12-25",
-    "size": 17777611,
-    "url": "https://github.com/Mus05/mouara/releases/download/v2.2.1/Mouara-2.2.1.apk",
-    "sha256": "e85eb963ba8bd43b3a2ac03707bfb67ba600f0a33354195e4d2c7c43a66fe6fa",
+    "size": 17777615,
+    "url": "https://github.com/Mus05/mouara/releases/download/v2.2.3/Mouara-2.2.3.apk",
+    "sha256": "67e0649636c32de1a20f524bf814105aafe7e078b8cfe70d49623752de156a44",
     "notes": {
       "ms": [
-        "2.2.1: versi kecil untuk memastikan update dari dalam app berjalan lancar",
+        "Dibaiki: lagu tak lagi tersangkut dan melangkau selepas lebih kurang seminit",
         "Update terus dari dalam app: Tetapan, Tentang, Semak kemas kini",
         "Video sampai 1080p terus dalam pemain",
         "Animasi baharu bila lagu disentuh",
@@ -18,7 +18,7 @@
         "Halaman kekal di tempat yang sama bila kau kembali"
       ],
       "en": [
-        "2.2.1: a small release to make sure updating from inside the app works",
+        "Fixed: songs no longer stop and skip after about a minute",
         "Updates from inside the app: Settings, About, Check for updates",
         "Video up to 1080p right inside the player",
         "New animation when you tap a song",
@@ -29,13 +29,14 @@
     }
   },
   "windows": {
-    "version": "2.2.1",
+    "version": "2.2.3",
     "date": "2026-12-25",
-    "size": 82727424,
-    "url": "https://github.com/Mus05/mouara/releases/download/pc-v2.2.1/Mouara-2.2.1.exe",
-    "sha256": "ff7ccccc76c2b3ddf9ccc9fbb594a268ab5328a77a328e8fcdf9638c5149e7a2",
+    "size": 82739712,
+    "url": "https://github.com/Mus05/mouara/releases/download/pc-v2.2.3/Mouara-2.2.3.exe",
+    "sha256": "3c4e18e5fb9d6104382b61a9b1c6510cf8c4f7d86f7ec5d95bde8efebfff4256",
     "notes": {
       "ms": [
+        "Dibaiki: lagu tak lagi tersangkut dan melangkau selepas lebih kurang seminit",
         "Setaraf dengan Mouara Android 2.2.1",
         "Studio Bunyi: equalizer 10 jalur dan 14 suasana",
         "Video muzik dalam tetingkap sendiri",
@@ -43,6 +44,7 @@
         "Update terus dari dalam app"
       ],
       "en": [
+        "Fixed: songs no longer stop and skip after about a minute",
         "On par with Mouara for Android 2.2.1",
         "Sound studio: a 10-band equalizer and 14 scenes",
         "Music videos in a window of their own",

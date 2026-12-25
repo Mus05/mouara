@@ -79,6 +79,8 @@ object PlayerConn : AudioEngine.Listener {
     private var resumeAt = 0L
     private var ended = false
     private var retries = 0
+    /** Where the last failure was: a song that then plays on for a while has earned its retries back. */
+    private var failedAt = 0L
     private var ticker: Job? = null
     private var sleepJob: Job? = null
     private var sleepFade = 1f
@@ -190,7 +192,7 @@ object PlayerConn : AudioEngine.Listener {
         NowPlaying.stream.value = null
         NowPlaying.buffered.value = 0f
         NowPlaying.playing.value = play
-        if (lastSong?.id != s.id) { retries = 0; onNewSong(s); VideoMode.onSong(s) }
+        if (lastSong?.id != s.id) { retries = 0; failedAt = 0L; onNewSong(s); VideoMode.onSong(s) }
         lastSong = s
         engine.start(t, startMs, play, flush) { openSource(s, t) }
         if (play) { listenStart = System.currentTimeMillis(); startTicker() }
@@ -221,10 +223,15 @@ object PlayerConn : AudioEngine.Listener {
 
     private fun songFailed(e: Throwable) {
         val s = current ?: return
-        if (retries < 2) {
-            // Whole-song failure: forget the URL and continue from the same spot.
+        val id = VideoMode.clipFor(s) ?: s.id
+        val at = NowPlaying.position.value
+        com.mouara.music.core.CrashLog.record("playback of $id (${NowPlaying.badge.value}, itag ${NowPlaying.stream.value?.itag}, ${NowPlaying.stream.value?.client}) at ${at / 1000} s, try $retries", e)
+        if (at - failedAt > 20_000) retries = 0
+        failedAt = at
+        if (retries < 3) {
+            // Continue from the same spot; after a refusal with another stream, not the same one again.
             retries++
-            Streams.invalidate(s.id)
+            if (e is RefusedException || e.cause is RefusedException) Streams.refused(id) else Streams.invalidate(id)
             startCurrent(wantPlay, NowPlaying.position.value)
             return
         }
@@ -316,6 +323,8 @@ object PlayerConn : AudioEngine.Listener {
         if (!engine.hasSession) return
         NowPlaying.position.value = engine.positionMs
         NowPlaying.buffered.value = engine.buffered
+        // Known to stop early: change streams now, while there is still music in hand, instead of when it runs dry.
+        (engine.failed as? RefusedException)?.let { songFailed(it); return }
         updateLine()
     }
 

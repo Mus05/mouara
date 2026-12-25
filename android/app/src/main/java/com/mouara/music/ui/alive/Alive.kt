@@ -128,7 +128,8 @@ fun LivingHeader(fade: () -> Float, height: Dp = 360.dp) {
         val r = kotlin.random.Random(5)
         List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), 1.5f + r.nextFloat() * 4f, 0.5f + r.nextFloat() * 0.9f) } // x, offset, radius dp, speed
     }
-    Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade() }) {
+    // Clipped: in landscape the colour circles are taller than the header.
+    Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade(); clip = true }) {
         val p = if (motionOn) phase else 0.2f
         val w = size.width; val h = size.height
         val a = 2f * PI.toFloat() * p

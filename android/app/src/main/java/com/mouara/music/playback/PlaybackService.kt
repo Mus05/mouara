@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.mouara.music.MainActivity
 import com.mouara.music.R
 import com.mouara.music.core.Net
+import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
@@ -77,6 +78,8 @@ class PlaybackService : MediaSessionService() {
     private var listened = 0L
     private var lastSong: Song? = null
     private var retries = 0
+    /** Where the last failure was: a song that then plays on for a while has earned its retries back. */
+    private var failedAt = 0L
     private val sound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
 
     /** Endless radio state: the seed song and YouTube's continuation token. */
@@ -179,7 +182,7 @@ class PlaybackService : MediaSessionService() {
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK))) { swappedId = null; return }
             swappedId = null
             flushListen()
-            retries = 0
+            retries = 0; failedAt = 0L
             val s = mediaItem?.toSong()
             NowPlaying.song.value = s
             NowPlaying.position.value = 0
@@ -246,7 +249,13 @@ class PlaybackService : MediaSessionService() {
                     return
                 }
             }
-            if (id != null && item.isYouTube && retries < 2) {
+            val at = player.currentPosition
+            if (id != null && item.isYouTube) {
+                CrashLog.note("playback of $id (${NowPlaying.badge.value}, itag ${NowPlaying.stream.value?.itag}) at ${at / 1000} s, try $retries", error.cause ?: error)
+                if (at - failedAt > 20_000) retries = 0
+                failedAt = at
+            }
+            if (id != null && item.isYouTube && retries < 3) {
                 // Whole-song failure: forget the URL and continue from the same spot.
                 retries++
                 Streams.invalidate(id)
