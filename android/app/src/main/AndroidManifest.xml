@@ -102,6 +102,32 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".IconCocoa"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cocoa"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_cocoa"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconDrop"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_drop"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_drop"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".IconMidnight"
             android:enabled="false"
             android:exported="true"

@@ -1,5 +1,6 @@
 package com.mouara.music.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,14 +10,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -64,6 +63,7 @@ import com.mouara.music.core.formatTime
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.card
 import com.mouara.music.ui.theme.figures
 import com.mouara.music.yt.Album
 import com.mouara.music.yt.Artist
@@ -112,7 +112,7 @@ fun ArtPlaceholder(loading: Boolean = false) {
     Box(
         Modifier.fillMaxSize().background(
             Brush.linearGradient(
-                if (c.dark) listOf(Color(0xFF242126), Color(0xFF19171B)) else listOf(Color(0xFFE8E6EB), Color(0xFFDBD8DF)),
+                listOf(c.chip, c.cardPressed),
             ),
         ),
         contentAlignment = Alignment.Center,
@@ -121,7 +121,7 @@ fun ArtPlaceholder(loading: Boolean = false) {
     }
 }
 
-/** Press feedback: the item gives way a little and returns calmly, without a bounce. */
+/** Press feedback: the item sinks like a cushion and springs back. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier {
@@ -130,9 +130,9 @@ fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): 
     val haptic = LocalHapticFeedback.current
     // Sinks quickly under the finger, springs back with a small bounce.
     val s by androidx.compose.animation.core.animateFloatAsState(
-        if (pressed) 0.972f else 1f,
+        if (pressed) 0.955f else 1f,
         if (pressed) androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 1400f)
-        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.82f, stiffness = 340f),
+        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.55f, stiffness = 420f),
         label = "press",
     )
     return this
@@ -161,7 +161,7 @@ fun SongRow(
     val playing by NowPlaying.playing.collectAsState()
     val isCurrent = current?.id == song.id
     Row(
-        modifier.fillMaxWidth().pressable(onClick, onMore).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().pressable(onClick, onMore).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
@@ -172,8 +172,8 @@ fun SongRow(
         }
         if (showArt) {
             Box {
-                Artwork(song.thumbnail, Modifier.size(50.dp), Round.s, hdSize = 226)
-                if (isCurrent) Box(Modifier.size(50.dp).clip(Round.s).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Artwork(song.thumbnail, Modifier.size(54.dp), Round.s, hdSize = 226)
+                if (isCurrent) Box(Modifier.size(54.dp).clip(Round.s).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
                     EqBars(playing, Color.White, Modifier.size(18.dp, 16.dp))
                 }
             }
@@ -181,7 +181,7 @@ fun SongRow(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                song.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (isCurrent) c.accent else c.text,
+                song.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (isCurrent) c.accent else c.text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,12 +207,12 @@ fun ExplicitBadge() {
     Box(
         Modifier.padding(end = 5.dp).size(14.dp).clip(RoundedRectangle(3.dp)).background(M.c.text3),
         contentAlignment = Alignment.Center,
-    ) { Text("E", style = TextStyle(fontWeight = FontWeight.Medium, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
+    ) { Text("E", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
 }
 
 /** Square / round card used in carousels and grids. */
 @Composable
-fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 156.dp, onLongClick: (() -> Unit)? = null) {
+fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 158.dp, onLongClick: (() -> Unit)? = null) {
     val c = M.c
     val round = item is Artist
     val video = item is Song && item.isVideo
@@ -225,7 +225,7 @@ fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, w
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            item.title, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = if (round) 1 else 1,
+            item.title, style = M.t.callout, color = c.text, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = if (round) Modifier.align(Alignment.CenterHorizontally) else Modifier,
         )
         val sub = subtitleOf(item)
@@ -247,7 +247,7 @@ fun subtitleOf(item: YtItem): String = when (item) {
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, onMore: (() -> Unit)? = null) {
     val c = M.c
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 14.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 14.dp)) {
         if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2)
         Row(
             Modifier.fillMaxWidth().then(if (onMore != null) Modifier.pressable(onMore) else Modifier),
@@ -299,30 +299,25 @@ fun EmptyState(icon: Int, title: String, message: String? = null, modifier: Modi
 @Composable
 fun AccentButton(text: String, icon: Int?, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
     val c = M.c
+    val ink = if (filled) c.onAccent else c.text
     Row(
-        modifier.height(48.dp).clip(Capsule())
-            .background(if (filled) c.accent else Color.Transparent)
-            .then(if (filled) Modifier else Modifier.border(0.8.dp, c.text.copy(alpha = 0.22f), Capsule()))
-            .pressable(onClick).padding(horizontal = 18.dp),
+        modifier.height(52.dp).clip(Capsule()).background(if (filled) c.accent else c.chip).pressable(onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { Icon(painterResource(icon), null, tint = if (filled) c.onAccent else c.text, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = M.t.callout.copy(fontWeight = FontWeight.Medium), color = if (filled) c.onAccent else c.text)
+        if (icon != null) { Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(9.dp)) }
+        Text(text, style = M.t.callout, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-val ScreenPadding = PaddingValues(horizontal = 16.dp)
-
-/** A choice in a row of filters: outlined at rest, filled when chosen. */
+/** A choice in a row of filters: a quiet pill at rest, filled when chosen. */
 @Composable
 fun ChoiceChip(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = M.c
-    Box(
-        Modifier.height(36.dp).clip(Capsule()).background(if (selected) c.accent else Color.Transparent)
-            .border(0.8.dp, if (selected) Color.Transparent else c.text.copy(alpha = 0.16f), Capsule())
-            .pressable(onClick, onLongClick).padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = M.t.callout, color = if (selected) c.onAccent else c.text2, maxLines = 1) }
+    val fill by animateColorAsState(if (selected) c.accent else c.card, tween(220), label = "chip")
+    val ink by animateColorAsState(if (selected) c.onAccent else c.text, tween(220), label = "chip-ink")
+    Box(Modifier.height(42.dp).clip(Capsule()).background(fill).pressable(onClick, onLongClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+        Text(label, style = M.t.callout, color = ink, maxLines = 1)
+    }
 }
 
 /** The round play button used on covers and headers. */
@@ -333,5 +328,32 @@ fun PlayDot(size: Dp, modifier: Modifier = Modifier, fill: Color = M.c.accent, i
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(size * 0.40f).graphicsLayer { if (icon == R.drawable.io_play) translationX = this.size.width * 0.06f })
+    }
+}
+
+/** One of a few equal choices under a header: icon above a word, on its own soft tile. */
+@Composable
+fun QuickTile(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(80.dp).card(Round.m).pressable(onClick).padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+    ) {
+        Icon(painterResource(icon), null, tint = M.c.text, modifier = Modifier.size(22.dp))
+        Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A name on the left and its picture on the right: moods, stations. */
+@Composable
+fun PictureTile(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
+    val c = M.c
+    val fill by animateColorAsState(if (selected) c.accent else c.card, tween(260), label = "tile")
+    Row(
+        modifier.height(80.dp).clip(Round.m).background(fill).pressable(onClick).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = M.t.callout.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (selected) c.onAccent else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        picture(Modifier.size(56.dp))
     }
 }

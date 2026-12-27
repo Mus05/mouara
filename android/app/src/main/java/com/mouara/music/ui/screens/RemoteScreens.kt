@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +54,7 @@ import com.mouara.music.remote.RemoteServer
 import com.mouara.music.ui.components.AccentButton
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.Overlay
+import com.mouara.music.ui.components.SoftSlider
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
@@ -108,7 +107,7 @@ fun RemoteScreen() {
         item(key = "host") {
             SLabel(tr("Telefon ini", "This phone"))
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (link == null) tr("Benarkan dikawal", "Allow remote control") else tr("Imbas untuk mengawal telefon ini", "Scan to control this phone"), style = M.t.headline, color = c.text)
@@ -129,7 +128,7 @@ fun RemoteScreen() {
                         Text(
                             if (clients.isEmpty()) tr("Menunggu peranti…", "Waiting for a device…")
                             else tr("Disambung: ", "Connected: ") + clients.joinToString { it.name },
-                            style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = c.text,
+                            style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text,
                         )
                     }
                 }
@@ -231,13 +230,13 @@ fun RemoteControlScreen(link: String) {
                 Text(
                     if (lost) tr("Terputus · pastikan Wi-Fi sama, atau imbas semula", "Disconnected · check the Wi-Fi, or scan again")
                     else tr("Mengawal ", "Controlling ") + (s?.device ?: "…"),
-                    style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = c.text2,
+                    style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text2,
                 )
             }
         }
         if (s != null) item(key = "now") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Artwork(s.art.ifBlank { null }, Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f), Round.m, hdSize = 544)
+                Artwork(s.art.ifBlank { null }, Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f), Round.xl, hdSize = 544)
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -245,17 +244,14 @@ fun RemoteControlScreen(link: String) {
                         Text(s.artist, style = M.t.callout, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(
-                        painterResource(if (s.liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (s.liked) c.accent else c.text,
+                        painterResource(if (s.liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (s.liked) c.love else c.text,
                         modifier = Modifier.size(40.dp).clip(CircleShape).pressable({ cmd("like") }).padding(8.dp),
                     )
                 }
                 if (s.lyric.isNotBlank()) Text(s.lyric, style = M.t.headline, color = c.text, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 val live = if (s.playing) s.pos + (tick - s.at).coerceAtLeast(0) else s.pos
                 val frac = seeking ?: if (s.dur > 0) (live.toFloat() / s.dur).coerceIn(0f, 1f) else 0f
-                Slider(
-                    frac, { seeking = it }, onValueChangeFinished = { seeking?.let { cmd("seek", mapOf("ms" to (it * s.dur).toLong().toString())) }; seeking = null },
-                    colors = SliderDefaults.colors(thumbColor = c.text, activeTrackColor = c.text, inactiveTrackColor = c.text.copy(alpha = 0.2f)),
-                )
+                SoftSlider(frac, { seeking = it }, Modifier.padding(top = 8.dp)) { cmd("seek", mapOf("ms" to (it * s.dur).toLong().toString())); seeking = null }
                 Row(Modifier.fillMaxWidth()) {
                     Text(formatTime((frac * s.dur).toLong()), style = M.t.caption, color = c.text2, modifier = Modifier.weight(1f))
                     Text(formatTime(s.dur), style = M.t.caption, color = c.text2)
@@ -264,10 +260,10 @@ fun RemoteControlScreen(link: String) {
                     RemoteBtn(R.drawable.ic_shuffle, 22, if (s.shuffle) c.accent else c.text) { cmd("shuffle") }
                     RemoteBtn(R.drawable.io_play_skip_back, 30, c.text) { cmd("prev") }
                     Box(
-                        Modifier.size(76.dp).clip(CircleShape).background(c.text).pressable({ cmd("toggle") }),
+                        Modifier.size(80.dp).clip(CircleShape).background(c.accent).pressable({ cmd("toggle") }),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(painterResource(if (s.playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.bg,
+                        Icon(painterResource(if (s.playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.onAccent,
                             modifier = Modifier.size(32.dp).graphicsLayer { translationX = if (s.playing) 0f else 3f })
                     }
                     RemoteBtn(R.drawable.io_play_skip_forward, 30, c.text) { cmd("next") }
@@ -275,18 +271,14 @@ fun RemoteControlScreen(link: String) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_volume), null, tint = c.text2, modifier = Modifier.size(18.dp))
-                    Slider(
-                        vol ?: s.volume, { vol = it }, onValueChangeFinished = { vol?.let { cmd("volume", mapOf("v" to it.toString())) }; vol = null },
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        colors = SliderDefaults.colors(thumbColor = c.text, activeTrackColor = c.text2, inactiveTrackColor = c.text.copy(alpha = 0.15f)),
-                    )
+                    SoftSlider(vol ?: s.volume, { vol = it }, Modifier.weight(1f).padding(horizontal = 12.dp), height = 14.dp) { cmd("volume", mapOf("v" to it.toString())); vol = null }
                     Icon(painterResource(R.drawable.ic_volume_2), null, tint = c.text2, modifier = Modifier.size(20.dp))
                 }
             }
         }
         item(key = "search") {
             SLabel(tr("Tukar lagu", "Change the song"))
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Round.m).background(c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(Round.m).background(c.card).padding(horizontal = 18.dp, vertical = 17.dp)) {
                 if (query.isEmpty()) Text(tr("Cari lagu untuk dimainkan di sana", "Search a song to play there"), style = M.t.body, color = c.text3)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = M.t.body.copy(color = c.text), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
             }
@@ -311,11 +303,11 @@ private fun RemoteBtn(icon: Int, size: Int, tint: Color, onClick: () -> Unit) {
 @Composable
 private fun RemoteRow(t: Triple<String, String, String>, current: Boolean, onClick: () -> Unit) {
     val c = M.c
-    Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(t.third.ifBlank { null }, Modifier.size(48.dp), Round.s, hdSize = 226)
+    Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(t.third.ifBlank { null }, Modifier.size(54.dp), Round.s, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.first, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (current) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.first, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (current) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.second, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

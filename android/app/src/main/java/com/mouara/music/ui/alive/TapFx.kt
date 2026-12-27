@@ -169,14 +169,14 @@ private fun DrawScope.flight(f: TapFx.Flight, t: Float, cover: Painter, note: Pa
                 rotate(turn, Offset(s / 2, s / 2)) {
                     scale(1f - pull, 1f + pull, Offset(s / 2, s / 2)) {
                         if (vinyl) {
-                            drawCircle(Color(0xFF0B0A0C), s * 0.62f, Offset(s / 2, s / 2), alpha = 1f - gone)
+                            drawCircle(Color(0xFF17110D), s * 0.62f, Offset(s / 2, s / 2), alpha = 1f - gone)
                             for (g in 0..3) drawCircle(Color.White.copy(alpha = 0.10f * (1f - gone)), s * (0.42f + g * 0.055f), Offset(s / 2, s / 2), style = Stroke(0.8f * d))
                         }
                         val r = if (vinyl) s * 0.36f else mix(18f * d, s / 2, u)
                         val box = if (vinyl) androidx.compose.ui.geometry.Rect(s * 0.14f, s * 0.14f, s * 0.86f, s * 0.86f) else androidx.compose.ui.geometry.Rect(0f, 0f, s, s)
                         val shape = Path().apply { addRoundRect(RoundRect(box, CornerRadius(r))) }
                         clipPath(shape) {
-                            drawRect(Brush.linearGradient(listOf(accent, com.mouara.music.ui.theme.Tones.garnet.r3), end = Offset(s, s)), alpha = 1f - gone)
+                            drawRect(Brush.linearGradient(listOf(accent, Color(0xFF8A5636)), end = Offset(s, s)), alpha = 1f - gone)
                             translate(box.left, box.top) { with(cover) { if (intrinsicSize.isSpecified) draw(box.size, alpha = 1f - gone) } }
                             drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.38f * (1f - gone)), Color.Transparent), end = Offset(s * 0.6f, s * 0.7f)))
                         }

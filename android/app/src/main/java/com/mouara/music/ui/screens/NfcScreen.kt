@@ -108,7 +108,7 @@ fun NfcScreen() {
         }
         last?.let { ev ->
             item(key = "result") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
                     when (ev) {
                         is NfcTags.Event.Written -> {
                             Text(tr("Ditulis ✓", "Written ✓"), style = M.t.headline, color = c.good)
@@ -133,7 +133,7 @@ fun NfcScreen() {
             SLabel(tr("Tulis ke tag", "Write to a tag"))
             val j = job
             if (j != null) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(Round.s).background(c.accent), contentAlignment = Alignment.Center) {
                             Icon(painterResource(R.drawable.ic_tag), null, tint = c.onAccent, modifier = Modifier.size(20.dp))

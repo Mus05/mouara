@@ -1,11 +1,14 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.animation.core.snap
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -36,11 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,23 +56,21 @@ import com.mouara.music.playback.PlaybackService
 import com.mouara.music.ui.components.Actions
 import com.mouara.music.ui.components.ChoiceChip
 import com.mouara.music.ui.components.Overlay
+import com.mouara.music.ui.components.PillSlider
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.player.bars
 import com.mouara.music.ui.player.rememberLevels
 import com.mouara.music.ui.settings.SChoice
 import com.mouara.music.ui.settings.SGroup
-import com.mouara.music.ui.settings.SIntSlider
 import com.mouara.music.ui.settings.SLabel
 import com.mouara.music.ui.settings.SRow
 import com.mouara.music.ui.settings.SToggle
-import com.mouara.music.ui.theme.Ink
+import com.mouara.music.ui.theme.Gap
+import com.mouara.music.ui.theme.Gutter
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Pearl
 import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.Tones
 import com.mouara.music.ui.theme.card
-import com.mouara.music.ui.theme.edge
-import com.mouara.music.ui.theme.ripples
+import com.mouara.music.ui.theme.lift
 
 /**
  * Sound studio: one-tap scenes, a ten-band equalizer, rooms and effects. Everything is done by Mouara's own engine
@@ -97,14 +93,14 @@ fun EqualizerScreen() {
         item(key = "stage") { Stage(style, fxOn) }
         item(key = "scenes") {
             SLabel(tr("Suasana sekali sentuh", "One-tap scenes"))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyRow(contentPadding = PaddingValues(horizontal = Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 items(AudioFx.scenes) { s -> SceneCard(s, fxOn && s.key == style) { AudioFx.setStyle(s.key) } }
             }
         }
         item(key = "eq") {
             SLabel("Equalizer")
             SGroup { SToggle(R.drawable.ic_sliders_horizontal, tr("Equalizer 10 jalur", "10-band equalizer"), Prefs.eqEnabled, AudioFx.presetLabel(preset), divider = false) { AudioFx.setEnabled(it) } }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card().padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = Gutter, vertical = 8.dp).fillMaxWidth().card().padding(vertical = 18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                     Text("+${AudioFx.RANGE.toInt()} dB", style = M.t.caption, color = c.text3, modifier = Modifier.weight(1f))
                     Text(tr("Seret untuk ubah", "Drag to adjust"), style = M.t.caption, color = c.text3)
@@ -129,10 +125,12 @@ fun EqualizerScreen() {
         item(key = "space") {
             SLabel(tr("Bunyi ruang (Spatial)", "Spatial sound"))
             Chips(AudioFx.spaceKeys, { AudioFx.spaceLabel(it) }, { fxOn && it == space }) { AudioFx.setSpace(it) }
+            Tiles {
+                if (space != "off") Fx(R.drawable.ic_waves_horizontal, tr("Kekuatan ruang", "Room strength"), Prefs.fxSpaceAmount, 0..100) { "$it%" }
+                Fx(R.drawable.ic_maximize_2, tr("Keluasan stereo", "Stereo width"), Prefs.virtualizer, 0..1000) { "${it / 10}%" }
+                Fx(R.drawable.ic_orbit, tr("Putaran 8D", "8D orbit"), Prefs.fxOrbit, 0..100) { if (it == 0) tr("Mati", "Off") else "$it%" }
+            }
             SGroup {
-                if (space != "off") SIntSlider(R.drawable.ic_waves_horizontal, tr("Kekuatan ruang", "Room strength"), Prefs.fxSpaceAmount, 0..100, "%") { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_maximize_2, tr("Keluasan stereo", "Stereo width"), Prefs.virtualizer, 0..1000, labelOf = { "${it / 10}%" }) { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_orbit, tr("Putaran 8D", "8D orbit"), Prefs.fxOrbit, 0..100, labelOf = { if (it == 0) tr("Mati", "Off") else "$it%" }) { AudioFx.tweaked() }
                 SChoice(R.drawable.ic_headphones, tr("Laras untuk", "Tuned for"), Prefs.fxOutput, listOf(
                     "auto" to tr("Automatik (ikut yang disambung)", "Automatic (what is connected)"), "head" to tr("Fon kepala / fon telinga", "Headphones / earbuds"), "speaker" to tr("Pembesar suara", "Speakers"),
                 ), divider = false) { AudioFx.apply() }
@@ -140,16 +138,16 @@ fun EqualizerScreen() {
         }
         item(key = "effects") {
             SLabel(tr("Kesan", "Effects"))
-            SGroup {
-                SIntSlider(R.drawable.ic_speaker, tr("Bass padu", "Deep bass"), Prefs.bassBoost, 0..1000, labelOf = { "${it / 10}%" }) { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_guitar, tr("Resonans", "Resonance"), Prefs.fxResonance, 0..100, labelOf = { if (it == 0) tr("Badan kayu dan kehangatan tiub", "Wooden body and valve warmth") else "$it%" }) { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_sparkles, tr("Kejernihan", "Clarity"), Prefs.fxClarity, 0..100, "%") { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_mic_vocal, tr("Suara penyanyi", "Singer's voice"), Prefs.fxVocal, -100..100, labelOf = {
+            Tiles {
+                Fx(R.drawable.ic_speaker, tr("Bass padu", "Deep bass"), Prefs.bassBoost, 0..1000) { "${it / 10}%" }
+                Fx(R.drawable.ic_guitar, tr("Resonans", "Resonance"), Prefs.fxResonance, 0..100) { if (it == 0) tr("Badan kayu dan kehangatan tiub", "Wooden body and valve warmth") else "$it%" }
+                Fx(R.drawable.ic_sparkles, tr("Kejernihan", "Clarity"), Prefs.fxClarity, 0..100) { "$it%" }
+                Fx(R.drawable.ic_mic_vocal, tr("Suara penyanyi", "Singer's voice"), Prefs.fxVocal, -100..100, detent = 0) {
                     when { it == 0 -> tr("Asal", "Original"); it <= -95 -> "Karaoke"; it < 0 -> tr("Lebih perlahan", "Quieter") + " ${-it}%"; else -> tr("Lebih jelas", "Clearer") + " $it%" }
-                }) { AudioFx.tweaked() }
-                SIntSlider(R.drawable.ic_moon, tr("Mod malam", "Night mode"), Prefs.fxNight, 0..100, labelOf = { if (it == 0) tr("Mati", "Off") else tr("Ratakan kuat dan perlahan", "Evens out loud and quiet") + " · $it%" }) { AudioFx.tweaked() }
-                SRow(R.drawable.ic_rotate_ccw, tr("Set semula semua", "Reset everything"), chevron = false, divider = false) { AudioFx.resetAll() }
+                }
+                Fx(R.drawable.ic_moon, tr("Mod malam", "Night mode"), Prefs.fxNight, 0..100) { if (it == 0) tr("Mati", "Off") else tr("Ratakan kuat dan perlahan", "Evens out loud and quiet") + " · $it%" }
             }
+            SGroup { SRow(R.drawable.ic_rotate_ccw, tr("Set semula semua", "Reset everything"), chevron = false, divider = false) { AudioFx.resetAll() } }
         }
         item(key = "phone") {
             SLabel(tr("Telefon", "Phone"))
@@ -167,6 +165,16 @@ fun EqualizerScreen() {
     }
 }
 
+/** The effects, each one a tile that fills under the finger. */
+@Composable
+private fun Tiles(content: @Composable () -> Unit) = Column(Modifier.padding(horizontal = Gutter, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+
+@Composable
+private fun Fx(icon: Int, title: String, pref: com.mouara.music.core.Pref<Int>, range: IntRange, detent: Int? = null, label: (Int) -> String) {
+    val v by pref.flow.collectAsState()
+    PillSlider(icon, title, v, range, label(v), detent = detent) { pref.value = it; AudioFx.tweaked() }
+}
+
 /** What you hear, drawn live, with a button to compare against the untouched song. */
 @Composable
 private fun Stage(style: String, fxOn: Boolean) {
@@ -176,30 +184,26 @@ private fun Stage(style: String, fxOn: Boolean) {
     val playing by NowPlaying.playing.collectAsState()
     val song by NowPlaying.song.collectAsState()
     val hd by com.mouara.music.playback.HdLink.stage.collectAsState()
-    val dark = Ink
-    Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(176.dp).clip(Round.l)
-            .ripples(Tones.indigo, 1).edge(Round.l),
-    ) {
-        Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.v, Pearl.copy(alpha = 0.8f)) }
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.padding(horizontal = Gutter).fillMaxWidth().height(188.dp).lift(Round.xl, 14.dp).clip(Round.xl).background(c.card)) {
+        Canvas(Modifier.fillMaxWidth().height(92.dp).align(Alignment.BottomCenter).padding(start = 22.dp, end = 22.dp, bottom = 20.dp)) { l.frame; bars(l.v, c.accent, rest = true) }
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title1, color = Pearl)
-                Text(if (hd == com.mouara.music.playback.HdLink.Stage.On) tr("Video HD guna bunyi YouTube; pilih 360p untuk kesan ini", "HD video uses YouTube's sound; choose 360p for these effects") else if (playing) song?.title.orEmpty() else tr("Mainkan lagu untuk dengar perubahan", "Play a song to hear the changes"), style = M.t.footnote, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title1, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (hd == com.mouara.music.playback.HdLink.Stage.On) tr("Video HD guna bunyi YouTube; pilih 360p untuk kesan ini", "HD video uses YouTube's sound; choose 360p for these effects") else if (playing) song?.title.orEmpty() else tr("Mainkan lagu untuk dengar perubahan", "Play a song to hear the changes"), style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             // Held down: the song as it is. Let go: with the effects.
             Text(
-                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = if (bypass) dark else Pearl,
-                modifier = Modifier.clip(Capsule()).background(Color.White.copy(alpha = if (bypass) 0.95f else 0.16f))
+                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (bypass) c.onAccent else c.text,
+                modifier = Modifier.clip(Capsule()).background(if (bypass) c.accent else c.chip)
                     .pointerInput(Unit) { detectTapGestures(onPress = { AudioFx.compare(true); try { tryAwaitRelease() } finally { AudioFx.compare(false) } }) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
             )
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(38.dp).clip(Capsule()).background(Color.White.copy(alpha = if (fxOn) 0.95f else 0.16f)).pressable({ Prefs.fxOn.value = !fxOn; AudioFx.apply() }),
+                Modifier.size(46.dp).clip(Capsule()).background(if (fxOn) c.accent else c.chip).pressable({ Prefs.fxOn.value = !fxOn; AudioFx.apply() }),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_zap), tr("Hidup / mati", "On / off"), tint = if (fxOn) dark else Color.White, modifier = Modifier.size(18.dp)) }
+            ) { Icon(painterResource(R.drawable.ic_zap), tr("Hidup / mati", "On / off"), tint = if (fxOn) c.onAccent else c.text, modifier = Modifier.size(20.dp)) }
         }
     }
 }
@@ -207,21 +211,17 @@ private fun Stage(style: String, fxOn: Boolean) {
 @Composable
 private fun SceneCard(s: AudioFx.Scene, on: Boolean, onClick: () -> Unit) {
     val c = M.c
-    Column(
-        Modifier.width(112.dp).height(96.dp).clip(Round.m)
-            .background(if (on) c.accent else c.card).border(0.7.dp, if (on) Color.Transparent else c.line, Round.m)
-            .pressable(onClick).padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val fg = if (on) c.onAccent else c.text
-        Icon(painterResource(s.icon), null, tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
-        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val fill by animateColorAsState(if (on) c.accent else c.card, tween(240), label = "scene")
+    val ink = if (on) c.onAccent else c.text
+    Column(Modifier.width(116.dp).height(100.dp).clip(Round.m).background(fill).pressable(onClick).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Icon(painterResource(s.icon), null, tint = ink, modifier = Modifier.size(22.dp))
+        Text(AudioFx.styleLabel(s.key), style = M.t.callout, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun <T> Chips(options: List<T>, label: (T) -> String, selected: (T) -> Boolean, onLong: ((T) -> Unit)? = null, onPick: (T) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options) { o ->
             ChoiceChip(label(o), selected(o), onLongClick = onLong?.let { { it(o) } }) { onPick(o) }
         }
@@ -229,8 +229,8 @@ private fun <T> Chips(options: List<T>, label: (T) -> String, selected: (T) -> B
 }
 
 /**
- * One vertical capsule per band with a knob at its level, and a smooth curve flowing through the knobs.
- * Dragging anywhere in a band's column moves that band.
+ * One soft column per band, filled up to its level, with a tick where the sound is untouched. Dragging anywhere in a
+ * band's column moves that band.
  */
 @Composable
 private fun EqCurve(n: Int, levels: List<Float>, on: Boolean, onChange: (Int, Float) -> Unit) {
@@ -239,7 +239,9 @@ private fun EqCurve(n: Int, levels: List<Float>, on: Boolean, onChange: (Int, Fl
     val lo = -AudioFx.RANGE; val hi = AudioFx.RANGE
     var dragging by remember { mutableIntStateOf(-1) }
     val change by rememberUpdatedState(onChange)
-    val dim by animateFloatAsState(if (on) 1f else 0.45f, label = "dim")
+    val dim by animateFloatAsState(if (on) 1f else 0f, label = "dim")
+    // The columns glide to a new preset, but stay under the finger.
+    val shown = List(count) { i -> animateFloatAsState(levels.getOrElse(i) { 0f }, if (dragging >= 0) snap() else spring(dampingRatio = 0.7f, stiffness = 240f), label = "band") }
     Canvas(
         Modifier.fillMaxWidth().height(240.dp).padding(horizontal = 12.dp, vertical = 8.dp)
             .pointerInput(count) {
@@ -264,56 +266,21 @@ private fun EqCurve(n: Int, levels: List<Float>, on: Boolean, onChange: (Int, Fl
                 }
             },
     ) {
-        val w = size.width
         val h = size.height
         val padY = 14.dp.toPx()
-        fun yFor(level: Float): Float {
-            val f = (level - lo) / (hi - lo)
-            return padY + (1f - f) * (h - 2 * padY)
-        }
+        fun yFor(level: Float): Float = padY + (1f - (level - lo) / (hi - lo)) * (h - 2 * padY)
         val zero = yFor(0f)
-        val col = w / count
-        val pts = List(count) { i -> Offset(col * (i + 0.5f), yFor(levels.getOrElse(i) { 0f })) }
-
-        // 0 dB guide.
-        drawLine(c.text.copy(alpha = 0.12f), Offset(0f, zero), Offset(w, zero), 1.dp.toPx())
-
-        // Band tracks with the filled part from 0 dB to the level.
-        val trackW = 3.dp.toPx()
-        pts.forEachIndexed { i, p ->
-            drawRoundRect(c.text.copy(alpha = 0.07f), Offset(p.x - trackW / 2, padY), Size(trackW, h - 2 * padY), CornerRadius(trackW / 2))
-            val top = minOf(p.y, zero)
-            val len = kotlin.math.abs(p.y - zero)
-            if (len > 0.5f) drawRoundRect(
-                c.accent.copy(alpha = (if (i == dragging) 0.75f else 0.45f) * dim),
-                Offset(p.x - trackW / 2, top), Size(trackW, len), CornerRadius(trackW / 2),
-            )
-        }
-
-        // Smooth curve through the knobs (Catmull-Rom as cubic Béziers), with a soft fill under it.
-        val ext = listOf(Offset(0f, pts.first().y)) + pts + listOf(Offset(w, pts.last().y))
-        val curve = Path().apply {
-            moveTo(ext[0].x, ext[0].y)
-            for (i in 0 until ext.size - 1) {
-                val p0 = ext[(i - 1).coerceAtLeast(0)]
-                val p1 = ext[i]
-                val p2 = ext[i + 1]
-                val p3 = ext[(i + 2).coerceAtMost(ext.size - 1)]
-                cubicTo(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6, p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6, p2.x, p2.y)
-            }
-        }
-        val fill = Path().apply { addPath(curve); lineTo(w, h); lineTo(0f, h); close() }
-        drawPath(fill, Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.12f * dim), Color.Transparent), startY = padY, endY = h))
-        drawPath(curve, c.accent.copy(alpha = dim), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
-
-        // Knobs.
-        pts.forEachIndexed { i, p ->
-            val r = if (i == dragging) 11.dp.toPx() else 7.dp.toPx()
-            if (i == dragging) drawCircle(c.accent.copy(alpha = 0.22f), r * 2f, p)
-            drawCircle(Color.Black.copy(alpha = 0.12f), r + 1.dp.toPx(), p + Offset(0f, 1.dp.toPx()))
-            drawCircle(c.card, r, p)
-            drawCircle(androidx.compose.ui.graphics.lerp(c.card, c.accent, 0.35f + 0.65f * dim), r, p)
-            drawCircle(c.card, r * 0.36f, p)
+        val col = size.width / count
+        for (i in 0 until count) {
+            val held = i == dragging
+            val w = (if (held) 22.dp else 16.dp).toPx().coerceAtMost(col * 0.78f)
+            val x = col * (i + 0.5f) - w / 2
+            val top = padY - 6.dp.toPx(); val bottom = h - padY + 6.dp.toPx()
+            val y = yFor(shown[i].value).coerceAtMost(bottom - w)
+            drawRoundRect(c.bg, Offset(x, top), Size(w, bottom - top), CornerRadius(w / 2))
+            drawRoundRect(c.accent.copy(alpha = 0.35f + 0.65f * dim), Offset(x, y - 6.dp.toPx()), Size(w, bottom - y + 6.dp.toPx()), CornerRadius(w / 2))
+            drawRoundRect(c.onAccent.copy(alpha = if (y < zero) 0.45f else 0f), Offset(x + w * 0.28f, zero - 1.dp.toPx()), Size(w * 0.44f, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
+            if (y >= zero) drawRoundRect(c.text3.copy(alpha = 0.45f), Offset(x + w * 0.28f, zero - 1.dp.toPx()), Size(w * 0.44f, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
         }
     }
 }

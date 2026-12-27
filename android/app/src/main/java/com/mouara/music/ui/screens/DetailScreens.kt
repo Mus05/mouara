@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,7 +44,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,8 +69,10 @@ import com.mouara.music.ui.glass.GlassPill
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.shell.LocalChromePadding
+import com.mouara.music.ui.theme.Gap
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.lift
 import com.mouara.music.yt.Album
 import com.mouara.music.yt.Artist
 import com.mouara.music.yt.Playlist
@@ -125,8 +125,8 @@ private fun CollectionScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(
                         art,
-                        Modifier.size(if (wide) 300.dp else 252.dp).shadow(28.dp, Round.m, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.35f)),
-                        Round.m, hdSize = 900,
+                        Modifier.size(if (wide) 300.dp else 264.dp).lift(Round.xl, 26.dp),
+                        Round.xl, hdSize = 900,
                     )
                     Spacer(Modifier.height(24.dp))
                     Text(title, style = M.t.title1, color = c.text, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -136,7 +136,7 @@ private fun CollectionScreen(
                     )
                     if (line2 != null) Text(line2, style = M.t.footnote, color = c.text2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                         AccentButton(tr("Main", "Play"), R.drawable.io_play, { if (songs.isNotEmpty()) PlayerConn.play(songs, 0, from = title) }, Modifier.weight(1f))
                         AccentButton(tr("Rawak", "Shuffle"), R.drawable.ic_shuffle, { if (songs.isNotEmpty()) PlayerConn.play(songs, 0, shuffle = true, from = title) }, Modifier.weight(1f), filled = false)
                     }
@@ -155,12 +155,12 @@ private fun CollectionScreen(
                 val s = songs[i]
                 SongRow(s, { PlayerConn.play(songs, i, from = title) }, index = if (numbered) i + 1 else null, showArt = !numbered, onMore = { onSongMore(s) })
             }
-            if (footer != null) item { Text(footer, style = M.t.footnote, color = c.text2, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
+            if (footer != null) item { Text(footer, style = M.t.footnote, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) }
             trailingItems()
         }
         // Floating glass top bar with the title appearing once the header scrolls away.
         TopBlurBar(backdrop, fade, title, true) {
-            GlassIconButton(R.drawable.ic_ellipsis, onMore, size = 40.dp, iconSize = 20.dp)
+            GlassIconButton(R.drawable.ic_ellipsis, onMore, size = 44.dp, iconSize = 20.dp, surface = c.card.copy(alpha = 0.92f), contentDescription = tr("Lagi", "More"))
         }
     }
 }
@@ -174,7 +174,7 @@ private fun CoverLight(art: String?, state: LazyListState) {
         Modifier.fillMaxWidth().height(460.dp)
             .graphicsLayer {
                 val gone = if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / 900f).coerceIn(0f, 1f)
-                alpha = (1f - gone) * (if (dark) 0.42f else 0.26f); compositingStrategy = CompositingStrategy.Offscreen
+                alpha = (1f - gone) * (if (dark) 0.34f else 0.30f); compositingStrategy = CompositingStrategy.Offscreen
             }
             .drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Color.Black, 0.4f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) },
     ) { Artwork(art, Modifier.fillMaxSize().blur(90.dp), RectangleShape, hdSize = 120) }
@@ -286,10 +286,10 @@ fun ArtistScreen(r: Route.ArtistPage) {
             item(key = "hero") {
                 Box(Modifier.fillMaxWidth().aspectRatio(if (LocalConfiguration.current.screenWidthDp >= 600) 2.2f else 1.05f)) {
                     Artwork(page?.banner ?: r.seed?.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 1440)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to Color.Transparent, 0.82f to c.bg.copy(alpha = 0.82f), 1f to c.bg)))
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.40f to c.bg.copy(alpha = 0f), 0.84f to c.bg.copy(alpha = 0.86f), 1f to c.bg)))
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, style = M.t.largeTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        PlayDot(56.dp, Modifier.padding(bottom = 4.dp)) {
+                        PlayDot(62.dp) {
                             val radio = page?.radioEndpoint
                             when {
                                 topSongs.isNotEmpty() -> PlayerConn.play(topSongs, 0, from = name)
@@ -300,16 +300,16 @@ fun ArtistScreen(r: Route.ArtistPage) {
                 }
             }
             item(key = "actions") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassPill({ (page?.artist ?: r.seed)?.let { Library.toggleArtist(it.copy(title = name)) } }, height = 38.dp, surface = if (followed) c.accent.copy(alpha = 0.14f) else c.text.copy(alpha = 0.05f)) {
-                        Icon(painterResource(if (followed) R.drawable.ic_check else R.drawable.ic_plus), null, tint = c.accent, modifier = Modifier.size(16.dp))
-                        Text(if (followed) tr("Diikuti", "Following") else tr("Ikut", "Follow"), style = M.t.callout.copy(fontWeight = FontWeight.Medium), color = c.accent)
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassPill({ (page?.artist ?: r.seed)?.let { Library.toggleArtist(it.copy(title = name)) } }, height = 46.dp, surface = if (followed) c.accent else c.card.copy(alpha = 0.92f)) {
+                        Icon(painterResource(if (followed) R.drawable.ic_check else R.drawable.ic_plus), null, tint = if (followed) c.onAccent else c.text, modifier = Modifier.size(17.dp))
+                        Text(if (followed) tr("Diikuti", "Following") else tr("Ikut", "Follow"), style = M.t.callout, color = if (followed) c.onAccent else c.text)
                     }
                     Spacer(Modifier.width(12.dp))
                     page?.subscribers?.let { Text(it, style = M.t.footnote, color = c.text2) }
                     Spacer(Modifier.weight(1f))
                     page?.radioEndpoint?.first?.let { vid ->
-                        GlassIconButton(R.drawable.ic_radio, { PlayerConn.playRadio(Song(vid, name), "$name Radio") }, size = 38.dp, iconSize = 18.dp)
+                        GlassIconButton(R.drawable.ic_radio, { PlayerConn.playRadio(Song(vid, name), "$name Radio") }, size = 46.dp, iconSize = 20.dp, surface = c.card.copy(alpha = 0.92f), contentDescription = "Radio")
                     }
                 }
             }
@@ -322,7 +322,7 @@ fun ArtistScreen(r: Route.ArtistPage) {
                         item(key = "about") {
                             Column {
                                 SectionHeader(tr("Tentang", "About"))
-                                Text(d, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(horizontal = 16.dp), maxLines = 12, overflow = TextOverflow.Ellipsis)
+                                Text(d, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp), maxLines = 12, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

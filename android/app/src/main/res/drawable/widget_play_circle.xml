@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Play button: pearl disc with a soft lower shade and a glass ring. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <gradient android:angle="270" android:startColor="#FFF3EFF1" android:endColor="#FFE4DFE2" />
-        </shape>
-    </item>
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="#00000000" />
-            <stroke android:width="1dp" android:color="#59FFFFFF" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Play button: one disc in the accent. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/widget_accent" />
+</shape>

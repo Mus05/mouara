@@ -2,7 +2,6 @@ package com.mouara.music.ui.glass
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,14 +85,12 @@ fun Modifier.glass(
     val c = M.c
     val fill = if (tint.isSpecified) tint else c.glassTint
     if (level == GlassLevel.Frosted) {
-        val solid = if (c.dark) Color(0xFF1A181C).copy(alpha = 0.95f) else Color(0xFFFBFAFC).copy(alpha = 0.96f)
+        val solid = c.card
         return this
-            .then(if (shadow) Modifier.drawBackdrop(emptyBackdrop(), { shape }, effects = {}, highlight = null, shadow = { Shadow(radius = 24.dp, color = Color.Black.copy(alpha = if (c.dark) 0.42f else 0.09f)) }) else Modifier)
+            .then(if (shadow) Modifier.drawBackdrop(emptyBackdrop(), { shape }, effects = {}, highlight = null, shadow = { Shadow(radius = 24.dp, color = shade(c.dark)) }) else Modifier)
             .clip(shape)
             .background(solid)
             .then(if (tint.isSpecified) Modifier.background(tint.copy(alpha = tint.alpha * 0.6f)) else Modifier)
-            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.05f else 0.30f), 0.5f to Color.Transparent))
-            .border(0.7.dp, if (c.dark) Brush.linearGradient(listOf(c.glassRim, c.glassRim.copy(alpha = c.glassRim.alpha * 0.25f), c.glassRim.copy(alpha = c.glassRim.alpha * 0.55f))) else androidx.compose.ui.graphics.SolidColor(c.line), shape)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -106,16 +103,19 @@ fun Modifier.glass(
                 lens(lens.toPx() * (1f + 0.3f * p), lensAmount.toPx() * (1f + 0.3f * p), depthEffect = true, chromaticAberration = true)
             }
         },
-        highlight = if (highlight) ({ Highlight.Default.copy(alpha = if (c.dark) 0.55f else 0.9f) }) else null,
-        shadow = if (shadow) ({ Shadow(radius = 26.dp, color = Color.Black.copy(alpha = if (c.dark) 0.38f else 0.09f)) }) else null,
+        highlight = if (highlight) ({ Highlight.Default.copy(alpha = if (c.dark) 0.28f else 0.7f) }) else null,
+        shadow = if (shadow) ({ Shadow(radius = 26.dp, color = shade(c.dark)) }) else null,
         onDrawSurface = {
             drawRect(fill)
-            // Specular sheen across the upper half and a faint caustic at the bottom: kept low, so the glass reads as polished stone.
-            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.055f else 0.18f), 0.42f to Color.Transparent))
+            // Specular sheen across the upper half and a faint caustic at the bottom: kept low, so the glass reads as a warm, clouded pane.
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.030f else 0.14f), 0.42f to Color.Transparent))
             drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.White.copy(alpha = if (c.dark) 0.025f else 0.08f)))
         },
     )
 }
+
+/** Shadows are warm by day, plain by night. */
+private fun shade(dark: Boolean) = if (dark) Color.Black.copy(alpha = 0.36f) else Color(0xFF5A4326).copy(alpha = 0.16f)
 
 /** Round glass button with the liquid "press and wobble" response from the Kyant catalog. */
 @Composable
@@ -137,7 +137,7 @@ fun GlassIconButton(
     Box(
         modifier
             .size(size)
-            .then(if (plain) Modifier.clip(Capsule()).background(surface.copy(alpha = maxOf(surface.alpha, 0.09f))).border(0.8.dp, tint.copy(alpha = 0.16f), Capsule())
+            .then(if (plain) Modifier.clip(Capsule()).background(surface.copy(alpha = maxOf(surface.alpha, 0.09f)))
                 else Modifier.glass(Capsule(), tint = surface, lens = 10.dp, lensAmount = 16.dp, pressProgress = { hl.pressProgress }))
             .then(hl.modifier)
             .then(hl.gestureModifier)

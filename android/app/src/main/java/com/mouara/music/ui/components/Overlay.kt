@@ -59,6 +59,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.UnevenRoundedRectangle
 import com.mouara.music.R
@@ -98,7 +100,7 @@ object Overlay {
         val fr = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
         Text(title, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(bottom = 12.dp))
-        Box(Modifier.fillMaxWidth().clip(Round.s).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.fillMaxWidth().clip(Round.s).background(M.c.chip).padding(horizontal = 16.dp, vertical = 15.dp)) {
             if (text.isEmpty()) Text(hint, style = M.t.body, color = M.c.text3)
             BasicTextField(
                 text, { text = it }, singleLine = true, textStyle = M.t.body.copy(color = M.c.text),
@@ -156,12 +158,12 @@ fun OverlayHost() {
                         Column(
                             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(8.dp).navigationBarsPadding()
                                 .heightIn(max = 640.dp)
-                                .glass(Round.xl, tint = if (c.dark) Color(0xFF161418).copy(0.80f) else Color(0xFFFBFAFC).copy(0.80f), blur = 28.dp)
+                                .glass(Round.xl, tint = c.card.copy(alpha = 0.92f), blur = 28.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 10.dp),
                         ) {
-                            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).size(34.dp, 3.dp).clip(CircleShape).background(c.text3.copy(alpha = 0.6f)))
+                            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).size(38.dp, 4.dp).clip(CircleShape).background(c.text3.copy(alpha = 0.45f)))
                             e.content(this, dismiss)
                         }
                     }
@@ -170,7 +172,7 @@ fun OverlayHost() {
                     AnimatedVisibility(e.state, enter = scaleIn(spring(0.95f, 380f), initialScale = 0.95f) + fadeIn(), exit = scaleOut(targetScale = 0.94f) + fadeOut()) {
                         Column(
                             Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                                .glass(Round.xl, tint = if (c.dark) Color(0xFF161418).copy(0.86f) else Color(0xFFFBFAFC).copy(0.86f), blur = 28.dp)
+                                .glass(Round.xl, tint = c.card.copy(alpha = 0.94f), blur = 28.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .padding(20.dp),
                         ) { e.content(this, dismiss) }
@@ -191,12 +193,12 @@ fun OverlayHost() {
                     AnimatedVisibility(
                         e.state,
                         modifier = Modifier.offset { IntOffset(x, y) },
-                        enter = scaleIn(spring(0.88f, 480f), initialScale = 0.72f, transformOrigin = origin) + fadeIn(tween(120)),
+                        enter = scaleIn(spring(0.72f, 420f), initialScale = 0.72f, transformOrigin = origin) + fadeIn(tween(120)),
                         exit = scaleOut(tween(160), targetScale = 0.6f, transformOrigin = origin) + fadeOut(tween(140)),
                     ) {
                         Column(
                             Modifier.width(w).heightIn(max = maxMenu)
-                                .glass(Round.l, tint = if (c.dark) Color(0xFF1A181C).copy(0.74f) else Color(0xFFFBFAFC).copy(0.72f), blur = 26.dp)
+                                .glass(Round.l, tint = c.card.copy(alpha = 0.90f), blur = 26.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState()),
                         ) { e.content(this, dismiss) }
@@ -215,7 +217,7 @@ fun OverlayHost() {
             enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut(),
         ) {
             Row(
-                Modifier.padding(horizontal = 24.dp).glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF1A181C).copy(0.8f) else Color(0xFFFBFAFC).copy(0.8f))
+                Modifier.padding(horizontal = 24.dp).glass(com.kyant.shapes.Capsule(), tint = c.card.copy(alpha = 0.94f))
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -239,13 +241,13 @@ fun SheetTitle(text: String, subtitle: String? = null) {
 fun MenuSection(title: String) {
     Column(Modifier.fillMaxWidth()) {
         MenuDivider()
-        Text(title, style = M.t.footnote, color = M.c.text3, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
+        Text(title, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = M.c.text3, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
     }
 }
 
 @Composable
 fun MenuDivider() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp).height(0.7.dp).background(M.c.line))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 5.dp).height(1.dp).background(M.c.line))
 }
 
 @Composable
@@ -268,7 +270,7 @@ fun MenuQuickActions(actions: List<QuickAction>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
-                GlassIconButton(a.icon, a.onClick, size = 50.dp, iconSize = 20.dp, surface = M.c.text.copy(alpha = 0.05f))
+                GlassIconButton(a.icon, a.onClick, size = 50.dp, iconSize = 20.dp, surface = M.c.chip)
                 Spacer(Modifier.height(6.dp))
                 Text(a.label, style = M.t.caption, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -278,11 +280,11 @@ fun MenuQuickActions(actions: List<QuickAction>) {
 
 @Composable
 fun MenuHeader(title: String, subtitle: String, art: String?, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(50.dp), Round.s, hdSize = 226)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(art, Modifier.size(54.dp), Round.s, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = M.t.subhead, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()

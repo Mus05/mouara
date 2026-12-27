@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -77,7 +78,6 @@ import com.mouara.music.ui.components.SheetTitle
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Round
-import com.mouara.music.yt.Song
 import kotlinx.coroutines.delay
 
 /** The small picture from Mouara's own player. Only one is shown at a time: the newest wins. */
@@ -133,35 +133,9 @@ fun videoQualitySheet() = Overlay.sheet { dismiss ->
     Spacer(Modifier.height(8.dp))
 }
 
-/** Song | Video, like a light switch at the top of the player. */
-@Composable
-fun SongVideoSwitch(s: Song, fg: Color, modifier: Modifier = Modifier) {
-    if (s.isLocal) return
-    val on by VideoMode.wanted.collectAsState()
-    val state by VideoMode.state.collectAsState()
-    val x by animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 320f), label = "sv")
-    val half = 74.dp
-    Box(modifier.height(36.dp).width(half * 2 + 6.dp).clip(Capsule()).background(fg.copy(alpha = 0.13f)).pressable({ VideoMode.toggle() }).padding(3.dp)) {
-        Box(Modifier.graphicsLayer { translationX = x * half.toPx() }.width(half).height(30.dp).clip(Capsule()).background(fg.copy(alpha = 0.92f)))
-        Row {
-            val inv = com.mouara.music.ui.theme.onAccent(fg)
-            listOf(tr("Lagu", "Song") to R.drawable.io_musical_note, "Video" to R.drawable.ic_clapperboard).forEachIndexed { i, (label, icon) ->
-                val sel = (i == 1) == on
-                val tint = if (sel) inv else fg.copy(alpha = 0.85f)
-                Row(Modifier.width(half).height(30.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (i == 1 && state == VideoMode.State.Looking) CircularProgressIndicator(color = tint, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-                    else Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = tint, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
 /** What the artwork area says while there is no picture to show. */
 @Composable
-fun VideoNote(fg: Color, modifier: Modifier = Modifier) {
+fun VideoNote(modifier: Modifier = Modifier) {
     val state by VideoMode.state.collectAsState()
     val on by VideoMode.wanted.collectAsState()
     val text = when {
@@ -171,8 +145,8 @@ fun VideoNote(fg: Color, modifier: Modifier = Modifier) {
         else -> null
     }
     AnimatedVisibility(text != null, modifier, enter = fadeIn(), exit = fadeOut()) {
-        Text(text.orEmpty(), style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = Color.White,
-            modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 14.dp, vertical = 7.dp))
+        Text(text.orEmpty(), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+            modifier = Modifier.clip(Capsule()).background(Color(0xFF1A120C).copy(alpha = 0.62f)).padding(horizontal = 16.dp, vertical = 9.dp))
     }
 }
 
@@ -211,15 +185,15 @@ fun VideoCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Bubble(icon: Int, size: Dp = 38.dp, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).pressable(onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF1A120C).copy(alpha = 0.62f)).pressable(onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(size * 0.46f))
     }
 }
 
 @Composable
 private fun Bubble(text: String, fg: Color = Color.White, onClick: () -> Unit) {
-    Box(Modifier.height(38.dp).clip(Capsule()).background(Color.Black.copy(alpha = 0.55f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = fg)
+    Box(Modifier.height(38.dp).clip(Capsule()).background(Color(0xFF1A120C).copy(alpha = 0.62f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 }
 
@@ -302,7 +276,7 @@ fun VideoFullscreenHost() {
         contentAlignment = Alignment.Center,
     ) {
         VideoPicture(Modifier.fit(ratio).graphicsLayer { val z = if (fill) zoomToFill(size.width, size.height) else 1f; scaleX = z; scaleY = z })
-        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.Medium), color = Color.White,
+        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
             modifier = Modifier.align(if (jump > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 60.dp))
         if (buffering && !controls) CircularProgressIndicator(color = Color.White)
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
@@ -310,7 +284,7 @@ fun VideoFullscreenHost() {
                 .windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song?.artistText.orEmpty(), style = M.t.subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     QualityBubble()

@@ -42,12 +42,9 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Pearl
 import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.Tones
-import com.mouara.music.ui.theme.edge
-import com.mouara.music.ui.theme.ripples
 import com.mouara.music.yt.YouTube
+import kotlinx.serialization.json.add
 
 object QualityText {
     val keys = listOf("max", "best", "balanced", "auto", "saver")
@@ -112,18 +109,18 @@ fun qualitySheet() = Overlay.sheet { dismiss ->
 
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(Round.l)
-            .then(if (superb) Modifier.ripples(Tones.indigo, 0, words = false).edge(Round.l) else Modifier.border(0.8.dp, c.text.copy(alpha = 0.16f), Round.l))
+            .background(if (superb) c.accent else c.chip)
             .pressable({ setSuperb(!superb) }).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (superb) Pearl else c.text
+        val fg = if (superb) c.onAccent else c.text
         Icon(painterResource(R.drawable.ic_gem), null, tint = fg, modifier = Modifier.size(21.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = fg)
+            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg)
             Text(tr("Kualiti tertinggi, output 32-bit dan bunyi yang lebih terbuka", "Highest quality, 32-bit output and a more open sound"), style = M.t.footnote, color = fg.copy(alpha = 0.85f))
         }
-        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = fg)
+        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 
     Text(
@@ -158,7 +155,7 @@ internal fun Choice(name: String, detail: String, on: Boolean, onClick: () -> Un
     val c = M.c
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal), color = c.text)
+            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = c.text)
             Text(detail, style = M.t.footnote, color = c.text2)
         }
         Box(Modifier.size(22.dp).clip(Capsule()).background(if (on) c.accent else Color.Transparent).border(1.dp, if (on) c.accent else c.text3, Capsule()), contentAlignment = Alignment.Center) {

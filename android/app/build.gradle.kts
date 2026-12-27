@@ -21,8 +21,8 @@ android {
         applicationId = "com.mouara.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "2.3"
+        versionCode = 21
+        versionName = "3.0"
         vectorDrawables.useSupportLibrary = true
     }
 

@@ -2,7 +2,6 @@ package com.mouara.music.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +70,8 @@ import com.mouara.music.ui.theme.card
 @Composable
 fun LargeTitleScreen(
     title: String,
+    /** What the small bar says once the large title has scrolled away. */
+    barTitle: String = title,
     state: LazyListState = rememberLazyListState(),
     showBack: Boolean = Nav.depth > 1,
     /** A quiet line above the title. */
@@ -93,25 +94,25 @@ fun LargeTitleScreen(
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + if (showBack) 54.dp else 14.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(top = top + if (showBack) 60.dp else 18.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             item(key = "large-title") {
                 if (header != null) header()
                 else Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.Bottom,
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         kicker?.invoke()
                         // Long names shrink a little before they are cut.
                         Text(title, style = if (title.length > 16) M.t.title1 else M.t.largeTitle, color = c.text, maxLines = if (title.length > 16) 2 else 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Row(Modifier.padding(start = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
                 }
             }
             content()
         }
-        TopBlurBar(backdrop, fade, title, showBack, actions)
+        TopBlurBar(backdrop, fade, barTitle, showBack, actions)
     }
 }
 
@@ -136,16 +137,16 @@ fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: Float
                 ),
         )
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().height(58.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp)
-            else Spacer(Modifier.width(40.dp))
+            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 44.dp, iconSize = 21.dp, surface = c.card.copy(alpha = 0.92f))
+            else Spacer(Modifier.width(44.dp))
             Text(
                 title, style = M.t.headline, color = c.text.copy(alpha = fade), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(Modifier.widthIn(min = 44.dp).graphicsLayer { alpha = if (showBack) 1f else fade }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }
@@ -157,25 +158,25 @@ fun ProfileButton() {
     val avatar by Prefs.ytAvatar.flow.collectAsState()
     val name by Prefs.ytName.flow.collectAsState()
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(c.card).border(0.8.dp, c.text.copy(alpha = 0.18f), CircleShape).pressable({ Nav.push(Route.Settings) }),
+        Modifier.size(46.dp).clip(CircleShape).background(c.card).pressable({ Nav.push(Route.Settings) }),
         contentAlignment = Alignment.Center,
     ) {
         if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.callout, color = c.text)
-        else Icon(painterResource(R.drawable.ic_user_round), null, tint = c.text2, modifier = Modifier.size(17.dp))
+        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = c.text)
+        else Icon(painterResource(R.drawable.ic_user_round), null, tint = c.text2, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp)
+fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 44.dp, iconSize = 21.dp, surface = M.c.card.copy(alpha = 0.92f))
 
 /** Simple padded column used by settings-like pages inside LazyColumn items. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().card()) { content() }
+    Column(modifier.padding(horizontal = 20.dp).fillMaxWidth().card()) { content() }
 }
 
 @Composable
 fun GroupLabel(text: String) {
-    Text(text, style = M.t.footnote, color = M.c.text2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp))
+    Text(text, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 10.dp))
 }

@@ -1,16 +1,18 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.layout.boundsInRoot
+import com.mouara.music.ui.alive.greeting
+import com.mouara.music.ui.alive.loop
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -33,25 +36,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.Capsule
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
-import com.mouara.music.ui.alive.GreetingKicker
 import com.mouara.music.ui.alive.GreetingLine
 import com.mouara.music.ui.alive.LivingHeader
 import com.mouara.music.ui.alive.Recap
 import com.mouara.music.ui.alive.RecapBanner
 import com.mouara.music.ui.alive.SkeletonShelves
+import com.mouara.music.ui.alive.TapFx
 import com.mouara.music.ui.alive.VibeRow
 import com.mouara.music.ui.alive.recapSeason
 import com.mouara.music.ui.alive.reveal
@@ -59,21 +61,22 @@ import com.mouara.music.ui.components.AccentButton
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.ChoiceChip
 import com.mouara.music.ui.components.EmptyState
+import com.mouara.music.ui.components.EqBars
 import com.mouara.music.ui.components.Loading
 import com.mouara.music.ui.components.PlayDot
+import com.mouara.music.ui.components.QuickTile
+import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
-import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
-import com.mouara.music.ui.shell.LocalChromePadding
-import com.mouara.music.ui.theme.Ink
+import com.mouara.music.ui.shell.Chrome
+import com.mouara.music.ui.theme.Gap
+import com.mouara.music.ui.theme.Gutter
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Pearl
 import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.Tone
-import com.mouara.music.ui.theme.Tones
-import com.mouara.music.ui.theme.edge
-import com.mouara.music.ui.theme.ripples
+import com.mouara.music.ui.theme.Scene
+import com.mouara.music.ui.theme.ScenePicture
+import com.mouara.music.ui.theme.lift
 import com.mouara.music.yt.Chip
 import com.mouara.music.yt.Page
 import com.mouara.music.yt.ShelfStyle
@@ -120,12 +123,29 @@ fun HomeScreen() {
     val name by com.mouara.music.core.Prefs.ytName.flow.collectAsState()
     val headerFade = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f) }
 
+    val playing by NowPlaying.song.collectAsState()
+    // While the large card is in view the dock keeps quiet about the song.
+    val heroShown by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.any { it.key == "hero" && it.offset + it.size > 220 } } }
+    LaunchedEffect(heroShown, playing == null) { Chrome.heroVisible = heroShown && playing != null }
+    DisposableEffect(Unit) { onDispose { Chrome.heroVisible = false } }
+
     Box(Modifier.fillMaxSize()) {
-        // Living aurora behind the top of the page; it melts away as you scroll.
         LivingHeader(headerFade)
-        LargeTitleScreen(tr("Utama", "Home"), state = state, kicker = { GreetingKicker(name) }) {
+        LargeTitleScreen(greeting(name), barTitle = tr("Utama", "Home"), state = state) {
             item(key = "greet") { GreetingLine() }
             if (chip == null) item(key = "hero") { ResumeHero(recent) }
+            item(key = "quick-tiles") {
+                Row(Modifier.padding(start = Gutter, end = Gutter, top = Gap), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    QuickTile(R.drawable.ic_shuffle, tr("Rawak", "Shuffle"), Modifier.weight(1f)) {
+                        val liked = Library.data.value.liked
+                        val fromPage = page?.shelves?.flatMap { it.items }?.filterIsInstance<Song>().orEmpty()
+                        val pool = liked.ifEmpty { fromPage }
+                        if (pool.isNotEmpty()) PlayerConn.play(pool.shuffled(), 0, from = tr("Rawak", "Shuffle"))
+                    }
+                    QuickTile(R.drawable.ic_mic, tr("Kenal lagu", "Recognise"), Modifier.weight(1f)) { Nav.push(Route.Identify) }
+                    QuickTile(R.drawable.ic_steering_wheel, tr("Memandu", "Driving"), Modifier.weight(1f)) { com.mouara.music.drive.Drive.start() }
+                }
+            }
             if (recapSeason()) item(key = "recap") { RecapBanner(Modifier.reveal("home-recap")) { Recap.open = true } }
             when (val v = load.value) {
                 is Load.Loading -> item(key = "loading") { SkeletonShelves() }
@@ -141,93 +161,79 @@ fun HomeScreen() {
                     if (mixes.isNotEmpty() && chip == null) item(key = "mixes") { Box(Modifier.reveal("home-mixes")) { MixRow(mixes) } }
                     if (chip == null) item(key = "vibes") { VibeRow() }
                     if (p.chips.isNotEmpty()) item(key = "chips") {
-                        LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(p.chips, key = { it.title }) { ch ->
                                 val sel = chip?.title == ch.title
                                 ChoiceChip(ch.title, sel) { chip = if (sel) null else ch }
                             }
                         }
                     }
-                    if (recent.size > 1 && chip == null) item(key = "keep") { Box(Modifier.reveal("home-keep")) { BigCards(tr("Baru didengar", "Recently heard"), recent.drop(1)) } }
+                    if (recent.size > 1 && chip == null) item(key = "keep") { Box(Modifier.reveal("home-keep")) { SongColumns(tr("Baru didengar", "Recently heard"), recent.drop(1)) } }
                     p.shelves.filter { it !== quick }.forEachIndexed { i, s -> shelf(s, "home$i") }
                     if (loadingMore) item(key = "more") { Loading() }
                 }
             }
         }
-        // Floating glass actions (driving mode, recognise music, shuffle) in one slim piece of glass.
-        Column(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = LocalChromePadding.current + 6.dp).glass(Capsule(), lens = 12.dp, lensAmount = 18.dp).padding(vertical = 4.dp)) {
-            FloatAction(R.drawable.ic_steering_wheel, tr("Mod memandu", "Driving mode")) { com.mouara.music.drive.Drive.start() }
-            FloatAction(R.drawable.ic_mic, tr("Kenal pasti lagu", "Recognise a song")) { Nav.push(Route.Identify) }
-            FloatAction(R.drawable.ic_shuffle, tr("Rawak", "Shuffle")) {
-                val liked = Library.data.value.liked
-                val fromPage = page?.shelves?.flatMap { it.items }?.filterIsInstance<Song>().orEmpty()
-                val pool = liked.ifEmpty { fromPage }
-                if (pool.isNotEmpty()) PlayerConn.play(pool.shuffled(), 0, from = tr("Rawak", "Shuffle"))
-            }
-        }
     }
 }
 
-@Composable
-private fun FloatAction(icon: Int, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(50.dp).pressable(onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), label, tint = M.c.text, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** The one large picture on Home: what is playing now, or the last song, ready to go on. */
+/** The one large card on Home: what is playing now, or the last song, ready to go on. */
 @Composable
 internal fun ResumeHero(recent: List<Song>) {
+    val c = M.c
     val now by NowPlaying.song.collectAsState()
     val playing by NowPlaying.playing.collectAsState()
     val s = now ?: recent.firstOrNull() ?: return
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val label = when { now != null && playing -> tr("Sedang dimainkan", "Now playing"); else -> tr("Teruskan", "Keep going") }
-    Box(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(if (wide) 190.dp else 226.dp).reveal("home-hero").clip(Round.l).edge(Round.l)
-            .pressable({ if (now != null) Nav.playerOpen = true else open(s, recent, label) }, { longPress(s) }),
-    ) {
-        if (s.thumbnail != null) Artwork(s.thumbnail, Modifier.fillMaxSize(), RectangleShape, hdSize = 1080)
-        else Box(Modifier.fillMaxSize().ripples(Tones.garnet, 0))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE60B0A0C))))
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = if (wide) 84.dp else 16.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = M.t.footnote, color = Pearl.copy(alpha = 0.78f))
-                Text(s.title, style = M.t.title2, color = Pearl, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artistText, style = M.t.subhead, color = Pearl.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val label = if (now != null && playing) tr("Sedang dimainkan", "Now playing") else tr("Teruskan", "Keep going")
+    val on = now != null && playing
+    val drift by loop(0f, 1f, 16_000, rest = 0f, reverse = true)
+    val go = { if (now != null) Nav.playerOpen = true else open(s, recent, label) }
+    val shape = Round.xl
+    Box(Modifier.padding(horizontal = Gutter).fillMaxWidth().reveal("home-hero").lift(shape).clip(shape).background(c.card).pressable(go, { longPress(s) }).padding(12.dp)) {
+        val picture = @Composable { m: Modifier ->
+            Box(m.clip(Round.m).onGloballyPositioned { p -> if (Chrome.heroVisible) TapFx.target = p.boundsInRoot().center }) {
+                // The picture drifts a little while the music plays: alive, never busy.
+                val move = Modifier.fillMaxSize().graphicsLayer { val z = 1.03f + 0.05f * drift; scaleX = z; scaleY = z }
+                if (s.thumbnail != null) Artwork(s.thumbnail, move, RectangleShape, hdSize = 1080) else ScenePicture(Scene.Lamp, move, RectangleShape)
             }
-            Spacer(Modifier.width(14.dp))
-            PlayDot(50.dp, fill = Pearl, ink = Ink, icon = if (now != null && playing) R.drawable.io_pause else R.drawable.io_play) { if (now != null) PlayerConn.toggle() else open(s, recent, label) }
+        }
+        val words = @Composable { m: Modifier ->
+            Row(m, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (on) { EqBars(true, c.accent, Modifier.size(13.dp, 11.dp)); Spacer(Modifier.width(6.dp)) }
+                        Text(label, style = M.t.caption, color = c.text2)
+                    }
+                    Text(s.title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    Text(s.artistText, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(14.dp))
+                PlayDot(58.dp, icon = if (on) R.drawable.io_pause else R.drawable.io_play) { if (now != null) PlayerConn.toggle() else open(s, recent, label) }
+            }
+        }
+        if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
+            picture(Modifier.size(150.dp)); words(Modifier.weight(1f).padding(horizontal = 20.dp))
+        } else Column {
+            picture(Modifier.fillMaxWidth().aspectRatio(1.38f)); words(Modifier.padding(start = 8.dp, end = 4.dp, top = 14.dp, bottom = 4.dp))
         }
     }
 }
 
-@Composable
-fun SmallHeaderSpacer() = Spacer(Modifier.height(8.dp))
-
-@Composable
-fun StationTile(title: String, subtitle: String?, tone: Tone, place: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.pressable(onClick)) {
-        Box(Modifier.fillMaxWidth().height(158.dp).clip(Round.l).ripples(tone, place).edge(Round.l)) {
-            Icon(painterResource(R.drawable.ic_radio), null, tint = Pearl.copy(alpha = 0.9f), modifier = Modifier.padding(16.dp).size(20.dp))
-            Text(title, style = M.t.headline, color = Pearl, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
-        }
-        if (subtitle != null) Text(subtitle, style = M.t.footnote, color = M.c.text2, modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** "Made for you": one cover per mix, with a glimpse of the songs in it. */
+/** "Made for you": one cover per mix, two in view, with the sign of the mix on a small cushion. */
 @Composable
 internal fun MixRow(mixes: List<com.mouara.music.data.Mix>) {
     var busy by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val c = M.c
+    val conf = LocalConfiguration.current
+    val side = if (conf.screenWidthDp >= 600) 176.dp else (conf.screenWidthDp.dp - Gutter * 2 - Gap) / 2 - 8.dp
     Column {
-        com.mouara.music.ui.components.SectionHeader(tr("Dicipta untuk kau", "Made for you"))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionHeader(tr("Dicipta untuk kau", "Made for you"))
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
             itemsIndexed(mixes, key = { _, it -> it.key }) { i, m ->
                 Column(
-                    Modifier.width(156.dp).pressable({
+                    Modifier.width(side).pressable({
                         if (busy == null) {
                             busy = m.key
                             scope.launch {
@@ -239,14 +245,16 @@ internal fun MixRow(mixes: List<com.mouara.music.data.Mix>) {
                         }
                     }),
                 ) {
-                    Box(Modifier.size(156.dp).clip(Round.m).ripples(Tones.at(i + 1), i + 1).edge(Round.m)) {
-                        if (busy == m.key) androidx.compose.material3.CircularProgressIndicator(color = Pearl, strokeWidth = 1.6.dp, modifier = Modifier.padding(14.dp).size(18.dp))
-                        else Icon(painterResource(m.icon), null, tint = Pearl.copy(alpha = 0.9f), modifier = Modifier.padding(14.dp).size(18.dp))
-                        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-                            m.covers.forEach { url -> Artwork(url, Modifier.size(34.dp).border(1.5.dp, Tones.at(i + 1).deep, CircleShape), CircleShape, hdSize = 120) }
+                    Box(Modifier.size(side)) {
+                        val covers = m.covers
+                        // Never the same picture twice in a row of mixes that share an artist.
+                        if (covers.isNotEmpty()) Artwork(covers[i % covers.size], Modifier.fillMaxSize(), Round.m, hdSize = 544) else ScenePicture(Scene.at(i), Modifier.fillMaxSize())
+                        Box(Modifier.padding(10.dp).size(38.dp).clip(CircleShape).background(c.card), contentAlignment = Alignment.Center) {
+                            if (busy == m.key) androidx.compose.material3.CircularProgressIndicator(color = c.text, strokeWidth = 1.8.dp, modifier = Modifier.size(17.dp))
+                            else Icon(painterResource(m.icon), null, tint = c.text, modifier = Modifier.size(18.dp))
                         }
                     }
-                    Text(m.title, style = M.t.callout, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    Text(m.title, style = M.t.callout, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 11.dp))
                     Text(m.sub, style = M.t.footnote, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }

@@ -78,7 +78,6 @@ import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Tab
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.Tones
 import com.mouara.music.ui.theme.card
 import com.mouara.music.yt.SearchFilter
 import com.mouara.music.yt.Song
@@ -186,7 +185,7 @@ fun IdentifyScreen() {
         result?.let { r ->
             item(key = "result-${r.title}-${r.artist}") {
                 Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().card().padding(20.dp),
+                    Modifier.padding(horizontal = 20.dp, vertical = 18.dp).fillMaxWidth().card().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Artwork(r.art, Modifier.size(200.dp), Round.m, hdSize = 544)
@@ -207,13 +206,13 @@ fun IdentifyScreen() {
             items(lib.identified.take(60), key = { "id-${it.at}-${it.title}" }) { i ->
                 Row(
                     Modifier.fillMaxWidth().pressable({ playMatch(i.title, i.artist) }, { searchFor(i.title, i.artist) })
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                        .padding(horizontal = 20.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(i.art, Modifier.size(50.dp), Round.s, hdSize = 226)
+                    Artwork(i.art, Modifier.size(54.dp), Round.s, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(i.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(i.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(i.artist, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(painterResource(R.drawable.io_play), null, tint = c.text2, modifier = Modifier.size(16.dp))
@@ -236,7 +235,7 @@ private fun ListenOrb(active: Boolean, level: Float, onClick: () -> Unit) {
     val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(11000, easing = LinearEasing)), label = "spin")
     val lv by animateFloatAsState(level, tween(110), label = "level")
     val swell by animateFloatAsState(if (active) 1f + 0.16f * lv else 1f, spring(dampingRatio = 0.55f, stiffness = 320f), label = "swell")
-    val first = Tones.rosewood.core; val second = Tones.indigo.core
+    val first = Color(0xFFE2A066); val second = Color(0xFF93A084)
     Box(Modifier.fillMaxWidth().height(310.dp), contentAlignment = Alignment.Center) {
         // Everything the glass lens bends.
         Canvas(Modifier.size(310.dp).layerBackdrop(backdrop)) {
@@ -253,13 +252,13 @@ private fun ListenOrb(active: Boolean, level: Float, onClick: () -> Unit) {
                 val f = (phase + i.toFloat() / rings) % 1f
                 val r = maxR * (0.36f + f * (0.52f + 0.12f * lv))
                 val alpha = (1f - f) * (if (active) 0.5f + 0.3f * lv else 0.16f)
-                drawCircle(c.accent.copy(alpha = alpha), r, ctr, style = Stroke((0.8f + 1.4f * (1f - f)) * density))
+                drawCircle(c.accent.copy(alpha = alpha), r, ctr, style = Stroke((1.2f + 2.6f * (1f - f)) * density))
             }
         }
         Box(
-            Modifier.size(156.dp)
+            Modifier.size(164.dp)
                 .graphicsLayer { scaleX = swell; scaleY = swell }
-                .glass(CircleShape, backdrop = backdrop, tint = c.accent.copy(alpha = if (c.dark) 0.14f else 0.08f), blur = 6.dp, lens = 26.dp, lensAmount = 44.dp)
+                .glass(CircleShape, backdrop = backdrop, tint = c.card.copy(alpha = 0.80f), blur = 6.dp, lens = 26.dp, lensAmount = 44.dp)
                 .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {

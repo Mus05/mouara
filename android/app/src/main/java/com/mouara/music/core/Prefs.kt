@@ -105,11 +105,11 @@ object Prefs {
 
     // ---- Appearance
     val theme = str("theme", "system")                     // system | light | dark
-    val pureBlack = bool("pure_black", false)            // off = the "Mutiara Hitam" stone black
+    val pureBlack = bool("pure_black", false)            // off = the cocoa of the night theme
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
     val accent = str("accent", "pearl")                    // pearl | artwork | rose | ocean | mint | sunset | lavender | mono
-    val playerStyle = str("player_style", "immersive")     // immersive | card
+    val playerStyle = str("player_style", "card")          // card | immersive
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
     val visualizer = str("visualizer", "bars")             // off | bars | ring
     val videoQuality = str("video_quality", "auto")        // auto (HD on Wi-Fi) | hd | sd
@@ -176,6 +176,7 @@ object Prefs {
     val installedAt = long("installed_at", 0L)
     val updateAuto = bool("update_auto", true)             // look for a new version once a day
     val updateChecked = long("update_checked", 0L)
+    val lookVersion = int("look_version", 0)               // the look these settings were last fitted to
     val updateSeen = int("update_seen", 0)                 // versionCode already offered by itself
 
     /** Preferences carried by a backup / QR transfer. Account secrets are deliberately left out. */
@@ -199,7 +200,7 @@ object Prefs {
         listOf(
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
-            lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen,
+            lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen, lookVersion,
         ) + com.mouara.music.drive.DrivePrefs.privateToPhone
     }
 
@@ -210,6 +211,8 @@ object Prefs {
         sp = ctx.getSharedPreferences("mouara", Context.MODE_PRIVATE)
         (exportable + secrets).forEach { it.bind(sp) }
         if (installedAt.value == 0L) installedAt.value = System.currentTimeMillis()
+        // 3.0 is drawn around the soft card player; whoever prefers the full artwork can choose it again.
+        if (lookVersion.value < 3) { playerStyle.reset(); lookVersion.value = 3 }
         Lang.load()
     }
 

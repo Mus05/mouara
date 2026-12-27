@@ -13,6 +13,8 @@ object IconSwitcher {
     data class AppIcon(val key: String, val bg: Int, val fg: Int) {
         val label: String get() = when (key) {
             "Default" -> "Mouara"
+            "Cocoa" -> tr("Koko", "Cocoa")
+            "Drop" -> tr("Titisan (asal)", "Drop (original)")
             "Midnight" -> tr("Tengah Malam", "Midnight")
             "Pearl" -> tr("Mutiara", "Pearl")
             "Sunset" -> tr("Senja", "Sunset")
@@ -22,7 +24,9 @@ object IconSwitcher {
     }
 
     val icons = listOf(
-        AppIcon("Default", R.drawable.icon_bg_mouara, R.drawable.icon_fg_drop),
+        AppIcon("Default", R.drawable.icon_bg_cozy, R.drawable.icon_fg_pearl),
+        AppIcon("Cocoa", R.drawable.icon_bg_cocoa, R.drawable.icon_fg_pearl),
+        AppIcon("Drop", R.drawable.icon_bg_mouara, R.drawable.icon_fg_drop),
         AppIcon("Midnight", R.drawable.icon_bg_midnight, R.drawable.icon_fg_drop),
         AppIcon("Pearl", R.drawable.icon_bg_pearl, R.drawable.icon_fg_drop_color),
         AppIcon("Sunset", R.drawable.icon_bg_sunset, R.drawable.icon_fg_drop),

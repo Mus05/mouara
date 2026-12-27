@@ -74,7 +74,6 @@ import com.mouara.music.ui.player.rememberLevels
 import com.mouara.music.ui.theme.DarkStage
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Pearl
-import com.mouara.music.ui.theme.Tones
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,7 +123,7 @@ fun DeskScreen(onClose: () -> Unit) {
         }
         AnimatedVisibility(controls, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 18.dp), enter = fadeIn(), exit = fadeOut()) {
             val playing by NowPlaying.playing.collectAsState()
-            Row(Modifier.clip(CircleShape).background(Color(0xE6161418)).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(CircleShape).background(Color(0xF02D241E)).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(R.drawable.io_play_skip_back) { PlayerConn.prev() }
                 Btn(if (playing) R.drawable.io_pause else R.drawable.io_play) { PlayerConn.toggle() }
                 Btn(R.drawable.io_play_skip_forward) { PlayerConn.next() }
@@ -152,14 +151,14 @@ private fun day(now: Long): String = remember(now / 3_600_000) { SimpleDateForma
 
 /** Text sized to the space it has, not to the user's font size: a clock is a picture. */
 @Composable
-private fun big(h: Dp, weight: FontWeight = FontWeight.Light): TextStyle = with(LocalDensity.current) { M.t.largeTitle.copy(fontSize = h.toSp(), lineHeight = h.toSp(), fontWeight = weight) }
+private fun big(h: Dp, weight: FontWeight = FontWeight.Medium): TextStyle = with(LocalDensity.current) { M.t.largeTitle.copy(fontSize = h.toSp(), lineHeight = h.toSp(), fontWeight = weight) }
 
 @Composable
 private fun SongLine(modifier: Modifier = Modifier, center: Boolean = false) {
     val song by NowPlaying.song.collectAsState()
     val s = song
     Column(modifier, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
-        Text(s?.title ?: "Mouara", style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = Pearl, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s?.title ?: "Mouara", style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = Pearl, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (s != null) Text(s.artistText, style = M.t.callout, color = Pearl.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -169,7 +168,7 @@ private fun ClockFace(now: Long, a: Color, b: Color) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
         val h = minOf(maxWidth * 0.36f, (maxHeight - 150.dp).coerceAtLeast(60.dp) * 0.8f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(day(now), style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = Pearl.copy(alpha = 0.7f))
+            Text(day(now), style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = Pearl.copy(alpha = 0.7f))
             Text(hm(now), style = big(h).copy(brush = Brush.linearGradient(listOf(Pearl, androidx.compose.ui.graphics.lerp(a, Pearl, 0.72f), androidx.compose.ui.graphics.lerp(b, Pearl, 0.72f)))), maxLines = 1)
             Visualizer(Pearl.copy(alpha = 0.8f), Modifier.fillMaxWidth(0.7f).height(34.dp))
             Spacer(Modifier.height(12.dp))
@@ -195,7 +194,7 @@ private fun RecordFace(now: Long) {
         val record: @Composable () -> Unit = {
             Box(Modifier.size(d), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color(0xFF131115)); val r = size.minDimension / 2
+                    drawCircle(Color(0xFF17120F)); val r = size.minDimension / 2
                     for (i in 0..13) drawCircle(Pearl.copy(alpha = if (i % 4 == 0) 0.09f else 0.045f), r * (0.50f + i * 0.035f), style = Stroke(1f))
                     // The light stays where it is while the record turns under it.
                     drawCircle(Brush.sweepGradient(0f to Color.Transparent, 0.08f to Pearl.copy(alpha = 0.13f), 0.16f to Color.Transparent, 0.5f to Color.Transparent, 0.58f to Pearl.copy(alpha = 0.13f), 0.66f to Color.Transparent, 1f to Color.Transparent))
@@ -203,7 +202,7 @@ private fun RecordFace(now: Long) {
                 val bmp = art
                 val label = Modifier.size(d * 0.44f).graphicsLayer { rotationZ = turn }.clip(CircleShape)
                 if (bmp != null) Image(remember(bmp) { bmp.asImageBitmap() }, null, label, contentScale = ContentScale.Crop)
-                else Box(label.background(Tones.garnet.r3), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.io_musical_note), null, tint = Pearl, modifier = Modifier.size(d * 0.14f)) }
+                else Box(label.background(Color(0xFF8A5636)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.io_musical_note), null, tint = Pearl, modifier = Modifier.size(d * 0.14f)) }
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Color.Black))
             }
         }

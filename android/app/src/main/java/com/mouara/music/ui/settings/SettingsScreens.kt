@@ -2,10 +2,8 @@ package com.mouara.music.ui.settings
 
 import android.content.Intent
 import android.os.Build
-import android.view.Display
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,7 +95,7 @@ fun SettingsScreen() {
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (cookie.isBlank()) tr("Log masuk YouTube Music", "Sign in to YouTube Music") else name.ifBlank { tr("Akaun disambung", "Account connected") }, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = c.text)
+                        Text(if (cookie.isBlank()) tr("Log masuk YouTube Music", "Sign in to YouTube Music") else name.ifBlank { tr("Akaun disambung", "Account connected") }, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = c.text)
                         Text(if (cookie.isBlank()) tr("Segerak lagu disukai & playlist", "Sync likes & playlists") else handle.ifBlank { "YouTube Music" }, style = M.t.subhead, color = c.text2)
                     }
                     Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(20.dp))
@@ -348,8 +346,8 @@ private fun AppearanceSettings() {
             }
             SLabel(tr("Pemain", "Player"))
             SGroup {
-                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("immersive" to tr("Imersif (artwork penuh)", "Immersive (full artwork)"), "card" to tr("Kad (klasik)", "Card (classic)")))
-                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Aliran warna", "Colour flow"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
+                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("immersive" to tr("Imersif (artwork penuh)", "Immersive (full artwork)"), "card" to tr("Kad lembut", "Soft card")))
+                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Bilik ikut warna lagu", "A room in the song's colour"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
                 SToggle(R.drawable.ic_badge_check, tr("Tunjuk lencana codec", "Show codec badge"), Prefs.showCodec)
                 SToggle(R.drawable.ic_image, tr("Artwork HD", "HD artwork"), Prefs.hdArtwork, tr("Ambil resolusi asal dari pelayan", "Fetch the original resolution"))
                 SToggle(R.drawable.ic_wand_sparkles, tr("Tingkatkan artwork", "Enhance artwork"), Prefs.enhanceArtwork, tr("Upscale + tajamkan cover kecil", "Upscale + sharpen small covers"), divider = false)
@@ -357,16 +355,15 @@ private fun AppearanceSettings() {
             SLabel(tr("Navigasi & ikon", "Navigation & icon"))
             SGroup {
                 SToggle(R.drawable.ic_panel_top, tr("Label tab", "Tab labels"), Prefs.navLabels)
-                SChoice(R.drawable.ic_app_window, tr("Ikon app", "App icon"), Prefs.appIcon, com.mouara.music.core.IconSwitcher.icons.map { it.key to it.label }, divider = false) {
-                    com.mouara.music.core.IconSwitcher.apply(ctx, it)
-                }
+                val icon by Prefs.appIcon.flow.collectAsState()
+                SRow(R.drawable.ic_app_window, tr("Ikon app", "App icon"), com.mouara.music.core.IconSwitcher.labelOf(icon), divider = false) { iconSheet { com.mouara.music.core.IconSwitcher.apply(ctx, it) } }
             }
         }
     }
 }
 
 private fun accentLabel(k: String) = when (k) {
-    "pearl" -> tr("Mutiara", "Pearl"); "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
+    "pearl" -> "Cozy"; "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
     "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; else -> "Mono"
 }
 
@@ -642,4 +639,25 @@ object Licenses {
         Lib("Lyrics: LRCLIB, KuGou, BetterLyrics, LyricsPlus (KPoe), BiniLyrics, Paxsenix, SimpMusic Lyrics", "Their respective providers", "Service terms", "lrclib.net · better-lyrics · youlyplus · simpmusic.org", "GPL-3.0.txt"),
         Lib("Real-ESRGAN (artwork enhancement inspiration)", "Xintao Wang", "BSD-3-Clause", "github.com/xinntao/Real-ESRGAN", "Backdrop-Apache-2.0.txt"),
     )
+}
+
+/** The launcher icons as they really look, to choose from. */
+private fun iconSheet(onPick: (String) -> Unit) = Overlay.sheet { dismiss ->
+    val now by Prefs.appIcon.flow.collectAsState()
+    com.mouara.music.ui.components.SheetTitle(tr("Ikon app", "App icon"))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+        com.mouara.music.core.IconSwitcher.icons.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { i ->
+                    Column(Modifier.weight(1f).pressable({ onPick(i.key); dismiss() }).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        com.mouara.music.ui.components.AppIconArt(size = 62.dp, key = i.key)
+                        Text(i.label, style = M.t.caption, color = if (i.key == now) M.c.accent else M.c.text2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                        Box(Modifier.padding(top = 5.dp).size(5.dp).clip(CircleShape).background(if (i.key == now) M.c.accent else androidx.compose.ui.graphics.Color.Transparent))
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
 }

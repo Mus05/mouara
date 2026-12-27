@@ -195,7 +195,7 @@ fun SpotifyLoginScreen() {
                         Text(
                             tr("Cuba lagi", "Retry"), style = M.t.callout, color = c.accent,
                             modifier = Modifier.clip(Round.s).background(c.chip)
-                                .pressable({ error = null; web?.loadUrl(SPOTIFY_LOGIN) }).padding(horizontal = 16.dp, vertical = 8.dp),
+                                .pressable({ error = null; web?.loadUrl(SPOTIFY_LOGIN) }).padding(horizontal = 20.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -257,7 +257,7 @@ fun SpotifyScreen() {
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(name.ifBlank { "Spotify" }, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = c.text)
+                        Text(name.ifBlank { "Spotify" }, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = c.text)
                         Text(progress.ifBlank { tr("Disambung", "Connected") }, style = M.t.subhead, color = if (busy) c.accent else c.text2, maxLines = 2)
                     }
                 }
@@ -282,17 +282,17 @@ fun SpotifyScreen() {
             else -> items(l, key = { it.uri }) { p ->
                 val done = imported[p.uri]
                 Row(
-                    Modifier.fillMaxWidth().pressable({ importOne(p) }).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().pressable({ importOne(p) }).padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (p.uri == SpotifyAccount.LIKED_URI) Box(
-                        Modifier.size(54.dp).clip(Round.s).background(com.mouara.music.ui.theme.Tones.indigo.r3),
+                        Modifier.size(54.dp).clip(Round.s).background(c.accent),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(painterResource(R.drawable.io_heart), null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                    ) { Icon(painterResource(R.drawable.io_heart), null, tint = c.onAccent, modifier = Modifier.size(24.dp)) }
                     else Artwork(p.image, Modifier.size(54.dp), Round.s, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.name, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(p.owner, if (p.count > 0) tr("${p.count} lagu", "${p.count} songs") else null,
                                 done?.let { tr("Diimport · ${it.songs.size} lagu", "Imported · ${it.songs.size} songs") }).joinToString(" · "),

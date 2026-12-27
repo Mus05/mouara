@@ -62,6 +62,7 @@ import com.mouara.music.ui.components.SongRow
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.shell.LocalChromePadding
+import com.mouara.music.ui.theme.Gutter
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Round
 import com.mouara.music.ui.theme.card
@@ -148,7 +149,7 @@ fun SearchScreen() {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + 132.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(top = top + 142.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             val typing = SearchState.query.isNotBlank() && SearchState.query != SearchState.submitted
             when {
@@ -176,7 +177,7 @@ fun SearchScreen() {
                 SearchState.submitted.isBlank() -> {
                     if (lib.searches.isNotEmpty()) {
                         item(key = "recent-h") {
-                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(tr("Carian terkini", "Recent searches"), style = M.t.title2, color = c.text, modifier = Modifier.weight(1f))
                                 Text(tr("Padam", "Clear"), style = M.t.callout, color = c.text2, modifier = Modifier.pressable({ Library.clearSearches() }))
                             }
@@ -197,7 +198,7 @@ fun SearchScreen() {
                 }
                 else -> {
                     item(key = "filters") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(SearchFilter.entries, key = { it.name }) { f ->
                                 val sel = SearchState.filter == f
                                 ChoiceChip(filterLabel(f), sel) { SearchState.filter = f; SearchState.run() }
@@ -223,9 +224,9 @@ fun SearchScreen() {
         }
         // Search header: glass field + source switch, floating over the list.
         Column(Modifier.fillMaxWidth().padding(top = top + 8.dp)) {
-            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = Gutter), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).height(50.dp).glass(Capsule(), backdrop).padding(horizontal = 18.dp),
+                    Modifier.weight(1f).height(56.dp).glass(Capsule(), backdrop, tint = c.card.copy(alpha = 0.90f)).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(R.drawable.ic_search), null, tint = c.text2, modifier = Modifier.size(19.dp))
@@ -248,14 +249,14 @@ fun SearchScreen() {
                 Spacer(Modifier.width(10.dp))
                 ProfileButton()
             }
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().height(40.dp).glass(Capsule(), backdrop).padding(4.dp)) {
+            Row(Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth().height(48.dp).glass(Capsule(), backdrop, tint = c.card.copy(alpha = 0.90f)).padding(5.dp)) {
                 listOf("YouTube Music", tr("Pustaka", "Library")).forEachIndexed { i, label ->
                     val sel = SearchState.source == i
                     Box(
-                        Modifier.weight(1f).fillMaxSize().clip(Capsule()).background(if (sel) c.text.copy(alpha = 0.09f) else androidx.compose.ui.graphics.Color.Transparent)
+                        Modifier.weight(1f).fillMaxSize().clip(Capsule()).background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Transparent)
                             .pressable({ SearchState.source = i }),
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, style = M.t.callout.copy(fontWeight = if (sel) FontWeight.Medium else FontWeight.Normal), color = if (sel) c.text else c.text2) }
+                    ) { Text(label, style = M.t.callout.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal), color = if (sel) c.onAccent else c.text2) }
                 }
             }
         }
@@ -283,21 +284,21 @@ private fun ResultRow(item: YtItem, context: List<YtItem> = emptyList()) {
 private fun TopResult(item: YtItem) {
     val c = M.c
     Row(
-        Modifier.padding(16.dp).fillMaxWidth().card()
+        Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth().card()
             .pressable({ if (item is Song) com.mouara.music.playback.PlayerConn.playRadio(item, tr("Main dari Carian", "Playing from Search")) else open(item) }, { longPress(item) })
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.thumbnail, Modifier.size(84.dp), if (item is Artist) CircleShape else Round.s, hdSize = 400)
+        Artwork(item.thumbnail, Modifier.size(88.dp), if (item is Artist) CircleShape else Round.m, hdSize = 400)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Keputusan teratas", "Top result"), style = M.t.footnote, color = c.text2)
-            Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 when (item) { is Song -> item.artistText; is Album -> "Album · " + item.artistText; is Artist -> tr("Artis", "Artist"); else -> "" },
                 style = M.t.subhead, color = c.text2, maxLines = 1,
             )
         }
-        if (item is Song) PlayDot(46.dp)
+        if (item is Song) PlayDot(50.dp)
     }
 }

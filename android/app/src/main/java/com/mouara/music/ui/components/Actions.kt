@@ -45,8 +45,6 @@ import com.mouara.music.playback.AudioFx
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlaybackService
 import com.mouara.music.playback.PlayerConn
-import com.mouara.music.ui.glass.LocalBackdrop
-import com.mouara.music.ui.glass.kit.LiquidSlider
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
@@ -55,12 +53,12 @@ import com.mouara.music.yt.Artist
 import com.mouara.music.yt.Playlist
 import com.mouara.music.yt.Song
 import com.mouara.music.yt.YouTube
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Shared actions: menus, share, playlists, timers. */
 object Actions {
@@ -282,9 +280,7 @@ fun SliderBlock(label: String, value: String, v: Float, range: ClosedFloatingPoi
             Text(label, style = M.t.body, color = M.c.text)
             Text(value, style = M.t.subhead, color = M.c.text2)
         }
-        LiquidSlider(
-            value = { cur }, onValueChange = { cur = it; onChange(it) }, valueRange = range, visibilityThreshold = 0.01f,
-            backdrop = LocalBackdrop.current, modifier = Modifier.fillMaxWidth(), accent = M.c.accent, light = !M.c.dark,
-        )
+        val span = range.endInclusive - range.start
+        SoftSlider((cur - range.start) / span, { cur = range.start + it * span; onChange(cur) }, height = 14.dp)
     }
 }

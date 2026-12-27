@@ -19,10 +19,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.mouara.music.core.Prefs
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.Spectrum
+import com.mouara.music.yt.get
 
 /** The spectrum with weight: jumps up with the beat, falls back slowly. Read [frame] while drawing. */
 class Levels {
@@ -72,8 +75,8 @@ fun Visualizer(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Rounded bars, low notes in the middle and mirrored to both sides. */
-fun DrawScope.bars(v: FloatArray, color: Color) {
+/** Rounded bars, low notes in the middle and mirrored to both sides. In silence nothing is drawn, or small stubs with [rest]. */
+fun DrawScope.bars(v: FloatArray, color: Color, rest: Boolean = false) {
     val n = v.size
     val count = n * 2
     val step = size.width / count
@@ -82,7 +85,8 @@ fun DrawScope.bars(v: FloatArray, color: Color) {
         val k = if (i < n) n - 1 - i else i - n
         val h = (w + (size.height - w) * v[k]).coerceIn(w, size.height)
         val fade = 1f - 0.72f * k / n
-        drawRoundRect(color.copy(alpha = color.alpha * (0.35f + 0.65f * v[k]) * fade), Offset(i * step + (step - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
+        if (!rest && v[k] < 0.004f) continue // silence is nothing, not a row of dots
+        drawRoundRect(color.copy(alpha = color.alpha * (0.35f + 0.65f * v[k]) * fade * (if (rest) 1f else (v[k] * 25f).coerceAtMost(1f))), Offset(i * step + (step - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
     }
 }
 

@@ -112,7 +112,7 @@ fun SyncPcScreen() {
         }
         item(key = "share") {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Hantar dari telefon ini", "Send from this phone"), style = M.t.headline, color = c.text)
@@ -133,7 +133,7 @@ fun SyncPcScreen() {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (served > 0) tr("Dihantar $served kali", "Sent $served times") else tr("Menunggu peranti lain…", "Waiting for the other device…"),
-                            style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = c.text,
+                            style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text,
                         )
                     }
                 }
@@ -152,7 +152,7 @@ fun SyncPcScreen() {
         }
         item(key = "receive") {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Imbas kod dari peranti lain", "Scan the other device's code"), style = M.t.headline, color = c.text)

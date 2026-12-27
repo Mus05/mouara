@@ -50,13 +50,10 @@ class LookTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val out = File(System.getenv("LOCALAPPDATA") + "/MuaraTools/build-mouara/shots").apply { mkdirs() }
 
-    private fun cover(i: Int): Bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888).also {
-        val c = Canvas(it); val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val set = listOf(intArrayOf(0xFF1D3B4F.toInt(), 0xFFE08E45.toInt(), 0xFFF3E1C7.toInt()), intArrayOf(0xFF6B2737.toInt(), 0xFFE9B5A3.toInt(), 0xFF2A0F18.toInt()),
-            intArrayOf(0xFF23423A.toInt(), 0xFF9CC5A1.toInt(), 0xFFF1F7ED.toInt()), intArrayOf(0xFF2E294E.toInt(), 0xFF8D86C9.toInt(), 0xFFF4C095.toInt()))[i % 4]
-        c.drawColor(set[0]); p.color = set[1]; c.drawCircle(120f + 50 * (i % 5), 260f - 30 * (i % 3), 130f, p); p.color = set[2]; c.drawRect(250f, 60f + 20 * (i % 6), 330f, 400f, p)
-    }
-    private fun file(i: Int): String { val f = File(out, "covers/c${i % 8}.png"); if (!f.exists()) { f.parentFile!!.mkdirs(); f.outputStream().use { cover(i).compress(Bitmap.CompressFormat.PNG, 100, it) } }; return f.toURI().toString() }
+    // Mouara's own scenes stand in for artwork.
+    private val scenes = listOf(R.drawable.scene_lampu, R.drawable.scene_teh, R.drawable.scene_bukit, R.drawable.scene_kait, R.drawable.scene_ombak, R.drawable.scene_bulan, R.drawable.scene_dakwat, R.drawable.scene_tingkap)
+    private fun cover(i: Int): Bitmap = android.graphics.BitmapFactory.decodeResource(org.robolectric.RuntimeEnvironment.getApplication().resources, scenes[i % 8])
+    private fun file(i: Int): String { val f = File(out, "covers/s${i % 8}.png"); if (!f.exists()) { f.parentFile!!.mkdirs(); f.outputStream().use { cover(i).compress(Bitmap.CompressFormat.PNG, 100, it) } }; return f.toURI().toString() }
     private val names = listOf("Langit Malam di Lebuh Raya", "Penjaga Hati", "Seribu Tahun Lagi", "Hujan di Tepi Jendela", "Rindu", "Sampai Pagi", "Bulan Separuh", "Ombak Terakhir")
     private val bands = listOf("Mouara Band", "Nadia Rahman", "Kota Senja", "Akar & Angin")
     private fun song(i: Int) = Song("d$i", names[i % 8], listOf(ArtistRef(bands[i % 4])), thumbnail = file(i), durationSec = 190 + i * 7)
@@ -87,24 +84,26 @@ class LookTest {
     }
     private fun ui(f: () -> Unit) { rule.runOnUiThread(f); go(3) }
     private fun play() { NowPlaying.song.value = songs[0]; NowPlaying.playing.value = true; NowPlaying.duration.value = 214_000; NowPlaying.position.value = 83_000; NowPlaying.badge.value = "Opus · 156 kbps"
-        NowPlaying.art.value = cover(0); NowPlaying.palette.value = listOf(0xFFE08E45.toInt(), 0xFF1D3B4F.toInt(), 0xFFF3E1C7.toInt()) }
+        NowPlaying.art.value = cover(0); NowPlaying.palette.value = listOf(0xFFC98A52.toInt(), 0xFF8A5E3E.toInt(), 0xFF3A2A20.toInt(), 0xFFF2C68E.toInt()) }
 
     private fun tour(theme: String) {
         Prefs.theme.value = theme; play()
         rule.setContent { MouaraTheme { MainShell() } }
         ui { Nav.select(Tab.Home) }; snap("look-$theme-home")
         rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(5); snap("look-$theme-home2")
+        rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(8); snap("look-$theme-home3")
         ui { Nav.select(Tab.Explore) }; snap("look-$theme-explore")
         ui { Nav.select(Tab.Radio) }; snap("look-$theme-radio")
-        ui { Nav.select(Tab.Library) }; snap("look-$theme-library")
+        ui { Nav.select(Tab.Library); while (Nav.depth > 1) Nav.pop() }; snap("look-$theme-library")
         ui { Nav.push(Route.AlbumPage("al0", null)) }; snap("look-$theme-album")
         ui { Nav.pop(); Nav.push(Route.Settings) }; snap("look-$theme-settings")
         ui { Nav.push(Route.SettingsPage("appearance")) }; snap("look-$theme-appearance"); ui { Nav.pop(); Nav.push(Route.SettingsPage("playback")) }; snap("look-$theme-playback")
         ui { Nav.pop(); Nav.push(Route.Stats) }; snap("look-$theme-stats"); ui { Nav.pop(); Nav.push(Route.Identify) }; snap("look-$theme-identify")
         ui { Nav.pop(); Nav.select(Tab.Search) }; snap("look-$theme-search")
         ui { Nav.playerOpen = true }; snap("look-$theme-player")
+        ui { Prefs.playerStyle.value = "immersive" }; snap("look-$theme-immersive"); ui { Prefs.playerStyle.value = "card" }
         ui { com.mouara.music.ui.player.playerMenu(songs[0], null) }; snap("look-$theme-menu")
-        ui { com.mouara.music.ui.components.Overlay.dismissTop(); Nav.queueOpen = true }; snap("look-$theme-queue")
+        ui { com.mouara.music.ui.components.Overlay.dismissTop(); com.mouara.music.playback.PlayerConn.queue.value = songs.take(8); Nav.queueOpen = true }; snap("look-$theme-queue")
         ui { Nav.queueOpen = false; Nav.playerOpen = false; Recap.open = true }; snap("look-$theme-recap")
         ui { Recap.open = false }
         assertTrue(File(out, "look-$theme-recap.png").length() > 20_000)
@@ -131,13 +130,16 @@ class LookTest {
     }
 
     /** The home screen widgets with their real layouts and plates. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun widgets() {
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun widgets() = drawWidgets("look-widgets")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xhdpi") fun widgetsAtNight() = drawWidgets("look-widgets-night")
+
+    private fun drawWidgets(name: String) {
         val a = rule.activity
         val col = android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(0xFF7A8794.toInt()); setPadding(30, 60, 30, 30) }
         val d = a.resources.displayMetrics.density
         fun put(layout: Int, bg: Int, art: Int, title: Int, artist: Int, h: Int, w: Int, ph: Int, cover: Int) {
             val v = android.view.LayoutInflater.from(a).inflate(layout, col, false)
-            v.findViewById<android.widget.ImageView>(bg).setImageBitmap(com.mouara.music.widget.Plate.make(cover(cover), 0xFFE08E45.toInt(), w, ph, "glass"))
+            v.findViewById<android.widget.ImageView>(bg).setImageBitmap(com.mouara.music.widget.Plate.make(cover(cover), w, ph, "glass"))
             v.findViewById<android.widget.ImageView>(art).setImageBitmap(com.mouara.music.widget.Plate.rounded(cover(cover), 300, 54f))
             v.findViewById<android.widget.TextView>(title).text = names[cover]; v.findViewById<android.widget.TextView>(artist).text = bands[cover]
             col.addView(v, android.widget.LinearLayout.LayoutParams(-1, (h * d).toInt()).apply { bottomMargin = 40 })
@@ -148,7 +150,7 @@ class LookTest {
             put(R.layout.widget_pill, R.id.p_bg, R.id.p_art, R.id.p_title, R.id.p_artist, 72, 760, 160, 2)
             a.setContentView(col)
         }
-        snap("look-widgets")
+        snap(name)
     }
 
     @Test fun dark() = tour("dark")

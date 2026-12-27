@@ -1,5 +1,7 @@
 package com.mouara.music.ui.player
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -7,27 +9,31 @@ import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,13 +59,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.mouara.music.R
@@ -67,6 +75,7 @@ import com.mouara.music.core.formatTime
 import com.mouara.music.core.tr
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
+import com.mouara.music.ui.components.SoftSlider
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.asLight
@@ -75,7 +84,7 @@ import com.mouara.music.ui.theme.onAccent
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The page's own stone, lit from above by the artwork's colours: slow pools of light that breathe with the bass. */
+/** The room's own colour with the cover's other colours as slow, faint pools of light that breathe with the bass. */
 @Composable
 fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, strength: Float = 0.4f, animate: Boolean = true, beat: () -> Float = { 0f }) {
     val t = rememberInfiniteTransition(label = "flow")
@@ -100,92 +109,82 @@ fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier
     }
 }
 
-/** A hairline with a small knob that grows under the finger; times and the quality below. */
+/** A thick soft bar that swells under the finger; times and the quality below. */
 @Composable
-fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false, fill: Color = fg, track: Color = fg.copy(alpha = 0.22f)) {
     val pos by NowPlaying.position.collectAsState()
     val dur by NowPlaying.duration.collectAsState()
     val badge by NowPlaying.badge.collectAsState()
     val showCodec by Prefs.showCodec.flow.collectAsState()
-    var dragging by remember { mutableStateOf(false) }
-    var dragFrac by remember { mutableFloatStateOf(0f) }
-    val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-    val thick by animateDpAsState(if (dragging) 5.dp else 2.5.dp, label = "t")
-    val knob by animateDpAsState(if (dragging) 18.dp else 10.dp, label = "k")
+    var drag by remember { mutableFloatStateOf(-1f) } // where the finger is, or -1
+    val dim = fg.copy(alpha = fg.alpha * 0.74f)
     Column(modifier.fillMaxWidth()) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(26.dp)
-                .pointerInput(dur) {
-                    detectTapGestures { o -> if (dur > 0) PlayerConn.seek((o.x / size.width * dur).toLong()) }
-                }
-                .pointerInput(dur) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> dragging = true; dragFrac = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { if (dur > 0) PlayerConn.seek((dragFrac * dur).toLong()); dragging = false },
-                        onDragCancel = { dragging = false },
-                    ) { ch, _ -> dragFrac = (ch.position.x / size.width).coerceIn(0f, 1f) }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.18f))) {
-                Box(Modifier.fillMaxWidth(frac).height(thick).background(fg))
-            }
-            Box(Modifier.offset(x = (maxWidth * frac - knob / 2).coerceIn(0.dp, maxWidth - knob)).size(knob).clip(CircleShape).background(fg))
-        }
-        if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val shown = if (dragging) (dragFrac * dur).toLong() else pos
-            Text(formatTime(shown), style = M.t.caption.copy(fontWeight = FontWeight.Normal).figures(), color = fg.copy(alpha = 0.65f), modifier = Modifier.weight(1f))
+        SoftSlider(
+            if (drag >= 0f) drag else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f, { drag = it }, height = 9.dp, fill = fill, track = track,
+        ) { f -> if (dur > 0) PlayerConn.seek((f * dur).toLong()); drag = -1f }
+        if (!compact) Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+            val shown = if (drag >= 0f) (drag * dur).toLong() else pos
+            Text(formatTime(shown), style = M.t.caption.figures(), color = dim, modifier = Modifier.weight(1f))
             if (showCodec && badge.isNotBlank()) Row(
-                Modifier.clip(Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 6.dp),
+                Modifier.clip(Capsule()).pressable({ qualitySheet() }).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (superbOn()) Icon(painterResource(R.drawable.ic_gem), null, tint = fg.copy(alpha = 0.85f), modifier = Modifier.padding(end = 5.dp).size(12.dp))
-                Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.Normal), color = fg.copy(alpha = 0.72f))
-                Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = fg.copy(alpha = 0.6f), modifier = Modifier.padding(start = 3.dp).size(12.dp))
+                if (superbOn()) Icon(painterResource(R.drawable.ic_gem), null, tint = dim, modifier = Modifier.padding(end = 5.dp).size(12.dp))
+                Text(badge, style = M.t.caption, color = dim)
+                Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = dim, modifier = Modifier.padding(start = 3.dp).size(12.dp))
             }
-            Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.copy(fontWeight = FontWeight.Normal).figures(), color = fg.copy(alpha = 0.65f),
-                modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.figures(), color = dim, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
 }
 
+/** The transport. The middle button is round while the music plays and softens to a cushion while it rests. */
 @Composable
-fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSideButtons: Boolean = true) {
+fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSideButtons: Boolean = true, fill: Color = fg, ink: Color = onAccent(fill)) {
     val playing by NowPlaying.playing.collectAsState()
     val buffering by NowPlaying.buffering.collectAsState()
     val shuffle by PlayerConn.shuffle.collectAsState()
     val repeat by PlayerConn.repeat.collectAsState()
-    val ink = onAccent(fg)
+    val round by animateFloatAsState(if (playing) 0.50f else 0.36f, spring(dampingRatio = 0.5f, stiffness = 320f), label = "round")
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.55f), active = shuffle, fg = fg) { PlayerConn.toggleShuffle() }
-        BigIcon(R.drawable.io_play_skip_back, fg, big * 0.38f) { PlayerConn.prev() }
-        Box(Modifier.size(big).clip(CircleShape).background(fg).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
+        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, fg.copy(alpha = 0.66f), active = shuffle, fg = fg) { PlayerConn.toggleShuffle() }
+        BigIcon(R.drawable.io_play_skip_back, fg, big * 0.36f, -1) { PlayerConn.prev() }
+        Box(Modifier.pressable({ PlayerConn.toggle() }).size(big).clip(RoundedCornerShape(big * round.coerceIn(0.2f, 0.5f))).background(fill), contentAlignment = Alignment.Center) {
             if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(big * 0.42f))
-            else Icon(
-                painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = ink,
-                modifier = Modifier.size(big * 0.38f).graphicsLayer { translationX = if (playing) 0f else 3f },
-            )
+            else AnimatedContent(playing, transitionSpec = {
+                (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.4f) + fadeIn(tween(110))) togetherWith (scaleOut(tween(110), targetScale = 0.4f) + fadeOut(tween(90)))
+            }, label = "play") { on ->
+                Icon(
+                    painterResource(if (on) R.drawable.io_pause else R.drawable.io_play), if (on) tr("Jeda", "Pause") else tr("Main", "Play"), tint = ink,
+                    modifier = Modifier.size(big * 0.40f).graphicsLayer { translationX = if (on) 0f else 3f },
+                )
+            }
         }
-        BigIcon(R.drawable.io_play_skip_forward, fg, big * 0.38f) { PlayerConn.next() }
-        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.55f), active = repeat != 0, fg = fg) { PlayerConn.cycleRepeat() }
+        BigIcon(R.drawable.io_play_skip_forward, fg, big * 0.36f, 1) { PlayerConn.next() }
+        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, fg.copy(alpha = 0.66f), active = repeat != 0, fg = fg) { PlayerConn.cycleRepeat() }
     }
 }
 
+/** Skip: the arrows give a small push in their own direction. */
 @Composable
-private fun BigIcon(icon: Int, tint: Color, size: Dp, onClick: () -> Unit) {
-    Box(Modifier.size(maxOf(size * 2f, 48.dp)).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size))
+private fun BigIcon(icon: Int, tint: Color, size: Dp, dir: Int, onClick: () -> Unit) {
+    val push = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.size(maxOf(size * 1.9f, 48.dp)).clip(CircleShape).pressable({
+        onClick()
+        scope.launch { push.snapTo(1f); push.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 380f)) }
+    }), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), if (dir < 0) tr("Lagu sebelum", "Previous song") else tr("Lagu seterusnya", "Next song"), tint = tint, modifier = Modifier.size(size).graphicsLayer { translationX = push.value * dir * 9.dp.toPx() })
     }
 }
 
+/** A small button; while it is on it rests on its own soft disc. */
 @Composable
 fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint, size: Dp = 20.dp, onClick: () -> Unit) {
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).pressable(onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    val disc by animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 420f), label = "disc")
+    Box(Modifier.size(44.dp).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
+        if (disc > 0.01f) Box(Modifier.size(40.dp).graphicsLayer { scaleX = disc; scaleY = disc }.clip(CircleShape).background(fg.copy(alpha = 0.14f)))
         Icon(painterResource(icon), null, tint = if (active) fg else tint, modifier = Modifier.size(size))
-        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp).clip(CircleShape).background(fg))
     }
 }
 
@@ -206,33 +205,10 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
         bt = isBluetooth(am)
         onDispose { runCatching { ctx.unregisterReceiver(r) } }
     }
-    var dragging by remember { mutableStateOf(false) }
-    val thick by animateDpAsState(if (dragging) 5.dp else 2.5.dp, label = "v")
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_volume), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
-        BoxWithConstraints(
-            Modifier.weight(1f).padding(horizontal = 12.dp).height(26.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }) { ch, _ ->
-                        val v = ((ch.position.x / size.width) * max).toInt().coerceIn(0, max)
-                        if (v != vol) { vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures { o -> val v = ((o.x / size.width) * max).toInt().coerceIn(0, max); vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.18f))) {
-                Box(Modifier.fillMaxWidth(vol.toFloat() / max).height(thick).background(fg.copy(alpha = 0.8f)))
-            }
-        }
-        Icon(painterResource(R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(14.dp))
-        Icon(
-            painterResource(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_speaker), null, tint = fg.copy(alpha = 0.85f),
-            modifier = Modifier.size(20.dp).pressable({ openOutputSwitcher(ctx) }),
-        )
+        Icon(painterResource(R.drawable.ic_volume), null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+        SoftSlider(vol.toFloat() / max, { f -> val v = Math.round(f * max).coerceIn(0, max); if (v != vol) { vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }, Modifier.weight(1f).padding(horizontal = 14.dp), height = 14.dp)
+        Icon(painterResource(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -279,7 +255,7 @@ fun LyricPreview(fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) 
         }
     }
     Row(modifier.fillMaxWidth().pressable(onClick), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = M.t.headline.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(painterResource(R.drawable.ic_chevron_right), null, tint = fg.copy(alpha = 0.5f), modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
 }
@@ -291,5 +267,8 @@ fun SleepChip(fg: Color) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(at) { while (at > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
     if (at <= 0) return
-    Text("☾ " + formatTime(at - now), style = M.t.caption, color = fg.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp))
+    Row(Modifier.clip(Capsule()).pressable({ com.mouara.music.ui.components.Actions.sleepTimer() }).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_moon), tr("Pemasa tidur", "Sleep timer"), tint = fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+        Text(formatTime(at - now), style = M.t.caption.figures(), color = fg.copy(alpha = 0.8f), modifier = Modifier.padding(start = 5.dp))
+    }
 }
