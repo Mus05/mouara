@@ -120,7 +120,7 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false,
     val dim = fg.copy(alpha = fg.alpha * 0.74f)
     Column(modifier.fillMaxWidth()) {
         SoftSlider(
-            if (drag >= 0f) drag else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f, { drag = it }, height = 9.dp, fill = fill, track = track,
+            if (drag >= 0f) drag else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f, { drag = it }, height = 7.dp, fill = fill, track = track,
         ) { f -> if (dur > 0) PlayerConn.seek((f * dur).toLong()); drag = -1f }
         if (!compact) Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
             val shown = if (drag >= 0f) (drag * dur).toLong() else pos
@@ -165,6 +165,25 @@ fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSide
     }
 }
 
+/** The original transport: large plain signs. Shuffle and repeat stay quiet at the sides until they are on. */
+@Composable
+fun PlainControls(fg: Color, big: Dp, modifier: Modifier = Modifier) {
+    val playing by NowPlaying.playing.collectAsState()
+    val buffering by NowPlaying.buffering.collectAsState()
+    val shuffle by PlayerConn.shuffle.collectAsState()
+    val repeat by PlayerConn.repeat.collectAsState()
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        SmallIcon(R.drawable.ic_shuffle, fg.copy(alpha = 0.72f), active = shuffle, fg = fg, size = 21.dp) { PlayerConn.toggleShuffle() }
+        BigIcon(R.drawable.io_play_back, fg, big * 0.48f, -1) { PlayerConn.prev() }
+        Box(Modifier.pressable({ PlayerConn.toggle() }).size(big), contentAlignment = Alignment.Center) {
+            if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = fg, strokeWidth = 2.5.dp, modifier = Modifier.size(big * 0.5f))
+            else com.mouara.music.ui.shell.PlayPause(playing, fg, big * 0.64f)
+        }
+        BigIcon(R.drawable.io_play_forward, fg, big * 0.48f, 1) { PlayerConn.next() }
+        SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, fg.copy(alpha = 0.72f), active = repeat != 0, fg = fg, size = 21.dp) { PlayerConn.cycleRepeat() }
+    }
+}
+
 /** Skip: the arrows give a small push in their own direction. */
 @Composable
 private fun BigIcon(icon: Int, tint: Color, size: Dp, dir: Int, onClick: () -> Unit) {
@@ -190,7 +209,7 @@ fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint,
 
 /** System media volume, kept in sync with the hardware buttons. */
 @Composable
-fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
+fun VolumeRow(fg: Color, modifier: Modifier = Modifier, height: Dp = 14.dp, fill: Color = M.c.accent, track: Color = M.c.chip) {
     val ctx = LocalContext.current
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val max = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -207,7 +226,7 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
     }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_volume), null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
-        SoftSlider(vol.toFloat() / max, { f -> val v = Math.round(f * max).coerceIn(0, max); if (v != vol) { vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }, Modifier.weight(1f).padding(horizontal = 14.dp), height = 14.dp)
+        SoftSlider(vol.toFloat() / max, { f -> val v = Math.round(f * max).coerceIn(0, max); if (v != vol) { vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }, Modifier.weight(1f).padding(horizontal = 14.dp), height = height, fill = fill, track = track)
         Icon(painterResource(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
     }
 }

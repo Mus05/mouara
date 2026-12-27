@@ -1,5 +1,11 @@
 package com.mouara.music.ui.screens
 
+import com.kyant.shapes.Capsule
+import com.mouara.music.ui.theme.card
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.boundsInRoot
 import com.mouara.music.ui.alive.greeting
 import com.mouara.music.ui.alive.loop
@@ -64,7 +70,6 @@ import com.mouara.music.ui.components.EmptyState
 import com.mouara.music.ui.components.EqBars
 import com.mouara.music.ui.components.Loading
 import com.mouara.music.ui.components.PlayDot
-import com.mouara.music.ui.components.QuickTile
 import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
@@ -123,29 +128,17 @@ fun HomeScreen() {
     val name by com.mouara.music.core.Prefs.ytName.flow.collectAsState()
     val headerFade = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f) }
 
-    val playing by NowPlaying.song.collectAsState()
-    // While the large card is in view the dock keeps quiet about the song.
-    val heroShown by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.any { it.key == "hero" && it.offset + it.size > 220 } } }
-    LaunchedEffect(heroShown, playing == null) { Chrome.heroVisible = heroShown && playing != null }
-    DisposableEffect(Unit) { onDispose { Chrome.heroVisible = false } }
+    val shuffleAll = {
+        val liked = Library.data.value.liked
+        val fromPage = page?.shelves?.flatMap { it.items }?.filterIsInstance<Song>().orEmpty()
+        val pool = liked.ifEmpty { fromPage }
+        if (pool.isNotEmpty()) PlayerConn.play(pool.shuffled(), 0, from = tr("Rawak", "Shuffle"))
+    }
 
     Box(Modifier.fillMaxSize()) {
         LivingHeader(headerFade)
-        LargeTitleScreen(greeting(name), barTitle = tr("Utama", "Home"), state = state) {
-            item(key = "greet") { GreetingLine() }
-            if (chip == null) item(key = "hero") { ResumeHero(recent) }
-            item(key = "quick-tiles") {
-                Row(Modifier.padding(start = Gutter, end = Gutter, top = Gap), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    QuickTile(R.drawable.ic_shuffle, tr("Rawak", "Shuffle"), Modifier.weight(1f)) {
-                        val liked = Library.data.value.liked
-                        val fromPage = page?.shelves?.flatMap { it.items }?.filterIsInstance<Song>().orEmpty()
-                        val pool = liked.ifEmpty { fromPage }
-                        if (pool.isNotEmpty()) PlayerConn.play(pool.shuffled(), 0, from = tr("Rawak", "Shuffle"))
-                    }
-                    QuickTile(R.drawable.ic_mic, tr("Kenal lagu", "Recognise"), Modifier.weight(1f)) { Nav.push(Route.Identify) }
-                    QuickTile(R.drawable.ic_steering_wheel, tr("Memandu", "Driving"), Modifier.weight(1f)) { com.mouara.music.drive.Drive.start() }
-                }
-            }
+        LargeTitleScreen(tr("Utama", "Home"), state = state, actions = { HomeActions(shuffleAll); ProfileButton() }, barActions = { ProfileButton() }) {
+            item(key = "greet") { GreetingLine(name) }
             if (recapSeason()) item(key = "recap") { RecapBanner(Modifier.reveal("home-recap")) { Recap.open = true } }
             when (val v = load.value) {
                 is Load.Loading -> item(key = "loading") { SkeletonShelves() }
@@ -168,7 +161,7 @@ fun HomeScreen() {
                             }
                         }
                     }
-                    if (recent.size > 1 && chip == null) item(key = "keep") { Box(Modifier.reveal("home-keep")) { SongColumns(tr("Baru didengar", "Recently heard"), recent.drop(1)) } }
+                    if (recent.isNotEmpty() && chip == null) item(key = "keep") { Box(Modifier.reveal("home-keep")) { BigCards(tr("Teruskan", "Keep going"), recent) } }
                     p.shelves.filter { it !== quick }.forEachIndexed { i, s -> shelf(s, "home$i") }
                     if (loadingMore) item(key = "more") { Loading() }
                 }
@@ -177,50 +170,19 @@ fun HomeScreen() {
     }
 }
 
-/** The one large card on Home: what is playing now, or the last song, ready to go on. */
+/** Driving, recognise, shuffle: three signs in one capsule beside the title, where they cover nothing. */
 @Composable
-internal fun ResumeHero(recent: List<Song>) {
+private fun HomeActions(shuffle: () -> Unit) {
     val c = M.c
-    val now by NowPlaying.song.collectAsState()
-    val playing by NowPlaying.playing.collectAsState()
-    val s = now ?: recent.firstOrNull() ?: return
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val label = if (now != null && playing) tr("Sedang dimainkan", "Now playing") else tr("Teruskan", "Keep going")
-    val on = now != null && playing
-    val drift by loop(0f, 1f, 16_000, rest = 0f, reverse = true)
-    val go = { if (now != null) Nav.playerOpen = true else open(s, recent, label) }
-    val shape = Round.xl
-    Box(Modifier.padding(horizontal = Gutter).fillMaxWidth().reveal("home-hero").lift(shape).clip(shape).background(c.card).pressable(go, { longPress(s) }).padding(12.dp)) {
-        val picture = @Composable { m: Modifier ->
-            Box(m.clip(Round.m).onGloballyPositioned { p -> if (Chrome.heroVisible) TapFx.target = p.boundsInRoot().center }) {
-                // The picture drifts a little while the music plays: alive, never busy.
-                val move = Modifier.fillMaxSize().graphicsLayer { val z = 1.03f + 0.05f * drift; scaleX = z; scaleY = z }
-                if (s.thumbnail != null) Artwork(s.thumbnail, move, RectangleShape, hdSize = 1080) else ScenePicture(Scene.Lamp, move, RectangleShape)
-            }
-        }
-        val words = @Composable { m: Modifier ->
-            Row(m, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (on) { EqBars(true, c.accent, Modifier.size(13.dp, 11.dp)); Spacer(Modifier.width(6.dp)) }
-                        Text(label, style = M.t.caption, color = c.text2)
-                    }
-                    Text(s.title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                    Text(s.artistText, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.width(14.dp))
-                PlayDot(58.dp, icon = if (on) R.drawable.io_pause else R.drawable.io_play) { if (now != null) PlayerConn.toggle() else open(s, recent, label) }
-            }
-        }
-        if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
-            picture(Modifier.size(150.dp)); words(Modifier.weight(1f).padding(horizontal = 20.dp))
-        } else Column {
-            picture(Modifier.fillMaxWidth().aspectRatio(1.38f)); words(Modifier.padding(start = 8.dp, end = 4.dp, top = 14.dp, bottom = 4.dp))
-        }
+    Row(Modifier.height(42.dp).card(Capsule()).padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        @Composable fun Sign(icon: Int, label: String, onClick: () -> Unit) = Box(Modifier.size(40.dp, 42.dp).pressable(onClick), contentAlignment = Alignment.Center) { Icon(painterResource(icon), label, tint = c.text, modifier = Modifier.size(20.dp)) }
+        Sign(R.drawable.ic_steering_wheel, tr("Mod memandu", "Driving mode")) { com.mouara.music.drive.Drive.start() }
+        Sign(R.drawable.ic_mic, tr("Kenal lagu", "Recognise a song")) { Nav.push(Route.Identify) }
+        Sign(R.drawable.ic_shuffle, tr("Main rawak", "Shuffle"), shuffle)
     }
 }
 
-/** "Made for you": one cover per mix, two in view, with the sign of the mix on a small cushion. */
+/** "Made for you": one cover per mix, two in view, each on its small pile. */
 @Composable
 internal fun MixRow(mixes: List<com.mouara.music.data.Mix>) {
     var busy by remember { mutableStateOf<String?>(null) }
@@ -245,14 +207,14 @@ internal fun MixRow(mixes: List<com.mouara.music.data.Mix>) {
                         }
                     }),
                 ) {
-                    Box(Modifier.size(side)) {
+                    // A cover with two more behind it: a mix is a pile of records.
+                    Box(Modifier.padding(top = 11.dp).size(side)) {
+                        Box(Modifier.align(Alignment.TopCenter).offset(y = (-11).dp).size(side * 0.76f, 40.dp).clip(Round.s).background(c.text.copy(alpha = 0.09f)))
+                        Box(Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(side * 0.88f, 40.dp).clip(Round.s).background(lerp(c.bg, c.text, 0.18f)))
                         val covers = m.covers
                         // Never the same picture twice in a row of mixes that share an artist.
                         if (covers.isNotEmpty()) Artwork(covers[i % covers.size], Modifier.fillMaxSize(), Round.m, hdSize = 544) else ScenePicture(Scene.at(i), Modifier.fillMaxSize())
-                        Box(Modifier.padding(10.dp).size(38.dp).clip(CircleShape).background(c.card), contentAlignment = Alignment.Center) {
-                            if (busy == m.key) androidx.compose.material3.CircularProgressIndicator(color = c.text, strokeWidth = 1.8.dp, modifier = Modifier.size(17.dp))
-                            else Icon(painterResource(m.icon), null, tint = c.text, modifier = Modifier.size(18.dp))
-                        }
+                        if (busy == m.key) Box(Modifier.fillMaxSize().clip(Round.m).background(Color(0xFF0A0A0E).copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { com.mouara.music.ui.alive.DropsLoading(Color.White) }
                     }
                     Text(m.title, style = M.t.callout, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 11.dp))
                     Text(m.sub, style = M.t.footnote, color = c.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)

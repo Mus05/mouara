@@ -1,5 +1,9 @@
 package com.mouara.music.ui.alive
 
+import com.mouara.music.ui.components.PictureTile
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.mouara.music.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -116,12 +120,12 @@ fun LivingHeader(fade: () -> Float, height: Dp = 420.dp) {
     val c = M.c
     val song by NowPlaying.song.collectAsState()
     val palette by NowPlaying.palette.collectAsState()
-    val base = if (song != null && palette.size >= 3) palette.take(3).map { Color(it).asLight(c.dark) } else listOf(Color(0xFFD9A06C), Color(0xFF8E9A7F), Color(0xFFC98B73))
+    val base = if (song != null && palette.size >= 3) palette.take(3).map { Color(it).asLight(c.dark) } else listOf(c.bg, c.bg, c.bg)
     val c1 by animateColorAsState(base[0], tween(1800), label = "a1")
     val c2 by animateColorAsState(base[1], tween(1800), label = "a2")
     val c3 by animateColorAsState(base[2], tween(1800), label = "a3")
     val phase by loop(0f, 1f, 64_000, rest = 0.2f)
-    val strength = if (c.dark) 0.09f else 0.15f
+    val strength = if (c.dark) 0.08f else 0.09f
     val bg = c.bg
     // Clipped: in landscape the colour circles are taller than the header.
     Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade(); clip = true }) {
@@ -174,12 +178,12 @@ fun greeting(name: String): String {
     return greetingFor(part) + if (name.isNotBlank()) ", ${name.substringBefore(' ')}" else ""
 }
 
-/** One sentence that suits the hour, under the title. */
+/** The greeting and one sentence that suits the hour, quietly under Home's title. */
 @Composable
-fun GreetingLine() {
+fun GreetingLine(name: String) {
     val part = remember { dayPart() }
     val seed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    Text(lineFor(part, seed), style = M.t.subhead, color = M.c.text2, modifier = Modifier.padding(start = 20.dp, end = 72.dp, bottom = 20.dp).offset(y = (-10).dp))
+    Text("${greeting(name)}. ${lineFor(part, seed)}", style = M.t.subhead.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), color = M.c.text2, maxLines = 2, modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 14.dp).offset(y = (-9).dp))
 }
 
 // ---------------------------------------------------------------------------------------------- vibes
@@ -250,15 +254,12 @@ fun VibeRow() {
 
 @Composable
 private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: () -> Unit) {
-    val c = M.c
     val drift by loop(0f, 1f, 9000 + index * 900, rest = 0f, reverse = true)
-    Column(Modifier.width(width).reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L).pressable(onClick)) {
-        Box(Modifier.size(width).clip(Round.m)) {
-            ScenePicture(v.scene, Modifier.fillMaxSize().graphicsLayer { val z = 1.02f + 0.06f * drift; scaleX = z; scaleY = z }, androidx.compose.ui.graphics.RectangleShape)
-            if (loading) Box(Modifier.fillMaxSize().background(Color(0xFF1A120C).copy(alpha = 0.42f)), contentAlignment = Alignment.Center) { DropsLoading(Pearl) }
+    Box(Modifier.reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L)) {
+        PictureTile(v.title, Modifier.size(width, width * 1.2f), sub = v.sub, onClick = onClick) {
+            ScenePicture(v.scene, it.graphicsLayer { val z = 1.02f + 0.06f * drift; scaleX = z; scaleY = z }, androidx.compose.ui.graphics.RectangleShape)
+            if (loading) Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0E).copy(alpha = 0.42f)), contentAlignment = Alignment.Center) { DropsLoading(Pearl) }
         }
-        Text(v.title, style = M.t.callout, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 11.dp))
-        Text(v.sub, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -275,23 +276,26 @@ fun recapYear(): Int {
     return if (cal.get(Calendar.MONTH) == Calendar.JANUARY) cal.get(Calendar.YEAR) - 1 else cal.get(Calendar.YEAR)
 }
 
-/** Opens the year recap stories: the year in words on the left, a picture of it on the right. */
+/** Opens the year recap stories: a picture of the year running out of the dark, with its name on it. */
 @Composable
 fun RecapBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = M.c
     val year = remember { recapYear() }
-    Row(
-        modifier.padding(horizontal = Gutter, vertical = Gap).fillMaxWidth().height(136.dp).card(Round.l).pressable(onClick).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(start = 10.dp, end = 12.dp)) {
-            Text(tr("Kilas Muzik $year", "Music Recap $year"), style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tr("Lagu, artis dan detik kau tahun ini", "Your songs, artists and moments this year"), style = M.t.footnote, color = c.text2, maxLines = 2, modifier = Modifier.padding(top = 3.dp))
-            Row(Modifier.padding(top = 10.dp).clip(Capsule()).background(c.accent).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Imbas kembali", "Look back"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.onAccent)
+    val drift by loop(0f, 1f, 14_000, rest = 0f, reverse = true)
+    val deep = Color(0xFF14121F)
+    Box(modifier.padding(horizontal = Gutter).fillMaxWidth().height(128.dp).pressable(onClick).clip(Round.l).background(deep)) {
+        // The picture keeps its own shape on wide screens instead of becoming a strip of water.
+        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().then(if (LocalConfiguration.current.screenWidthDp >= 600) Modifier.width(320.dp) else Modifier.fillMaxWidth(0.82f))) {
+            ScenePicture(Scene.Sea, Modifier.fillMaxSize().graphicsLayer { val z = 1.06f + 0.08f * drift; scaleX = z; scaleY = z; translationX = size.width * 0.04f }, androidx.compose.ui.graphics.RectangleShape)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to deep, 0.42f to deep.copy(alpha = 0.55f), 0.80f to deep.copy(alpha = 0f))))
+        }
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp)) {
+            Text(tr("Kilas Muzik $year", "Music Recap $year"), style = M.t.title2.copy(fontSize = 22.sp, lineHeight = 28.sp), color = Color.White, maxLines = 1)
+            Text(tr("Lagu dan artis kau tahun ini", "Your songs and artists this year"), style = M.t.subhead, color = Color.White.copy(alpha = 0.86f), maxLines = 1, modifier = Modifier.padding(top = 1.dp))
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Imbas kembali", "Look back"), style = M.t.callout, color = Color.White)
+                Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Color.White, modifier = Modifier.padding(start = 3.dp).size(16.dp))
             }
         }
-        ScenePicture(Scene.Sea, Modifier.size(112.dp), Round.m)
     }
 }
 

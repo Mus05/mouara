@@ -190,8 +190,8 @@ fun DriveScreen(onClose: () -> Unit) {
     )
 
     val palette by NowPlaying.palette.collectAsState()
-    val glowA by animateColorAsState(Color(palette.firstOrNull() ?: 0xFFC98B5A.toInt()), tween(900), label = "glowA")
-    val glowB by animateColorAsState(Color(palette.getOrNull(1) ?: 0xFF8E9A7F.toInt()), tween(900), label = "glowB")
+    val glowA by animateColorAsState(Color(palette.firstOrNull() ?: 0xFF6E6F7A.toInt()), tween(900), label = "glowA")
+    val glowB by animateColorAsState(Color(palette.getOrNull(1) ?: 0xFF3E3F48.toInt()), tween(900), label = "glowB")
 
     Box(
         Modifier.fillMaxSize()

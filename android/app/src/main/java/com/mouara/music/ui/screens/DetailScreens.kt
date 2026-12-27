@@ -125,8 +125,8 @@ private fun CollectionScreen(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(
                         art,
-                        Modifier.size(if (wide) 300.dp else 264.dp).lift(Round.xl, 26.dp),
-                        Round.xl, hdSize = 900,
+                        Modifier.size(if (wide) 280.dp else 236.dp).lift(Round.l, 24.dp),
+                        Round.l, hdSize = 900,
                     )
                     Spacer(Modifier.height(24.dp))
                     Text(title, style = M.t.title1, color = c.text, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -192,7 +192,7 @@ fun AlbumScreen(r: Route.AlbumPage) {
         art = album.thumbnail,
         line1 = album.artistText.ifBlank { null },
         onLine1 = album.artists.firstOrNull { it.id != null }?.let { a -> { Nav.push(Route.ArtistPage(a.id!!, Artist(a.id, a.name))) } },
-        line2 = listOfNotNull(album.kind, album.year).joinToString(" · ").ifBlank { null },
+        line2 = listOfNotNull(album.kind, album.year, if (songs.isNotEmpty()) "${songs.size} " + tr("lagu", "songs") else null).joinToString(" · ").ifBlank { null },
         description = page?.description,
         songs = songs,
         numbered = true,

@@ -98,7 +98,7 @@ fun DeskHost() {
 @Composable
 fun DeskScreen(onClose: () -> Unit) {
     val palette by NowPlaying.palette.collectAsState()
-    val a = Color(palette.firstOrNull() ?: 0xFF6D5BD0.toInt()); val b = Color(palette.getOrNull(1) ?: palette.firstOrNull() ?: 0xFFE0569B.toInt())
+    val a = Color(palette.firstOrNull() ?: 0xFF5A5B68.toInt()); val b = Color(palette.getOrNull(1) ?: palette.firstOrNull() ?: 0xFF8A3148.toInt())
     val pager = rememberPagerState(Prefs.deskFace.value.coerceIn(0, 2)) { 3 }
     LaunchedEffect(pager.settledPage) { Prefs.deskFace.value = pager.settledPage }
     var controls by remember { mutableStateOf(true) }
@@ -123,7 +123,7 @@ fun DeskScreen(onClose: () -> Unit) {
         }
         AnimatedVisibility(controls, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 18.dp), enter = fadeIn(), exit = fadeOut()) {
             val playing by NowPlaying.playing.collectAsState()
-            Row(Modifier.clip(CircleShape).background(Color(0xF02D241E)).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(CircleShape).background(Color(0xF01C1C21)).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(R.drawable.io_play_skip_back) { PlayerConn.prev() }
                 Btn(if (playing) R.drawable.io_pause else R.drawable.io_play) { PlayerConn.toggle() }
                 Btn(R.drawable.io_play_skip_forward) { PlayerConn.next() }
@@ -194,7 +194,7 @@ private fun RecordFace(now: Long) {
         val record: @Composable () -> Unit = {
             Box(Modifier.size(d), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color(0xFF17120F)); val r = size.minDimension / 2
+                    drawCircle(Color(0xFF111114)); val r = size.minDimension / 2
                     for (i in 0..13) drawCircle(Pearl.copy(alpha = if (i % 4 == 0) 0.09f else 0.045f), r * (0.50f + i * 0.035f), style = Stroke(1f))
                     // The light stays where it is while the record turns under it.
                     drawCircle(Brush.sweepGradient(0f to Color.Transparent, 0.08f to Pearl.copy(alpha = 0.13f), 0.16f to Color.Transparent, 0.5f to Color.Transparent, 0.58f to Pearl.copy(alpha = 0.13f), 0.66f to Color.Transparent, 1f to Color.Transparent))
@@ -202,7 +202,7 @@ private fun RecordFace(now: Long) {
                 val bmp = art
                 val label = Modifier.size(d * 0.44f).graphicsLayer { rotationZ = turn }.clip(CircleShape)
                 if (bmp != null) Image(remember(bmp) { bmp.asImageBitmap() }, null, label, contentScale = ContentScale.Crop)
-                else Box(label.background(Color(0xFF8A5636)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.io_musical_note), null, tint = Pearl, modifier = Modifier.size(d * 0.14f)) }
+                else Box(label.background(Color(0xFF3A3A42)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.io_musical_note), null, tint = Pearl, modifier = Modifier.size(d * 0.14f)) }
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Color.Black))
             }
         }

@@ -110,7 +110,7 @@ object Actions {
             val liked = Library.data.collectAsState().value.likedAt.containsKey(song.id)
             MenuHeader(song.title, song.artistText, song.thumbnail) {
                 androidx.compose.foundation.layout.Box(Modifier.size(40.dp).pressable({ Library.toggleLike(song) }), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (liked) M.c.accent else M.c.text, modifier = Modifier.size(24.dp))
+                    Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (liked) M.c.love else M.c.text, modifier = Modifier.size(24.dp))
                 }
             }
             MenuDivider()

@@ -257,7 +257,7 @@ fun RemoteControlScreen(link: String) {
                     Text(formatTime(s.dur), style = M.t.caption, color = c.text2)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    RemoteBtn(R.drawable.ic_shuffle, 22, if (s.shuffle) c.accent else c.text) { cmd("shuffle") }
+                    RemoteBtn(R.drawable.ic_shuffle, 22, if (s.shuffle) c.mark else c.text) { cmd("shuffle") }
                     RemoteBtn(R.drawable.io_play_skip_back, 30, c.text) { cmd("prev") }
                     Box(
                         Modifier.size(80.dp).clip(CircleShape).background(c.accent).pressable({ cmd("toggle") }),
@@ -267,7 +267,7 @@ fun RemoteControlScreen(link: String) {
                             modifier = Modifier.size(32.dp).graphicsLayer { translationX = if (s.playing) 0f else 3f })
                     }
                     RemoteBtn(R.drawable.io_play_skip_forward, 30, c.text) { cmd("next") }
-                    RemoteBtn(R.drawable.ic_repeat, 22, if (s.repeat > 0) c.accent else c.text) { cmd("repeat") }
+                    RemoteBtn(R.drawable.ic_repeat, 22, if (s.repeat > 0) c.mark else c.text) { cmd("repeat") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_volume), null, tint = c.text2, modifier = Modifier.size(18.dp))
@@ -307,7 +307,7 @@ private fun RemoteRow(t: Triple<String, String, String>, current: Boolean, onCli
         Artwork(t.third.ifBlank { null }, Modifier.size(54.dp), Round.s, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.first, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (current) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.first, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (current) c.mark else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.second, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

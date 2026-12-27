@@ -70,26 +70,19 @@ import kotlinx.coroutines.launch
 fun LibraryScreen() {
     val c = M.c
     val lib by Library.data.collectAsState()
-    val name by Prefs.ytName.flow.collectAsState()
     LargeTitleScreen(tr("Pustaka", "Library"), actions = {
-        GlassIconButton(R.drawable.ic_clock, { Nav.push(Route.LibraryList("history")) }, size = 46.dp, iconSize = 20.dp, surface = c.card.copy(alpha = 0.92f), contentDescription = tr("Sejarah", "History"))
+        GlassIconButton(R.drawable.ic_clock, { Nav.push(Route.LibraryList("history")) }, size = 42.dp, iconSize = 20.dp, surface = c.card.copy(alpha = 0.92f), contentDescription = tr("Sejarah", "History"))
         ProfileButton()
     }) {
-        item(key = "tiles") {
-            Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    LibTile(R.drawable.ic_heart, tr("Lagu disukai", "Liked songs"), lib.liked.size, Modifier.weight(1f), strong = true) { Nav.push(Route.LibraryList("liked")) }
-                    LibTile(R.drawable.ic_list_music, tr("Playlist", "Playlists"), lib.playlists.size + lib.savedPlaylists.size, Modifier.weight(1f)) { Nav.push(Route.LibraryList("playlists")) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    LibTile(R.drawable.ic_disc_album, tr("Album", "Albums"), lib.albums.size, Modifier.weight(1f)) { Nav.push(Route.LibraryList("albums")) }
-                    LibTile(R.drawable.ic_mic_vocal, tr("Artis", "Artists"), lib.artists.size, Modifier.weight(1f)) { Nav.push(Route.LibraryList("artists")) }
-                }
-            }
-        }
+        item(key = "stats") { ListeningCard() }
         item(key = "rows") {
-            Spacer(Modifier.height(Gap))
+            Spacer(Modifier.height(12.dp))
             Group {
+                if (com.mouara.music.ui.alive.recapSeason()) LibRow(R.drawable.ic_sparkles, tr("Kilas Muzik ${com.mouara.music.ui.alive.recapYear()}", "Music Recap ${com.mouara.music.ui.alive.recapYear()}")) { com.mouara.music.ui.alive.Recap.open = true }
+                LibRow(R.drawable.ic_list_music, tr("Playlist", "Playlists"), "${lib.playlists.size + lib.savedPlaylists.size}") { Nav.push(Route.LibraryList("playlists")) }
+                LibRow(R.drawable.ic_mic_vocal, tr("Artis", "Artists"), "${lib.artists.size}") { Nav.push(Route.LibraryList("artists")) }
+                LibRow(R.drawable.ic_disc_album, tr("Album", "Albums"), "${lib.albums.size}") { Nav.push(Route.LibraryList("albums")) }
+                LibRow(R.drawable.ic_heart, tr("Lagu disukai", "Liked songs"), "${lib.liked.size}") { Nav.push(Route.LibraryList("liked")) }
                 LibRow(R.drawable.ic_download, tr("Dimuat turun", "Downloads"), "${lib.downloads.size}") { Nav.push(Route.LibraryList("downloads")) }
                 LibRow(R.drawable.ic_folder, tr("Muzik tempatan", "Local music"), "${lib.local.size}") { Nav.push(Route.LibraryList("local")) }
                 LibRow(R.drawable.ic_audio_lines, tr("Lagu dikenal pasti", "Recognised songs"), "${lib.identified.size}", last = true) { Nav.push(Route.LibraryList("identified")) }
@@ -97,48 +90,32 @@ fun LibraryScreen() {
         }
         val recent: List<YtItem> = (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).take(12)
         if (recent.isNotEmpty()) item(key = "recent") { Carousel(Shelf(tr("Baru ditambah", "Recently added"), recent)) }
-        item(key = "stats") { Spacer(Modifier.height(24.dp)); ListeningCard(name) }
-        if (com.mouara.music.ui.alive.recapSeason()) item(key = "recap") { com.mouara.music.ui.alive.RecapBanner { com.mouara.music.ui.alive.Recap.open = true } }
         val history = Library.recentSongs(20)
         if (history.isNotEmpty()) shelf(Shelf(tr("Baru dimainkan", "Recently played"), history, style = ShelfStyle.List), "libh")
     }
 }
 
-/** Minutes listened: one large number, and the quiet facts beside it. */
+/** Minutes listened: one large number, and two quiet facts beside it. */
 @Composable
-fun ListeningCard(name: String) {
+fun ListeningCard() {
     val c = M.c
     val lib by Library.data.collectAsState()
     val st = lib.stats
     val since = remember(Prefs.installedAt.value) { SimpleDateFormat("MM/yy", Locale.US).format(Date(Prefs.installedAt.value)) }
     Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().card().pressable({ Nav.push(Route.Stats) }).padding(start = 22.dp, end = 18.dp, top = 20.dp, bottom = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().card().pressable({ Nav.push(Route.Stats) }).padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("%,d".format(st.totalMs / 60_000), style = M.t.largeTitle.copy(fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-2).sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
-            Text(tr("minit didengar", "minutes listened"), style = M.t.callout, color = c.text)
-            Text(tr("${st.plays} main · ${st.days.size} hari aktif", "${st.plays} plays · ${st.days.size} active days"), style = M.t.footnote, color = c.text2, modifier = Modifier.padding(top = 2.dp))
+            Text("%,d".format(st.totalMs / 60_000), style = M.t.largeTitle.copy(fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-1.8).sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
+            Text(tr("minit sejak $since", "minutes since $since"), style = M.t.footnote.figures(), color = c.text2, maxLines = 1)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            IconChip(R.drawable.ic_headphones, c.onAccent, 46.dp, c.accent)
-            Text(name.ifBlank { "Mouara" }, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, modifier = Modifier.padding(top = 10.dp))
-            Text(tr("sejak $since", "since $since"), style = M.t.footnote.figures(), color = c.text2)
+        @Composable fun Fact(value: String, label: String) = Column(horizontalAlignment = Alignment.End) {
+            Text(value, style = M.t.headline.figures(), color = c.text, maxLines = 1)
+            Text(label, style = M.t.footnote, color = c.text2, maxLines = 1)
         }
-    }
-}
-
-/** A shelf of the library: sign, name and how much is on it. The first one carries the accent. */
-@Composable
-private fun LibTile(icon: Int, title: String, count: Int, modifier: Modifier, strong: Boolean = false, onClick: () -> Unit) {
-    val c = M.c
-    val ink = if (strong) c.onAccent else c.text
-    Column(modifier.height(118.dp).clip(Round.m).background(if (strong) c.accent else c.card).pressable(onClick).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(24.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(title, style = M.t.headline, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("$count", style = M.t.callout.figures(), color = ink.copy(alpha = 0.8f), modifier = Modifier.padding(start = 8.dp))
-        }
+        Fact("%,d".format(st.plays), tr("lagu dimain", "plays"))
+        Fact("${st.days.size}", tr("hari aktif", "active days"))
     }
 }
 
@@ -146,12 +123,12 @@ private fun LibTile(icon: Int, title: String, count: Int, modifier: Modifier, st
 fun LibRow(icon: Int, title: String, value: String? = null, last: Boolean = false, onClick: () -> Unit) {
     val c = M.c
     Column(Modifier.fillMaxWidth().pressable(onClick)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconChip(icon)
-            Spacer(Modifier.width(14.dp))
-            Text(title, style = M.t.body, color = c.text, modifier = Modifier.weight(1f))
-            if (value != null) Text(value, style = M.t.subhead.figures(), color = c.text3)
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+        Row(Modifier.fillMaxWidth().height(55.dp).padding(start = 18.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = c.text, modifier = Modifier.size(21.dp))
+            Spacer(Modifier.width(16.dp))
+            Text(title, style = M.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (value != null) Text(value, style = M.t.subhead.figures(), color = c.text2)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 6.dp).size(17.dp))
         }
         if (!last) SDivider()
     }
@@ -268,7 +245,7 @@ fun StatsScreen() {
     }
     LargeTitleScreen("Mouara Replay", actions = {}) {
         item { com.mouara.music.ui.alive.RecapBanner { com.mouara.music.ui.alive.Recap.open = true } }
-        item { ListeningCard(Prefs.ytName.value) }
+        item { Spacer(Modifier.height(12.dp)); ListeningCard() }
         item {
             Row(Modifier.padding(horizontal = Gutter, vertical = Gap), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 StatBox(formatMinutes(st.totalMs), tr("Masa mendengar", "Time listening"), Modifier.weight(1f))

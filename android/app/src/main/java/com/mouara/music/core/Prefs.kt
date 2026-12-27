@@ -105,11 +105,11 @@ object Prefs {
 
     // ---- Appearance
     val theme = str("theme", "system")                     // system | light | dark
-    val pureBlack = bool("pure_black", false)            // off = the cocoa of the night theme
+    val pureBlack = bool("pure_black", false)            // off = the near-black of the night theme
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
     val accent = str("accent", "pearl")                    // pearl | artwork | rose | ocean | mint | sunset | lavender | mono
-    val playerStyle = str("player_style", "card")          // card | immersive
+    val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
     val visualizer = str("visualizer", "bars")             // off | bars | ring
     val videoQuality = str("video_quality", "auto")        // auto (HD on Wi-Fi) | hd | sd
@@ -211,8 +211,8 @@ object Prefs {
         sp = ctx.getSharedPreferences("mouara", Context.MODE_PRIVATE)
         (exportable + secrets).forEach { it.bind(sp) }
         if (installedAt.value == 0L) installedAt.value = System.currentTimeMillis()
-        // 3.0 is drawn around the soft card player; whoever prefers the full artwork can choose it again.
-        if (lookVersion.value < 3) { playerStyle.reset(); lookVersion.value = 3 }
+        // 3.1 goes back to the original look: the full artwork player. Whoever prefers the card can choose it again.
+        if (lookVersion.value < 4) { playerStyle.reset(); lookVersion.value = 4 }
         Lang.load()
     }
 

@@ -1,5 +1,8 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.RectangleShape
 import com.mouara.music.ui.alive.loop
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -53,7 +56,6 @@ import com.mouara.music.ui.components.EmptyState
 import com.mouara.music.ui.components.Loading
 import com.mouara.music.ui.components.PictureTile
 import com.mouara.music.ui.components.PlayDot
-import com.mouara.music.ui.components.QuickTile
 import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
@@ -76,7 +78,6 @@ import com.mouara.music.yt.YouTube
 fun ExploreScreen() {
     val load = rememberLoad("explore") { YouTube.explore() }
     LargeTitleScreen(tr("Teroka", "Explore")) {
-        item(key = "search") { SearchPill() }
         when (val v = load.value) {
             is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { load.reload() } }
@@ -90,24 +91,12 @@ fun ExploreScreen() {
     }
 }
 
-/** Looks like the search field and opens it. */
-@Composable
-private fun SearchPill() {
-    val c = M.c
-    Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(58.dp).clip(Capsule()).background(c.card).pressable({ Nav.select(com.mouara.music.ui.nav.Tab.Search) }).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.io_search), null, tint = c.text2, modifier = Modifier.size(20.dp))
-        Text(tr("Artis, lagu atau lirik", "Artists, songs or lyrics"), style = M.t.body, color = c.text2, modifier = Modifier.padding(start = 12.dp))
-    }
-}
-
+/** The three doors of Explore (new, charts, moods), each with its own picture. */
 @Composable
 private fun ExploreButtons(s: Shelf) {
-    val icons = listOf(R.drawable.ic_sparkles, R.drawable.ic_trending_up, R.drawable.ic_sun_moon)
-    Row(Modifier.padding(start = Gutter, end = Gutter, top = Gap), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m -> QuickTile(icons[i % 3], m.title, Modifier.weight(1f)) { open(m) } }
+    val scenes = listOf(Scene.Tea, Scene.Lamp, Scene.Silk)
+    Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m -> PictureTile(m.title, Modifier.weight(1f).height(88.dp), onClick = { open(m) }) { ScenePicture(scenes[i % 3], it, RectangleShape) } }
     }
 }
 
@@ -135,7 +124,7 @@ fun RadioScreen() {
                 val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
                 if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
             })
-            add(Station(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"), null, Scene.Silk) {
+            add(Station(tr("Muzik disukai", "Liked Music"), tr("Dari lagu kegemaran", "From your likes"), null, Scene.Silk) {
                 val seed = lib.liked.randomOrNull()
                 if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
                 else com.mouara.music.ui.components.Overlay.toast(tr("Suka beberapa lagu dahulu", "Like a few songs first"))
@@ -159,53 +148,32 @@ fun RadioScreen() {
 
 private class Station(val name: String, val sub: String, val art: String?, val scene: Scene, val play: () -> Unit)
 
-/** One station large and round like a dial, all of them below. The arrows look around; play and the tiles start one. */
+/** The house stations as two large pictures, then a round one for every artist you play often. */
 @Composable
 private fun StationDeck(stations: List<Station>) {
     val c = M.c
-    var at by rememberSaveable { mutableIntStateOf(0) }
-    val cur = at.coerceIn(0, stations.lastIndex)
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val from by NowPlaying.queueName.collectAsState()
     val playing by NowPlaying.playing.collectAsState()
-    fun go(d: Int) { at = Math.floorMod(cur + d, stations.size) }
-    @Composable fun Face(s: Station, m: Modifier) { if (s.art != null) Artwork(s.art, m, CircleShape, hdSize = 544) else ScenePicture(s.scene, m, CircleShape) }
+    val (artists, house) = stations.partition { it.scene == Scene.Record }
+    fun live(s: Station) = playing && from.startsWith(s.name)
     Column {
-        Column(
-            Modifier.padding(horizontal = Gutter).fillMaxWidth().lift(Round.xl).clip(Round.xl).background(c.card).padding(top = 26.dp, bottom = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val on = playing && from.startsWith(stations[cur].name)
-            val turn by loop(0f, 360f, 24_000, rest = 0f)
-            AnimatedContent(cur, contentAlignment = Alignment.Center, label = "station", transitionSpec = {
-                val d = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 260f)) { it / 2 * d } + fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.78f, stiffness = 260f), initialScale = 0.8f)) togetherWith
-                    (slideOutHorizontally(tween(240)) { -it / 2 * d } + fadeOut(tween(180)) + scaleOut(tween(240), targetScale = 0.8f)) using SizeTransform(clip = false)
-            }) { i ->
-                val s = stations[i.coerceIn(0, stations.lastIndex)]
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Face(s, Modifier.size(if (wide) 150.dp else 196.dp).graphicsLayer { rotationZ = if (on && i == cur) turn else 0f })
-                    Text(s.name, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
-                    Text(s.sub, style = M.t.subhead, color = c.text2, maxLines = 1)
-                }
-            }
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                @Composable fun Arrow(icon: Int, label: String, d: Int) = Box(Modifier.size(50.dp).clip(CircleShape).pressable({ go(d) }), contentAlignment = Alignment.Center) { Icon(painterResource(icon), label, tint = c.text, modifier = Modifier.size(24.dp)) }
-                Arrow(R.drawable.io_play_skip_back, tr("Stesen sebelum", "Previous station"), -1)
-                PlayDot(66.dp, icon = if (on) R.drawable.io_pause else R.drawable.io_play) { if (on) PlayerConn.toggle() else stations[cur].play() }
-                Arrow(R.drawable.io_play_skip_forward, tr("Stesen seterusnya", "Next station"), 1)
+        Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            house.forEach { s ->
+                PictureTile(s.name, Modifier.weight(1f).height(if (wide) 150.dp else 172.dp), sub = s.sub, live = live(s), shape = Round.l, onClick = { if (live(s)) PlayerConn.toggle() else s.play() }) { ScenePicture(s.scene, it, RectangleShape) }
             }
         }
-        SectionHeader(tr("Stesen kau", "Your stations"))
-        Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
-            val cols = if (wide) 4 else 2
-            stations.chunked(cols).forEachIndexed { r, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    row.forEachIndexed { k, s ->
-                        val i = r * cols + k
-                        PictureTile(s.name, Modifier.weight(1f), selected = i == cur, onClick = { at = i; s.play() }) { Face(s, it) }
+        if (artists.isNotEmpty()) {
+            SectionHeader(tr("Radio artis", "Artist radio"))
+            LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                items(artists, key = { it.name }) { s ->
+                    Column(Modifier.width(96.dp).pressable({ if (live(s)) PlayerConn.toggle() else s.play() }), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box {
+                            Artwork(s.art, Modifier.size(96.dp), CircleShape, hdSize = 226)
+                            if (live(s)) Box(Modifier.size(96.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { com.mouara.music.ui.components.EqBars(true, androidx.compose.ui.graphics.Color.White, Modifier.size(22.dp, 19.dp)) }
+                        }
+                        Text(s.name, style = M.t.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
                     }
-                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

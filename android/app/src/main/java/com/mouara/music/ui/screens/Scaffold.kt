@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.core.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,8 @@ fun LargeTitleScreen(
     /** A quiet line above the title. */
     kicker: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = { ProfileButton() },
+    /** What of the actions the small bar keeps. */
+    barActions: @Composable RowScope.() -> Unit = actions,
     header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
@@ -112,7 +115,7 @@ fun LargeTitleScreen(
             }
             content()
         }
-        TopBlurBar(backdrop, fade, barTitle, showBack, actions)
+        TopBlurBar(backdrop, fade, barTitle, showBack, barActions)
     }
 }
 
@@ -158,12 +161,12 @@ fun ProfileButton() {
     val avatar by Prefs.ytAvatar.flow.collectAsState()
     val name by Prefs.ytName.flow.collectAsState()
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(c.card).pressable({ Nav.push(Route.Settings) }),
+        Modifier.size(42.dp).clip(CircleShape).background(c.accent).pressable({ Nav.push(Route.Settings) }),
         contentAlignment = Alignment.Center,
     ) {
         if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = c.text)
-        else Icon(painterResource(R.drawable.ic_user_round), null, tint = c.text2, modifier = Modifier.size(20.dp))
+        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = c.onAccent)
+        else Icon(painterResource(R.drawable.ic_user_round), tr("Profil dan tetapan", "Profile and settings"), tint = c.onAccent, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -178,5 +181,5 @@ fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 @Composable
 fun GroupLabel(text: String) {
-    Text(text, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 10.dp))
+    Text(text, style = M.t.callout, color = M.c.text2, modifier = Modifier.padding(start = 38.dp, end = 24.dp, top = 24.dp, bottom = 8.dp))
 }

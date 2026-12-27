@@ -363,7 +363,7 @@ private fun AppearanceSettings() {
 }
 
 private fun accentLabel(k: String) = when (k) {
-    "pearl" -> "Cozy"; "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
+    "pearl" -> tr("Asal", "Original"); "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
     "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; else -> "Mono"
 }
 

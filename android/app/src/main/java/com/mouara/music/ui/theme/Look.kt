@@ -29,31 +29,32 @@ import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 
 /*
- * "Cozy", Mouara 3.0: warm surfaces, soft corners, one accent, and nothing that does not need to be there. Panels are
- * told apart by tone, never by an outline. Everything the screens share about shape and tone lives here; do not add
- * loose radii, borders or gradients in the screens. Page gutter: 20 dp. Between tiles: 12 dp. Between sections: 32 dp.
+ * The original Mouara look, refined (3.1): white cards on a cool page, ink buttons, one rose for what is alive, and artwork
+ * as the only strong colour. Everything the screens share about shape and tone lives here; do not add loose radii, borders
+ * or gradients in the screens. Page gutter: 20 dp. Between tiles: 10 dp. Between sections: 30 dp.
  */
 
 /** The only corner sizes in the app: small covers, tiles and covers, cards, sheets. */
 object Round {
-    val s = RoundedRectangle(15.dp)
-    val m = RoundedRectangle(24.dp)
-    val l = RoundedRectangle(30.dp)
-    val xl = RoundedRectangle(36.dp)
+    val s = RoundedRectangle(13.dp)
+    val m = RoundedRectangle(18.dp)
+    val l = RoundedRectangle(22.dp)
+    val xl = RoundedRectangle(28.dp)
 }
 
 /** The page gutter and the space between tiles, the same on every screen. */
 val Gutter = 20.dp
-val Gap = 12.dp
+val Gap = 10.dp
 
-/** The one card surface: a step above the page, without an outline. */
+/** The one card surface: white on the cool page with the faintest shadow by day, a step lighter than the page by night. */
 @Composable
-fun Modifier.card(shape: Shape = Round.l): Modifier = clip(shape).background(M.c.card)
+fun Modifier.card(shape: Shape = Round.l): Modifier = (if (M.c.dark) this else shadow(7.dp, shape, clip = false, ambientColor = Ink.copy(alpha = 0.10f), spotColor = Ink.copy(alpha = 0.16f)))
+    .clip(shape).background(M.c.card)
 
-/** A soft, warm shadow for the few things that float: the hero card, covers, the dock. Night needs hardly any. */
+/** The shadow of the few things that float: covers, the bottom bar. Night needs hardly any. */
 @Composable
-fun Modifier.lift(shape: Shape, height: Dp = 18.dp, tint: Color = if (M.c.dark) Color.Black else Color(0xFF5A4326)): Modifier =
-    shadow(height, shape, clip = false, ambientColor = tint.copy(alpha = if (M.c.dark) 0.5f else 0.35f), spotColor = tint.copy(alpha = if (M.c.dark) 0.6f else 0.40f))
+fun Modifier.lift(shape: Shape, height: Dp = 18.dp, tint: Color = Ink): Modifier =
+    shadow(height, shape, clip = false, ambientColor = tint.copy(alpha = if (M.c.dark) 0.5f else 0.26f), spotColor = tint.copy(alpha = if (M.c.dark) 0.7f else 0.36f))
 
 /** Artwork colours used as light: pale ones are held back on the dark page, or they turn it milky. */
 fun Color.asLight(dark: Boolean): Color = if (!dark) this else lerp(this, Color.Black, ((luminance() - 0.18f) * 0.9f).coerceIn(0f, 0.62f))
@@ -99,7 +100,7 @@ fun ScenePicture(scene: Scene, modifier: Modifier = Modifier, shape: Shape = Rou
 
 /** Darkens the lower part of a picture so pale words on it stay readable. */
 fun Modifier.wordsBelow(from: Float = 0.35f, strength: Float = 0.80f): Modifier =
-    background(Brush.verticalGradient(from to Ink.copy(alpha = 0f), 1f to Color(0xFF1A120C).copy(alpha = strength)))
+    background(Brush.verticalGradient(from to Ink.copy(alpha = 0f), 1f to Color(0xFF0A0A0E).copy(alpha = strength)))
 
 // ---------------------------------------------------------------------------------------------- the player's room
 
@@ -109,11 +110,11 @@ fun Modifier.wordsBelow(from: Float = 0.35f, strength: Float = 0.80f): Modifier 
  */
 fun roomColors(palette: List<Int>, base: MouaraColors, keepAccent: Boolean): MouaraColors {
     val hsl = FloatArray(3)
-    // The first colour with something to say; black and white covers keep the house warmth.
+    // The first colour with something to say; black and white covers keep the cool house grey.
     // The muted one (second) is asked first: it makes the calmer room.
     val seed = (palette.drop(1).take(1) + palette.take(1) + palette.drop(2).take(2)).firstOrNull { ColorUtils.colorToHSL(it, hsl); hsl[1] > 0.14f && hsl[2] in 0.08f..0.92f }
-    val hue = if (seed != null) hsl[0] else 28f
-    val sat = if (seed != null) hsl[1].coerceIn(0.18f, 0.60f) else 0.16f
+    val hue = if (seed != null) hsl[0] else 240f
+    val sat = if (seed != null) hsl[1].coerceIn(0.14f, 0.60f) else 0.06f
     fun tone(s: Float, l: Float) = Color(ColorUtils.HSLToColor(floatArrayOf(hue, s.coerceIn(0f, 1f), l)))
     val accent = if (keepAccent) base.accent else if (base.dark) tone(0.42f + sat * 0.5f, 0.80f) else tone(0.12f + sat * 0.35f, 0.27f)
     return if (base.dark) base.copy(
@@ -146,5 +147,5 @@ fun DarkBars(on: Boolean = true) {
 @Composable
 fun DarkStage(content: @Composable () -> Unit) {
     DarkBars()
-    Room(darkColors(Lamp, pureBlack = false), content)
+    Room(darkColors(Night, pureBlack = false), content)
 }

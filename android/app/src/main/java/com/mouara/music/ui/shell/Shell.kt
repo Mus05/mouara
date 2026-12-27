@@ -2,16 +2,12 @@ package com.mouara.music.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +31,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -56,7 +55,9 @@ import com.mouara.music.ui.components.OverlayHost
 import com.mouara.music.ui.glass.LocalBackdrop
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Tab
+import com.mouara.music.ui.player.LocalGrow
 import com.mouara.music.ui.player.NowPlayingScreen
+import com.mouara.music.ui.player.PlayerMorph
 import com.mouara.music.ui.screens.RouteContent
 import com.mouara.music.ui.theme.M
 import kotlinx.coroutines.launch
@@ -74,8 +75,6 @@ object Chrome {
     val progress = androidx.compose.animation.core.Animatable(0f)
     /** Short-lived squash/stretch driven by scroll speed, so the floating bar feels liquid while you scroll. */
     val kick = androidx.compose.animation.core.Animatable(0f)
-    /** Home's large card with the playing song is on screen, so the dock does not repeat it. */
-    var heroVisible by mutableStateOf(false)
 }
 
 fun tabIcon(t: Tab, selected: Boolean) = when (t) {
@@ -106,8 +105,8 @@ fun MainShell() {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chromePad = when {
         wide -> navBottom + 92.dp
-        Chrome.collapsed -> navBottom + 92.dp
-        else -> navBottom + if (hasSong) 156.dp else 96.dp
+        Chrome.collapsed && hasSong -> navBottom + 92.dp
+        else -> navBottom + if (hasSong) 164.dp else 92.dp
     }
 
     BackHandler(enabled = Nav.depth > 1 || Nav.playerOpen || Nav.tab != Tab.Home) { Nav.pop() }
@@ -146,7 +145,7 @@ fun MainShell() {
     CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad) {
         Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
             // Everything the overlays (menus, sheets) may refract.
-            Box(Modifier.fillMaxSize().layerBackdrop(rootBackdrop)) {
+            Box(Modifier.fillMaxSize().stepBack().layerBackdrop(rootBackdrop)) {
                 Row(Modifier.fillMaxSize()) {
                     // The screen content: recorded so the tab bar and mini player can bend it.
                     Box(Modifier.weight(1f).fillMaxHeight().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) {
@@ -154,7 +153,7 @@ fun MainShell() {
                     }
                 }
                 CompositionLocalProvider(LocalBackdrop provides contentBackdrop) {
-                    Dock(hasSong, wide)
+                    BottomBar(hasSong, wide)
                 }
             }
             CompositionLocalProvider(LocalBackdrop provides rootBackdrop) {
@@ -200,15 +199,17 @@ private fun ScreenHost() {
     }
 }
 
+/** The page behind the player steps back a little as the player grows over it. */
+private fun Modifier.stepBack(): Modifier = graphicsLayer { val z = PlayerMorph.step; if (z < 1f) { scaleX = z; scaleY = z } }
+
+/** The big player lives as long as any part of it has grown out of the bottom bar. */
 @Composable
 private fun PlayerHost() {
-    AnimatedVisibility(
-        Nav.playerOpen,
-        enter = slideInVertically(spring(dampingRatio = 0.95f, stiffness = 260f)) { it } + fadeIn(tween(120)),
-        exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeOut(tween(260)),
-    ) {
-        NowPlayingScreen(onClose = { Nav.playerOpen = false })
-    }
+    val open = Nav.playerOpen
+    LaunchedEffect(open) { PlayerMorph.settle(open) }
+    val there by remember { derivedStateOf { Nav.playerOpen || PlayerMorph.p.value > 0.002f } }
+    if (there) Box(Modifier.fillMaxSize().drawBehind { val f = PlayerMorph.f; if (f < 1f) drawRect(androidx.compose.ui.graphics.Color.Black, alpha = 0.42f * f) })
+    if (there) CompositionLocalProvider(LocalGrow provides { PlayerMorph.f }) { NowPlayingScreen(onClose = { Nav.playerOpen = false }) }
 }
 
 /** Bottom padding every scrolling screen should add. */

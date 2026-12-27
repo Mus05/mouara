@@ -1,5 +1,11 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.theme.Gap
+import com.mouara.music.ui.theme.Gutter
+import com.mouara.music.ui.theme.wordsBelow
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,7 +144,7 @@ fun Carousel(s: Shelf, title: String = s.title) {
     }
 }
 
-/** "Quick picks": pages of 2×3 rounded cards with artwork on the left, like the Home reference. */
+/** "Quick picks": pages of 2×3 white cards with the cover flush on the left, like the Home reference. */
 @Composable
 fun QuickPicks(s: Shelf) {
     val c = M.c
@@ -149,17 +155,16 @@ fun QuickPicks(s: Shelf) {
     val state = rememberPagerState { pages.size }
     Column {
         SectionHeader(s.title, subtitle = s.subtitle)
-        HorizontalPager(state, contentPadding = PaddingValues(horizontal = 20.dp), pageSpacing = 12.dp) { p ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalPager(state, contentPadding = PaddingValues(horizontal = 20.dp), pageSpacing = Gap) { p ->
+            Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
                 pages[p].chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                         row.forEach { item ->
                             Row(
-                                Modifier.weight(1f).height(68.dp).card(Round.m)
-                                    .pressable({ open(item, s.items, s.title) }, { longPress(item) }).padding(start = 8.dp),
+                                Modifier.weight(1f).height(60.dp).card(Round.s).pressable({ open(item, s.items, s.title) }, { longPress(item) }),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Artwork(item.thumbnail, Modifier.size(52.dp), Round.s, hdSize = 226)
+                                Artwork(item.thumbnail, Modifier.size(60.dp), androidx.compose.ui.graphics.RectangleShape, hdSize = 226)
                                 Text(
                                     item.title, style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp), color = c.text, maxLines = 2,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 11.dp),
@@ -190,9 +195,9 @@ fun MoodGrid(s: Shelf, title: String = s.title) {
     }
     Column {
         if (title.isNotBlank()) SectionHeader(title)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
             moods.chunked(cols).forEachIndexed { r, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     row.forEachIndexed { i, m -> MoodTile(m, scenes[r * cols + i], Modifier.weight(1f)) }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -203,7 +208,30 @@ fun MoodGrid(s: Shelf, title: String = s.title) {
 
 @Composable
 private fun MoodTile(m: Mood, scene: Scene, modifier: Modifier = Modifier) {
-    PictureTile(m.title, modifier, onClick = { open(m) }) { ScenePicture(scene, it, Round.s) }
+    PictureTile(m.title, modifier.height(94.dp), onClick = { open(m) }) { ScenePicture(scene, it, androidx.compose.ui.graphics.RectangleShape) }
+}
+
+/** Big "Keep going" cards: tall covers with the name over a soft fade. */
+@Composable
+fun BigCards(title: String, items: List<YtItem>, subtitle: String? = null) {
+    if (items.isEmpty()) return
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    Column {
+        SectionHeader(title, subtitle = subtitle)
+        LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(items, key = { _, it -> "big-" + it.key }) { _, item ->
+                Box(Modifier.width(if (wide) 260.dp else 236.dp).aspectRatio(0.84f).pressable({ open(item, items, title) }, { longPress(item) }).clip(Round.l)) {
+                    Artwork(item.thumbnail, Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape, hdSize = 900)
+                    Box(Modifier.fillMaxSize().wordsBelow(0.52f, 0.78f))
+                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                        Text(item.title, style = M.t.title3.copy(lineHeight = 22.sp), color = androidx.compose.ui.graphics.Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val sub = com.mouara.music.ui.components.subtitleOf(item)
+                        if (sub.isNotBlank()) Text(sub, style = M.t.subhead, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.84f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Songs three to a column, the next column peeking in from the side. */

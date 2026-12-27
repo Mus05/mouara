@@ -125,7 +125,7 @@ internal class GlassPainter(private val d: Float) {
     /** [open] 0 = pill (dark, neutral) … 1 = card (tinted, frosted artwork). Clamped here. */
     fun body(c: Canvas, s: RectF, r: Float, open: Float) {
         val o = unit(open)
-        fill.color = blend(0xF6140F0C.toInt(), fade(tint, 0.86f), o * 0.85f)
+        fill.color = blend(0xF60B0B0E.toInt(), fade(tint, 0.86f), o * 0.85f)
         c.drawRoundRect(s, r, r, fill)
         val art = frosted
         val sh = frostShader
@@ -207,7 +207,7 @@ internal fun roundImage(ctx: Context, radius: () -> Float) = ImageView(ctx).appl
 internal fun overlayText(ctx: Context, font: Typeface, sp: Float, bold: Boolean) = TextView(ctx).apply {
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
     typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(font, if (bold) 600 else 400, false) else Typeface.create(font, if (bold) Typeface.BOLD else Typeface.NORMAL)
-    setTextColor(if (bold) 0xFFF5ECE3.toInt() else 0xB3F5ECE3.toInt())
+    setTextColor(if (bold) 0xFFF5F5F7.toInt() else 0xB3F5F5F7.toInt())
     maxLines = 1; isSingleLine = true
     ellipsize = TextUtils.TruncateAt.END
     includeFontPadding = false
@@ -220,7 +220,7 @@ internal class GlassButton(ctx: Context, icon: Int, private val iconPx: Float, p
 
     init {
         setImageResource(icon)
-        setColorFilter(if (primary) 0xFF2A1F17.toInt() else 0xFFFAF3EA.toInt())
+        setColorFilter(if (primary) 0xFF111114.toInt() else 0xFFFBFBFD.toInt())
         scaleType = ScaleType.FIT_CENTER
         isClickable = true
         background = Bubble()
@@ -244,7 +244,7 @@ internal class GlassButton(ctx: Context, icon: Int, private val iconPx: Float, p
     }
 
     private inner class Bubble : Drawable() {
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (primary) 0xFFF5ECE3.toInt() else 0x24FAF3EA }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (primary) 0xFFF5F5F7.toInt() else 0x24FFFFFF }
         override fun draw(canvas: Canvas) {
             val b = bounds
             val r = minOf(b.width(), b.height()) / 2f - d

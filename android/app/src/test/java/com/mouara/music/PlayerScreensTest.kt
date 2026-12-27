@@ -99,7 +99,7 @@ class PlayerScreensTest {
         shot("player-short-title") { NowPlayingScreen {} }
         val b = android.graphics.BitmapFactory.decodeFile(File(out, "player-short-title.png").path)
         // Eight equal strokes in the title line: the brightest pixel of each column, first stroke against last.
-        val rows = (b.height * 0.60f).toInt() until (b.height * 0.76f).toInt()
+        val rows = (b.height * 0.62f).toInt() until (b.height * 0.70f).toInt() // name and artist; the line of time lies just below
         val lit = (40 until b.width / 2).map { x -> rows.maxOf { y -> Color.red(b.getPixel(x, y)) } }
         val first = lit.take(60).max(); val lastAt = lit.indexOfLast { it > 40 }
         org.junit.Assert.assertTrue("title not found", first > 180 && lastAt > 60)

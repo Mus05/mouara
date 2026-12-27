@@ -1,5 +1,6 @@
 package com.mouara.music.ui.components
 
+import com.mouara.music.ui.theme.wordsBelow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -166,7 +167,7 @@ fun SongRow(
     ) {
         if (index != null) {
             Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
-                if (isCurrent) EqBars(playing, c.accent, Modifier.size(16.dp, 14.dp))
+                if (isCurrent) EqBars(playing, c.mark, Modifier.size(16.dp, 14.dp))
                 else Text("$index", style = M.t.subhead.figures(), color = c.text3)
             }
         }
@@ -181,7 +182,7 @@ fun SongRow(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                song.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (isCurrent) c.accent else c.text,
+                song.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (isCurrent) c.mark else c.text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,13 +248,13 @@ fun subtitleOf(item: YtItem): String = when (item) {
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, onMore: (() -> Unit)? = null) {
     val c = M.c
-    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 14.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 12.dp)) {
         if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2)
         Row(
             Modifier.fillMaxWidth().then(if (onMore != null) Modifier.pressable(onMore) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (onMore != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 4.dp).size(18.dp))
         }
     }
@@ -301,7 +302,7 @@ fun AccentButton(text: String, icon: Int?, onClick: () -> Unit, modifier: Modifi
     val c = M.c
     val ink = if (filled) c.onAccent else c.text
     Row(
-        modifier.height(52.dp).clip(Capsule()).background(if (filled) c.accent else c.chip).pressable(onClick).padding(horizontal = 20.dp),
+        modifier.height(50.dp).clip(Capsule()).background(if (filled) c.accent else c.chip).pressable(onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(9.dp)) }
@@ -313,9 +314,9 @@ fun AccentButton(text: String, icon: Int?, onClick: () -> Unit, modifier: Modifi
 @Composable
 fun ChoiceChip(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = M.c
-    val fill by animateColorAsState(if (selected) c.accent else c.card, tween(220), label = "chip")
+    val fill by animateColorAsState(if (selected) c.accent else c.chip, tween(220), label = "chip")
     val ink by animateColorAsState(if (selected) c.onAccent else c.text, tween(220), label = "chip-ink")
-    Box(Modifier.height(42.dp).clip(Capsule()).background(fill).pressable(onClick, onLongClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.height(40.dp).clip(Capsule()).background(fill).pressable(onClick, onLongClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         Text(label, style = M.t.callout, color = ink, maxLines = 1)
     }
 }
@@ -331,29 +332,16 @@ fun PlayDot(size: Dp, modifier: Modifier = Modifier, fill: Color = M.c.accent, i
     }
 }
 
-/** One of a few equal choices under a header: icon above a word, on its own soft tile. */
+/** A picture with its name on it: moods, stations, vibes. While [live] it shows the moving bars of the playing song. */
 @Composable
-fun QuickTile(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.height(80.dp).card(Round.m).pressable(onClick).padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
-    ) {
-        Icon(painterResource(icon), null, tint = M.c.text, modifier = Modifier.size(22.dp))
-        Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** A name on the left and its picture on the right: moods, stations. */
-@Composable
-fun PictureTile(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
-    val c = M.c
-    val fill by animateColorAsState(if (selected) c.accent else c.card, tween(260), label = "tile")
-    Row(
-        modifier.height(80.dp).clip(Round.m).background(fill).pressable(onClick).padding(start = 16.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = M.t.callout.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)), color = if (selected) c.onAccent else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        picture(Modifier.size(56.dp))
+fun PictureTile(label: String, modifier: Modifier = Modifier, sub: String? = null, live: Boolean = false, shape: Shape = Round.m, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
+    Box(modifier.pressable(onClick).clip(shape).background(Color(0xFF17171B))) {
+        picture(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().wordsBelow(0.25f, 0.66f))
+        if (live) EqBars(true, Color.White, Modifier.align(Alignment.TopEnd).padding(14.dp).size(16.dp, 14.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(label, style = M.t.callout.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = M.t.footnote, color = Color.White.copy(alpha = 0.84f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

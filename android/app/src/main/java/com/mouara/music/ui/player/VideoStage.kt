@@ -146,7 +146,7 @@ fun VideoNote(modifier: Modifier = Modifier) {
     }
     AnimatedVisibility(text != null, modifier, enter = fadeIn(), exit = fadeOut()) {
         Text(text.orEmpty(), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
-            modifier = Modifier.clip(Capsule()).background(Color(0xFF1A120C).copy(alpha = 0.62f)).padding(horizontal = 16.dp, vertical = 9.dp))
+            modifier = Modifier.clip(Capsule()).background(Color(0xFF0A0A0E).copy(alpha = 0.62f)).padding(horizontal = 16.dp, vertical = 9.dp))
     }
 }
 
@@ -185,14 +185,14 @@ fun VideoCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Bubble(icon: Int, size: Dp = 38.dp, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF1A120C).copy(alpha = 0.62f)).pressable(onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF0A0A0E).copy(alpha = 0.62f)).pressable(onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(size * 0.46f))
     }
 }
 
 @Composable
 private fun Bubble(text: String, fg: Color = Color.White, onClick: () -> Unit) {
-    Box(Modifier.height(38.dp).clip(Capsule()).background(Color(0xFF1A120C).copy(alpha = 0.62f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.height(38.dp).clip(Capsule()).background(Color(0xFF0A0A0E).copy(alpha = 0.62f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 }

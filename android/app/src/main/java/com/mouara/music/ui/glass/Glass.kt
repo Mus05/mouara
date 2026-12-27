@@ -115,7 +115,7 @@ fun Modifier.glass(
 }
 
 /** Shadows are warm by day, plain by night. */
-private fun shade(dark: Boolean) = if (dark) Color.Black.copy(alpha = 0.36f) else Color(0xFF5A4326).copy(alpha = 0.16f)
+private fun shade(dark: Boolean) = if (dark) Color.Black.copy(alpha = 0.36f) else Color(0xFF111114).copy(alpha = 0.16f)
 
 /** Round glass button with the liquid "press and wobble" response from the Kyant catalog. */
 @Composable

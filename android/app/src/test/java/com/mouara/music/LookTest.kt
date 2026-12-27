@@ -101,12 +101,39 @@ class LookTest {
         ui { Nav.pop(); Nav.push(Route.Stats) }; snap("look-$theme-stats"); ui { Nav.pop(); Nav.push(Route.Identify) }; snap("look-$theme-identify")
         ui { Nav.pop(); Nav.select(Tab.Search) }; snap("look-$theme-search")
         ui { Nav.playerOpen = true }; snap("look-$theme-player")
-        ui { Prefs.playerStyle.value = "immersive" }; snap("look-$theme-immersive"); ui { Prefs.playerStyle.value = "card" }
+        ui { Prefs.playerStyle.value = "card" }; snap("look-$theme-card"); ui { Prefs.playerStyle.value = "immersive" }
         ui { com.mouara.music.ui.player.playerMenu(songs[0], null) }; snap("look-$theme-menu")
         ui { com.mouara.music.ui.components.Overlay.dismissTop(); com.mouara.music.playback.PlayerConn.queue.value = songs.take(8); Nav.queueOpen = true }; snap("look-$theme-queue")
         ui { Nav.queueOpen = false; Nav.playerOpen = false; Recap.open = true }; snap("look-$theme-recap")
         ui { Recap.open = false }
         assertTrue(File(out, "look-$theme-recap.png").length() > 20_000)
+    }
+
+    /** The movements, caught at moments on the way: the leap to another tab, the bar folding, the player growing and handing its cover to the lyrics. */
+    @Test fun motion() {
+        Prefs.theme.value = "light"; Prefs.motion.value = "full"; play()
+        val words = listOf("Di bawah lampu jalan yang malap", "Kita kejar pagi yang belum tiba", "Angin bawa pulang nama kau", "Dan langit pun menjawab")
+        NowPlaying.lyrics.value = com.mouara.music.lyrics.Lyrics(words.mapIndexed { i, w -> com.mouara.music.lyrics.LyricLine(i * 30_000L, i * 30_000L + 30_000, w) }, true, "LRCLIB")
+        rule.setContent { MouaraTheme { MainShell() } }
+        ui { Nav.select(Tab.Home) }; go()
+        fun frames(name: String, vararg at: Int, act: () -> Unit) {
+            rule.runOnUiThread(act); shadowOf(Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeByFrame()
+            var t = 0
+            at.forEach { ms ->
+                while (t < ms) { rule.mainClock.advanceTimeByFrame(); t += 16; shadowOf(Looper.getMainLooper()).idle() }
+                val v = rule.activity.window.decorView
+                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b).also { it.drawColor(Color.BLACK) })
+                File(out, "move-$name-$ms.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            go(3)
+        }
+        frames("leap", 96, 192, 288, 384, 480, 560) { Nav.select(Tab.Radio) }
+        frames("fold", 64, 128, 192, 288, 480) { com.mouara.music.ui.shell.Chrome.collapsed = true }
+        frames("grow", 48, 112, 176, 256, 368, 640) { com.mouara.music.ui.shell.Chrome.collapsed = false; Nav.playerOpen = true }
+        frames("lyrics", 64, 144, 240, 640) { Nav.lyricsOpen = true }
+        frames("close", 80, 176, 288, 640) { Nav.lyricsOpen = false; Nav.playerOpen = false }
+        org.junit.Assert.assertEquals(0f, com.mouara.music.ui.player.PlayerMorph.f, 0.002f)
+        assertTrue(!com.mouara.music.ui.player.PlayerMorph.cover.isEmpty)
     }
 
     /** The words, and the opening at four moments. */

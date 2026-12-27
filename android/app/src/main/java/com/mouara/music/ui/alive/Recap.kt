@@ -192,7 +192,7 @@ private fun RecapStories(onClose: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize()
-            .background(Color(0xFF1A120C))
+            .background(Color(0xFF0A0A0E))
             .pointerInput(pages.size) {
                 detectTapGestures(
                     onPress = { paused = true; tryAwaitRelease(); paused = false },
@@ -207,7 +207,7 @@ private fun RecapStories(onClose: () -> Unit) {
             LaunchedEffect(Unit) { if (motionOn) near.animateTo(1f, tween(9000, easing = LinearEasing)) }
             ScenePicture(sceneOf(p), Modifier.fillMaxSize().graphicsLayer { val z = 1.02f + 0.12f * near.value; scaleX = z; scaleY = z }, androidx.compose.ui.graphics.RectangleShape)
         }
-        val shade = Color(0xFF1A120C)
+        val shade = Color(0xFF0A0A0E)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade.copy(alpha = 0.62f), 0.30f to shade.copy(alpha = 0.42f), 1f to shade.copy(alpha = 0.86f))))
         if (page == Page.Intro || page == Page.Outro) Confetti(index)
 
@@ -438,7 +438,7 @@ private fun Chip(value: String, label: String, modifier: Modifier = Modifier) {
     }
 }
 
-private val confettiColours = listOf(Pearl, Color(0xFFF0CFA6), Color(0xFFD98B6A), Color(0xFFA9B59A), Color(0xFFE6B8A2), Color(0xFFC8A27A))
+private val confettiColours = listOf(Pearl, Color(0xFFFFC2CC), Color(0xFFFF6483), Color(0xFFB9C4FF), Color(0xFFFFE0A8), Color(0xFFD5D6DE))
 
 /** A burst of falling paper confetti (restarts with [key]). */
 @Composable

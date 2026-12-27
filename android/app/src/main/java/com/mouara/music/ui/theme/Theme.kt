@@ -29,7 +29,10 @@ import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.playback.NowPlaying
 
-/** Mouara palette ("Cozy", 3.0): linen and sage by day, cocoa and lamplight by night, one accent at a time. */
+/**
+ * Mouara palette (3.1, the original look refined): cool white and ink by day, near-black by night. Buttons and switches are
+ * ink ([accent]); one rose ([mark]) is kept for what is alive: the chosen tab, the playing song, the heart.
+ */
 @Immutable
 data class MouaraColors(
     val dark: Boolean,
@@ -48,76 +51,80 @@ data class MouaraColors(
     val chip: Color,
     /** The filled part of a thick slider: the accent, spoken softly. */
     val soft: Color,
-    /** Liked songs: the one warm sign that stays whatever the accent. */
+    /** Liked songs: the one sign that stays whatever the accent. */
     val love: Color,
-    val good: Color = Color(0xFF6E9A6C),
-    val danger: Color = Color(0xFFC9503F),
+    /** What is alive right now: the chosen tab, the playing song. */
+    val mark: Color = love,
+    val good: Color = Color(0xFF2F9E63),
+    val danger: Color = Color(0xFFD5383F),
 )
 
 /** Pale and dark ink for words on pictures, whatever the theme. */
-val Pearl = Color(0xFFFAF3EA)
-val Ink = Color(0xFF2A1F17)
+val Pearl = Color(0xFFFBFBFD)
+val Ink = Color(0xFF111114)
 
-/** The house accents. */
-val Sage = Color(0xFF47533F)
-val Lamp = Color(0xFFF0CFA6)
+/** The house accents: ink by day, white by night. */
+val Night = Color(0xFFF5F5F7)
 
-val LocalColors = staticCompositionLocalOf { lightColors(Sage) }
+val LocalColors = staticCompositionLocalOf { lightColors(Ink) }
 val LocalFonts = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
-/** Dark ink on light accents (lamplight), pale on dark ones (sage). */
-fun onAccent(accent: Color): Color = if (accent.luminance() > 0.42f) Color(0xFF2B1D12) else Color(0xFFFBF7EF)
+/** Dark ink on light accents, white on dark ones. */
+fun onAccent(accent: Color): Color = if (accent.luminance() > 0.42f) Ink else Color.White
 
 fun lightColors(accent: Color) = MouaraColors(
     dark = false,
-    bg = Color(0xFFEFE9E1),
-    bgElevated = Color(0xFFFBF8F3),
-    card = Color(0xFFFBF8F3),
-    cardPressed = Color(0xFFE6DFD5),
-    text = Color(0xFF2C2821),
-    text2 = Color(0xFF6A6257),
-    text3 = Color(0xFF756C60),
-    line = Color(0xFF2C2821).copy(alpha = 0.07f),
+    bg = Color(0xFFF5F5F7),
+    bgElevated = Color.White,
+    card = Color.White,
+    cardPressed = Color(0xFFE9E9ED),
+    text = Ink,
+    text2 = Color(0xFF62646D),
+    text3 = Color(0xFF71737C),
+    line = Ink.copy(alpha = 0.075f),
     accent = accent,
     onAccent = onAccent(accent),
-    glassTint = Color(0xFFFBF8F3).copy(alpha = 0.72f),
-    glassRim = Color.White.copy(alpha = 0.60f),
-    chip = Color(0xFFE8E1D7),
-    soft = if (accent == Sage) Color(0xFFCDD4C0) else lerp(accent, Color(0xFFFBF8F3), 0.68f),
-    love = Color(0xFFC2573F),
+    glassTint = Color.White.copy(alpha = 0.72f),
+    glassRim = Color.White.copy(alpha = 0.80f),
+    chip = Color(0xFFEAEAEE),
+    soft = if (accent == Ink) Color(0xFFDEDEE4) else lerp(accent, Color.White, 0.70f),
+    love = Color(0xFFD92A50),
+    mark = if (accent == Ink) Color(0xFFD92A50) else accent,
 )
 
 fun darkColors(accent: Color, pureBlack: Boolean) = MouaraColors(
     dark = true,
-    bg = if (pureBlack) Color(0xFF000000) else Color(0xFF1F1814),
-    bgElevated = Color(0xFF352A23),
-    card = if (pureBlack) Color(0xFF1C1613) else Color(0xFF2D241E),
-    cardPressed = Color(0xFF3A2F27),
-    text = Color(0xFFF5ECE3),
-    text2 = Color(0xFFBDAB9B),
-    text3 = Color(0xFFA39181),
-    line = Color(0xFFF5ECE3).copy(alpha = 0.07f),
+    bg = if (pureBlack) Color(0xFF000000) else Color(0xFF0C0C0F),
+    bgElevated = Color(0xFF232328),
+    card = if (pureBlack) Color(0xFF151518) else Color(0xFF19191D),
+    cardPressed = Color(0xFF2B2B31),
+    text = Color(0xFFF5F5F7),
+    text2 = Color(0xFFA9AAB3),
+    text3 = Color(0xFF94959E),
+    line = Color.White.copy(alpha = 0.075f),
     accent = accent,
     onAccent = onAccent(accent),
-    glassTint = Color(0xFF2D241E).copy(alpha = 0.72f),
-    glassRim = Color.White.copy(alpha = 0.10f),
-    chip = Color(0xFF3A2F27),
-    soft = if (accent == Lamp) Color(0xFF5C4231) else lerp(accent, Color(0xFF2D241E), 0.70f),
-    love = Color(0xFFEE9079),
-    danger = Color(0xFFEC7B66),
+    glassTint = Color(0xFF222227).copy(alpha = 0.72f),
+    glassRim = Color.White.copy(alpha = 0.14f),
+    chip = Color(0xFF26262B),
+    soft = if (accent == Night) Color(0xFF3A3A42) else lerp(accent, Color(0xFF19191D), 0.70f),
+    love = Color(0xFFFF6483),
+    mark = if (accent == Night) Color(0xFFFF6483) else accent,
+    good = Color(0xFF5CC98C),
+    danger = Color(0xFFFF6B66),
 )
 
-/** "pearl" is the house accent (sage by day, lamplight by night); the colour given here is only its swatch. */
+/** "pearl" is the house accent (ink by day, white by night, with the rose mark); the colour given here is only its swatch. */
 val accentChoices: List<Pair<String, Color>> = listOf(
-    "pearl" to Sage,
-    "artwork" to Lamp,
-    "rose" to Color(0xFFC9657A),
-    "coral" to Color(0xFFD9785C),
-    "sunset" to Color(0xFFDDA353),
-    "mint" to Color(0xFF6FA98A),
-    "ocean" to Color(0xFF5E8FB0),
-    "lavender" to Color(0xFF9485B8),
-    "mono" to Color(0xFF8E857C),
+    "pearl" to Ink,
+    "artwork" to Color(0xFFD92A50),
+    "rose" to Color(0xFFD92A50),
+    "coral" to Color(0xFFE4613C),
+    "sunset" to Color(0xFFD98A1F),
+    "mint" to Color(0xFF1F9D74),
+    "ocean" to Color(0xFF1F78C8),
+    "lavender" to Color(0xFF7564D6),
+    "mono" to Color(0xFF7B7D86),
 )
 
 /** Every font from the brief; Plus Jakarta Sans is the default. All are variable fonts. */
@@ -172,11 +179,11 @@ data class MouaraType(
     val caption2: TextStyle,
 )
 
-/** Soft and even: titles in semibold, words in regular, and only a few sizes. */
+/** Titles in bold and set tight, words in regular, and only a few sizes. Nothing is heavier than bold. */
 fun mouaraType(f: FontFamily) = MouaraType(
-    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 31.sp, lineHeight = 38.sp, letterSpacing = (-1.0).sp),
-    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = (-0.8).sp),
-    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.5).sp),
+    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 39.sp, letterSpacing = (-1.1).sp),
+    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = (-0.8).sp),
+    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.5).sp),
     title3 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.4).sp),
     headline = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.3).sp),
     body = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
@@ -207,7 +214,7 @@ fun MouaraTheme(content: @Composable () -> Unit) {
     val pureBlack by Prefs.pureBlack.flow.collectAsState()
     val fontKey by Prefs.font.flow.collectAsState()
     val artAccent by NowPlaying.accent.collectAsState()
-    val house = if (dark) Lamp else Sage
+    val house = if (dark) Night else Ink
     val accent = when (accentKey) {
         "pearl" -> house
         "artwork" -> Color(artAccent).let { a -> if (a == Color(0xFFFF5C8A)) house else readableAccent(a, dark) } // nothing played yet
@@ -236,7 +243,7 @@ fun MouaraTheme(content: @Composable () -> Unit) {
 fun readableAccent(c: Color, dark: Boolean): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[1] = if (dark) hsv[1].coerceIn(0.22f, 0.50f) else hsv[1].coerceIn(0.30f, 0.62f) // softened, so it belongs in the room
-    hsv[2] = if (dark) hsv[2].coerceIn(0.84f, 0.96f) else hsv[2].coerceIn(0.34f, 0.46f)
+    hsv[1] = if (dark) hsv[1].coerceIn(0.22f, 0.50f) else hsv[1].coerceIn(0.45f, 0.80f) // held between dull and loud
+    hsv[2] = if (dark) hsv[2].coerceIn(0.84f, 0.96f) else hsv[2].coerceIn(0.42f, 0.66f)
     return Color(android.graphics.Color.HSVToColor(hsv))
 }

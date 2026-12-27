@@ -48,11 +48,11 @@ fun SGroup(content: @Composable () -> Unit) {
 
 @Composable
 fun SLabel(text: String) {
-    Text(text, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 8.dp))
+    Text(text, style = M.t.callout, color = M.c.text2, modifier = Modifier.padding(start = 38.dp, end = 24.dp, top = 24.dp, bottom = 6.dp))
 }
 
 @Composable
-fun SDivider() = Box(Modifier.padding(start = 70.dp, end = 18.dp).fillMaxWidth().height(1.dp).background(M.c.line))
+fun SDivider() = Box(Modifier.padding(start = 55.dp, end = 16.dp).fillMaxWidth().height(1.dp).background(M.c.line))
 
 /** A row's icon on its own small cushion. */
 @Composable
@@ -75,10 +75,10 @@ fun SRow(
 ) {
     val c = M.c
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(onClick) else Modifier)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 11.dp, bottom = 11.dp).heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                IconChip(icon, if (danger) c.danger else c.text)
-                Spacer(Modifier.width(14.dp))
+                Icon(painterResource(icon), null, tint = if (danger) c.danger else c.text, modifier = Modifier.size(21.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = M.t.body, color = if (danger) c.danger else c.text)
@@ -106,10 +106,10 @@ fun SSlider(
 ) {
     var cur by remember(value) { mutableFloatStateOf(value) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 18.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 11.dp), verticalAlignment = Alignment.Top) {
             if (icon != null) {
-                IconChip(icon, M.c.text)
-                Spacer(Modifier.width(14.dp))
+                Icon(painterResource(icon), null, tint = M.c.text, modifier = Modifier.padding(top = 9.dp).size(21.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column(Modifier.weight(1f)) {
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
