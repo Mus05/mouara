@@ -1,30 +1,28 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "3.1",
-    "versionCode": 22,
+    "version": "3.2",
+    "versionCode": 23,
     "date": "2026-12-28",
-    "size": 18070031,
-    "url": "https://github.com/Mus05/mouara/releases/download/v3.1/Mouara-3.1.apk",
-    "sha256": "3a5b846a071f1da2124cfdfcba0dccbff0f84a29161706b8a04ca26659f83a1a",
+    "size": 17761323,
+    "url": "https://github.com/Mus05/mouara/releases/download/v3.2/Mouara-3.2.apk",
+    "sha256": "d771f7d802ee0270bbf4a6d2f1d2217cdd507e45add1997f57162da2d949cd4c",
     "notes": {
       "ms": [
-        "Rupa asal kembali, lebih kemas dan premium, siang dan malam",
-        "Bar bawah dengan animasi baharu: titisan melompat ke tab yang dipilih",
-        "Bila skrol, bar mengecil dan pemain mini turun ke sebelahnya",
-        "Pemain mini membesar jadi pemain penuh; tarik naik atau turun dengan jari",
-        "Cover terbang terus ke halaman lirik",
-        "Tajuk lagu yang panjang mengecil supaya muat",
-        "Semua ciri kekal. Kelantangan kembali ke pemain"
+        "Design lama kembali sepenuhnya, siang dan malam",
+        "Bar bawah kaca cecair yang boleh ditekan dan diseret",
+        "Bila skrol, pemain mini meluncur turun ke sebelah bar dan naik semula",
+        "Ikon titisan asal kembali, juga dalam pembukaan",
+        "Kilas Muzik dibuang",
+        "Lebih lancar semasa skrol, dibuka dan ditutup"
       ],
       "en": [
-        "The original look is back, tidier and more refined, by day and by night",
-        "A bottom bar with new movement: a drop leaps to the tab you choose",
-        "As you scroll, the bar draws together and the small player comes down beside it",
-        "The small player grows into the full one; pull it up or down with a finger",
-        "The cover flies on to the lyrics page",
-        "Long song titles are set smaller so they fit",
-        "Every feature is still here. Volume is back in the player"
+        "The original design is fully back, by day and by night",
+        "The liquid glass bottom bar you can tap and drag",
+        "As you scroll, the small player glides down beside the bar and lifts up again",
+        "The original drop icon is back, in the opening too",
+        "The music recap is gone",
+        "Smoother while scrolling, opening and leaving the app"
       ]
     }
   },
