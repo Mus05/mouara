@@ -53,6 +53,8 @@ fun LiquidToggle(
     modifier: Modifier = Modifier,
     accent: Color = Color.Unspecified,
     light: Boolean? = null,
+    /** The knob when on; a light accent (pearl) needs a dark one. */
+    thumb: Color = Color.White,
 ) {
     val isLightTheme = light ?: !isSystemInDarkTheme()
     val accentColor = if (accent != Color.Unspecified) accent else
@@ -178,7 +180,7 @@ fun LiquidToggle(
                     shadow = {
                         Shadow(
                             radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            color = Color.Black.copy(alpha = 0.16f)
                         )
                     },
                     innerShadow = {
@@ -197,7 +199,7 @@ fun LiquidToggle(
                     },
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
-                        drawRect(Color.White.copy(alpha = 1f - progress))
+                        drawRect(lerp(Color.White, thumb, dampedDragAnimation.value.fastCoerceIn(0f, 1f)).copy(alpha = 1f - progress))
                     }
                 )
                 .size(40f.dp, 24f.dp)

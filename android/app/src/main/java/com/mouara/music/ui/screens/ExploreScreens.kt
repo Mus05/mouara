@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
@@ -41,6 +40,11 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.edge
+import com.mouara.music.ui.theme.ripples
 import com.mouara.music.yt.Mood
 import com.mouara.music.yt.Page
 import com.mouara.music.yt.Playlist
@@ -68,20 +72,15 @@ fun ExploreScreen() {
 @Composable
 private fun ExploreButtons(s: Shelf) {
     val icons = listOf(R.drawable.ic_sparkles, R.drawable.ic_trending_up, R.drawable.ic_sun_moon)
-    val grads = listOf(
-        listOf(Color(0xFFFF375F), Color(0xFFFF8A5B)),
-        listOf(Color(0xFF5B8CFF), Color(0xFF8E7CF0)),
-        listOf(Color(0xFF20BF6B), Color(0xFF0FB9B1)),
-    )
+    val tones = listOf(Tones.garnet, Tones.slate, Tones.moss)
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m ->
             Column(
-                Modifier.weight(1f).height(92.dp).clip(RoundedRectangle(18.dp)).background(Brush.linearGradient(grads[i % 3]))
-                    .pressable({ open(m) }).padding(12.dp),
+                Modifier.weight(1f).height(104.dp).clip(Round.m).ripples(tones[i % 3], i).edge(Round.m).pressable({ open(m) }).padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(painterResource(icons[i % 3]), null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Text(m.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2)
+                Icon(painterResource(icons[i % 3]), null, tint = Pearl.copy(alpha = 0.92f), modifier = Modifier.size(19.dp))
+                Text(m.title, style = M.t.callout, color = Pearl, maxLines = 2)
             }
         }
     }
@@ -109,12 +108,12 @@ fun RadioScreen() {
         item(key = "stations") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"),
-                    listOf(Color(0xFF2B2B33), Color(0xFF55556A)), Modifier.weight(1f)) {
+                    Tones.graphite, 0, Modifier.weight(1f)) {
                     val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
                     if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
                 }
                 StationTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"),
-                    listOf(Color(0xFFB06AB3), Color(0xFFFF375F)), Modifier.weight(1f)) {
+                    Tones.rosewood, 1, Modifier.weight(1f)) {
                     val seed = lib.liked.randomOrNull()
                     if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
                 }
@@ -128,12 +127,12 @@ fun RadioScreen() {
                     items(topArtists, key = { it }) { name ->
                         val seed = lib.history.firstOrNull { e -> e.song.artists.any { it.name == name } }?.song
                         Column(Modifier.width(136.dp).pressable({ seed?.let { PlayerConn.playRadio(it, "$name Radio") } })) {
-                            Box(Modifier.size(136.dp).clip(RoundedRectangle(18.dp))) {
-                                com.mouara.music.ui.components.Artwork(seed?.thumbnail, Modifier.size(136.dp), RoundedRectangle(18.dp), hdSize = 400)
-                                Box(Modifier.size(136.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
-                                Icon(painterResource(R.drawable.io_radio), null, tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp))
+                            Box(Modifier.size(136.dp).clip(Round.m)) {
+                                com.mouara.music.ui.components.Artwork(seed?.thumbnail, Modifier.size(136.dp), Round.m, hdSize = 400)
+                                Box(Modifier.size(136.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
+                                Icon(painterResource(R.drawable.ic_radio), null, tint = Pearl, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(17.dp))
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(10.dp))
                             Text("$name Radio", style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1)
                         }
                     }

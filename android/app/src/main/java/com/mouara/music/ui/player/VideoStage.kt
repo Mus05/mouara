@@ -64,7 +64,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
@@ -77,6 +76,7 @@ import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.SheetTitle
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Round
 import com.mouara.music.yt.Song
 import kotlinx.coroutines.delay
 
@@ -139,12 +139,12 @@ fun SongVideoSwitch(s: Song, fg: Color, modifier: Modifier = Modifier) {
     if (s.isLocal) return
     val on by VideoMode.wanted.collectAsState()
     val state by VideoMode.state.collectAsState()
-    val x by animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f), label = "sv")
+    val x by animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 320f), label = "sv")
     val half = 74.dp
-    Box(modifier.height(36.dp).width(half * 2 + 6.dp).clip(Capsule()).background(fg.copy(alpha = 0.16f)).pressable({ VideoMode.toggle() }).padding(3.dp)) {
+    Box(modifier.height(36.dp).width(half * 2 + 6.dp).clip(Capsule()).background(fg.copy(alpha = 0.13f)).pressable({ VideoMode.toggle() }).padding(3.dp)) {
         Box(Modifier.graphicsLayer { translationX = x * half.toPx() }.width(half).height(30.dp).clip(Capsule()).background(fg.copy(alpha = 0.92f)))
         Row {
-            val inv = if (fg == Color.White) Color(0xFF121214) else Color.White
+            val inv = com.mouara.music.ui.theme.onAccent(fg)
             listOf(tr("Lagu", "Song") to R.drawable.io_musical_note, "Video" to R.drawable.ic_clapperboard).forEachIndexed { i, (label, icon) ->
                 val sel = (i == 1) == on
                 val tint = if (sel) inv else fg.copy(alpha = 0.85f)
@@ -152,7 +152,7 @@ fun SongVideoSwitch(s: Song, fg: Color, modifier: Modifier = Modifier) {
                     if (i == 1 && state == VideoMode.State.Looking) CircularProgressIndicator(color = tint, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
                     else Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1)
+                    Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = tint, maxLines = 1)
                 }
             }
         }
@@ -171,7 +171,7 @@ fun VideoNote(fg: Color, modifier: Modifier = Modifier) {
         else -> null
     }
     AnimatedVisibility(text != null, modifier, enter = fadeIn(), exit = fadeOut()) {
-        Text(text.orEmpty(), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+        Text(text.orEmpty(), style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = Color.White,
             modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 14.dp, vertical = 7.dp))
     }
 }
@@ -194,8 +194,8 @@ fun VideoCard(modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = 0.01f + 0.99f * shown }) { // never quite 0: an undrawn view gets no picture
             Box(
                 Modifier.width(fitW).aspectRatio(ratio)
-                    .shadow(34.dp, RoundedRectangle(20.dp), ambientColor = Color(accent), spotColor = Color(accent))
-                    .clip(RoundedRectangle(if (sharp) 12.dp else 20.dp)).background(Color.Black)
+                    .shadow(34.dp, Round.l, ambientColor = Color(accent).copy(alpha = 0.6f), spotColor = Color.Black)
+                    .clip(if (sharp) Round.s else Round.l).background(Color.Black)
                     .pointerInput(Unit) { detectTapGestures(onDoubleTap = { VideoMode.full.value = true }) },
             ) { if (!full && !pip) VideoPicture(Modifier.fillMaxSize()) }
             Spacer(Modifier.height(12.dp))
@@ -211,15 +211,15 @@ fun VideoCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun Bubble(icon: Int, size: Dp = 38.dp, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.32f)).pressable(onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).pressable(onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(size * 0.46f))
     }
 }
 
 @Composable
 private fun Bubble(text: String, fg: Color = Color.White, onClick: () -> Unit) {
-    Box(Modifier.height(38.dp).clip(Capsule()).background(Color.Black.copy(alpha = 0.32f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.ExtraBold), color = fg)
+    Box(Modifier.height(38.dp).clip(Capsule()).background(Color.Black.copy(alpha = 0.55f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = fg)
     }
 }
 
@@ -302,7 +302,7 @@ fun VideoFullscreenHost() {
         contentAlignment = Alignment.Center,
     ) {
         VideoPicture(Modifier.fit(ratio).graphicsLayer { val z = if (fill) zoomToFill(size.width, size.height) else 1f; scaleX = z; scaleY = z })
-        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.Bold), color = Color.White,
+        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.Medium), color = Color.White,
             modifier = Modifier.align(if (jump > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 60.dp))
         if (buffering && !controls) CircularProgressIndicator(color = Color.White)
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
@@ -310,7 +310,7 @@ fun VideoFullscreenHost() {
                 .windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song?.artistText.orEmpty(), style = M.t.subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     QualityBubble()
@@ -345,7 +345,7 @@ private fun SharpFullscreen(ratio: Float) {
         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(56.dp).fillMaxHeight().padding(vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
                 SideButton(R.drawable.ic_x, faint) { VideoMode.full.value = false }
-                SideButton(R.drawable.io_play_back, faint) { PlayerConn.prev() }
+                SideButton(R.drawable.io_play_skip_back, faint) { PlayerConn.prev() }
                 SideButton(R.drawable.ic_sliders_horizontal, if (line) Color.White else faint) { line = !line }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -356,7 +356,7 @@ private fun SharpFullscreen(ratio: Float) {
                 val a = LocalActivity.current
                 if (a != null && canPip(a)) SideButton(R.drawable.ic_app_window, faint) { enterPip(a) } else Spacer(Modifier.size(44.dp))
                 SideButton(if (playing) R.drawable.io_pause else R.drawable.io_play, Color.White) { PlayerConn.toggle() }
-                SideButton(R.drawable.io_play_forward, faint) { PlayerConn.next() }
+                SideButton(R.drawable.io_play_skip_forward, faint) { PlayerConn.next() }
             }
         }
         AnimatedVisibility(line) {
@@ -371,5 +371,5 @@ private fun SharpFullscreen(ratio: Float) {
 
 @Composable
 private fun SideButton(icon: Int, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(24.dp)) }
+    Box(Modifier.size(44.dp).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(21.dp)) }
 }

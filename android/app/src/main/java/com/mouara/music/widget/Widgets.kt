@@ -213,8 +213,8 @@ object Plate {
         val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (style == "solid" || art == null) {
-            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF1C1C22.toInt(), accent, 0xFF2B1B3D.toInt()), null, Shader.TileMode.CLAMP)
-            if (style == "solid" && art != null) p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF151519.toInt(), 0xFF26262C.toInt()), null, Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF1E1B20.toInt(), 0xFF161418.toInt(), 0xFF0B0A0C.toInt()), null, Shader.TileMode.CLAMP)
+            if (style == "solid" && art != null) p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF1E1B20.toInt(), 0xFF0F0E11.toInt()), null, Shader.TileMode.CLAMP)
             c.drawRect(r, p)
         } else {
             val sq = square(art)
@@ -223,7 +223,7 @@ object Plate {
             p.shader = BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setTranslate(-(side - w) / 2f, -(side - h) / 2f) })
             }
-            p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.35f) })
+            p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.05f) })
             c.drawRect(r, p)
             p.colorFilter = null
         }
@@ -231,16 +231,15 @@ object Plate {
             p.shader = null; p.color = 0x99000000.toInt(); c.drawRect(r, p)
             return out
         }
-        // Liquid glass (1.7): frost, artwork-coloured wash, a soft diagonal specular band, caustic glow and a vignette
-        // that keeps the text readable. The rim and top sheen are separate drawables so they never get cropped.
-        p.shader = null; p.color = 0x1FFFFFFF; c.drawRect(r, p)
-        p.color = 0x47000000; c.drawRect(r, p)
-        val wash = (accent and 0x00FFFFFF) or 0x4D000000
+        // Dark polished glass (2.3): the cover far out of focus under stone black, a little of its colour at the top left,
+        // and a vignette that keeps the text readable. The rim is a separate drawable so it never gets cropped.
+        p.shader = null; p.color = 0xA80B0A0C.toInt(); c.drawRect(r, p)
+        val wash = (accent and 0x00FFFFFF) or 0x33000000
         p.shader = RadialGradient(0f, 0f, maxOf(w, h) * 0.9f, intArrayOf(wash, 0x00000000), null, Shader.TileMode.CLAMP)
         c.drawRect(r, p)
-        p.shader = LinearGradient(w * 0.05f, 0f, w * 0.55f, h.toFloat(), intArrayOf(0x00FFFFFF, 0x2EFFFFFF, 0x00FFFFFF), floatArrayOf(0.3f, 0.5f, 0.7f), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(w * 0.05f, 0f, w * 0.55f, h.toFloat(), intArrayOf(0x00FFFFFF, 0x0FFFFFFF, 0x00FFFFFF), floatArrayOf(0.3f, 0.5f, 0.7f), Shader.TileMode.CLAMP)
         c.drawRect(r, p)
-        p.shader = RadialGradient(w * 0.85f, h * 1.25f, maxOf(w, h) * 0.6f, intArrayOf(0x24FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+        p.shader = RadialGradient(w * 0.85f, h * 1.25f, maxOf(w, h) * 0.6f, intArrayOf(0x0AFFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
         c.drawRect(r, p)
         p.shader = RadialGradient(w / 2f, h / 2f, maxOf(w, h) * 0.75f, intArrayOf(0x00000000, 0x00000000, 0x40000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(r, p)

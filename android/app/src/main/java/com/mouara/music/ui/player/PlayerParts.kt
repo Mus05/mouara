@@ -16,7 +16,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -59,7 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
@@ -69,35 +69,38 @@ import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Mono
+import com.mouara.music.ui.theme.asLight
+import com.mouara.music.ui.theme.figures
+import com.mouara.music.ui.theme.onAccent
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Slow, flowing gradient made from the artwork's colours (the "river" behind the player). */
+/** The page's own stone, lit from above by the artwork's colours: slow pools of light that breathe with the bass. */
 @Composable
-fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, animate: Boolean = true, beat: () -> Float = { 0f }) {
+fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, strength: Float = 0.4f, animate: Boolean = true, beat: () -> Float = { 0f }) {
     val t = rememberInfiniteTransition(label = "flow")
-    val ph by if (animate) t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Restart), label = "p")
+    val ph by if (animate) t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Restart), label = "p")
     else remember { mutableFloatStateOf(0.8f) }
-    val cols = (colors.ifEmpty { listOf(0xFF6D5BD0.toInt()) } + colors).take(4).map { Color(it) }
+    val cols = (colors.ifEmpty { listOf(0xFF6D5BD0.toInt()) } + colors).take(4).map { Color(it).asLight(base.luminance() < 0.3f) }
     Canvas(modifier.fillMaxSize()) {
         drawRect(base)
         val w = size.width
         val h = size.height
-        val r = maxOf(w, h) * (0.75f + 0.13f * beat()) // the colours breathe with the bass
+        val r = maxOf(w, h) * (0.62f + 0.07f * beat()) // the colours breathe with the bass
         val centers = listOf(
             Offset(w * (0.25f + 0.15f * cos(ph)), h * (0.2f + 0.10f * sin(ph * 1.3f))),
             Offset(w * (0.80f + 0.12f * sin(ph * 0.8f)), h * (0.35f + 0.12f * cos(ph))),
-            Offset(w * (0.30f + 0.18f * sin(ph * 1.1f)), h * (0.75f + 0.08f * cos(ph * 0.7f))),
-            Offset(w * (0.85f + 0.10f * cos(ph * 1.4f)), h * (0.90f + 0.06f * sin(ph))),
+            Offset(w * (0.30f + 0.18f * sin(ph * 1.1f)), h * (0.52f + 0.08f * cos(ph * 0.7f))),
+            Offset(w * (0.85f + 0.10f * cos(ph * 1.4f)), h * (0.66f + 0.06f * sin(ph))),
         )
         cols.forEachIndexed { i, c ->
-            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0f)), centers[i], r), r, centers[i])
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = strength), c.copy(alpha = 0f)), centers[i], r), r, centers[i])
         }
+        drawRect(Brush.verticalGradient(0.30f to base.copy(alpha = 0f), 1f to base.copy(alpha = 0.86f)))
     }
 }
 
-/** Apple-style scrubber: thin capsule that thickens while dragging, times and codec badge below. */
+/** A hairline with a small knob that grows under the finger; times and the quality below. */
 @Composable
 fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false) {
     val pos by NowPlaying.position.collectAsState()
@@ -107,7 +110,8 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
     val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-    val thick by animateDpAsState(if (dragging) 11.dp else 6.dp, label = "t")
+    val thick by animateDpAsState(if (dragging) 5.dp else 2.5.dp, label = "t")
+    val knob by animateDpAsState(if (dragging) 18.dp else 10.dp, label = "k")
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(26.dp)
@@ -123,22 +127,23 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
-                Box(Modifier.fillMaxWidth(frac).height(thick).background(fg.copy(alpha = if (dragging) 0.95f else 0.78f)))
+            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.18f))) {
+                Box(Modifier.fillMaxWidth(frac).height(thick).background(fg))
             }
+            Box(Modifier.offset(x = (maxWidth * frac - knob / 2).coerceIn(0.dp, maxWidth - knob)).size(knob).clip(CircleShape).background(fg))
         }
         if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val shown = if (dragging) (dragFrac * dur).toLong() else pos
-            Text(formatTime(shown), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f), modifier = Modifier.weight(1f))
+            Text(formatTime(shown), style = M.t.caption.copy(fontWeight = FontWeight.Normal).figures(), color = fg.copy(alpha = 0.65f), modifier = Modifier.weight(1f))
             if (showCodec && badge.isNotBlank()) Row(
-                Modifier.clip(Capsule()).border(0.8.dp, fg.copy(alpha = 0.35f), Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 4.dp),
+                Modifier.clip(Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (superbOn()) Icon(painterResource(R.drawable.ic_gem), null, tint = fg.copy(alpha = 0.85f), modifier = Modifier.padding(end = 5.dp).size(12.dp))
-                Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.8f))
+                Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.Normal), color = fg.copy(alpha = 0.72f))
                 Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = fg.copy(alpha = 0.6f), modifier = Modifier.padding(start = 3.dp).size(12.dp))
             }
-            Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f),
+            Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.copy(fontWeight = FontWeight.Normal).figures(), color = fg.copy(alpha = 0.65f),
                 modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
@@ -150,34 +155,38 @@ fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSide
     val buffering by NowPlaying.buffering.collectAsState()
     val shuffle by PlayerConn.shuffle.collectAsState()
     val repeat by PlayerConn.repeat.collectAsState()
+    val ink = onAccent(fg)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.5f), active = shuffle, fg = fg) { PlayerConn.toggleShuffle() }
-        BigIcon(R.drawable.io_play_back, fg, big * 0.62f) { PlayerConn.prev() }
-        Box(Modifier.size(big).clip(CircleShape).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
-            if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = fg, strokeWidth = 3.dp, modifier = Modifier.size(big * 0.6f))
+        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.55f), active = shuffle, fg = fg) { PlayerConn.toggleShuffle() }
+        BigIcon(R.drawable.io_play_skip_back, fg, big * 0.38f) { PlayerConn.prev() }
+        Box(Modifier.size(big).clip(CircleShape).background(fg).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
+            if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(big * 0.42f))
             else Icon(
-                painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = fg,
-                modifier = Modifier.size(big * 0.78f).graphicsLayer { translationX = if (playing) 0f else 3f },
+                painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = ink,
+                modifier = Modifier.size(big * 0.38f).graphicsLayer { translationX = if (playing) 0f else 3f },
             )
         }
-        BigIcon(R.drawable.io_play_forward, fg, big * 0.62f) { PlayerConn.next() }
-        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.5f), active = repeat != 0, fg = fg) { PlayerConn.cycleRepeat() }
+        BigIcon(R.drawable.io_play_skip_forward, fg, big * 0.38f) { PlayerConn.next() }
+        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.55f), active = repeat != 0, fg = fg) { PlayerConn.cycleRepeat() }
     }
 }
 
 @Composable
 private fun BigIcon(icon: Int, tint: Color, size: Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size * 1.5f).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(maxOf(size * 2f, 48.dp)).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size))
     }
 }
 
 @Composable
-fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint, size: Dp = 22.dp, onClick: () -> Unit) {
+fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint, size: Dp = 20.dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(if (active) fg.copy(alpha = 0.14f) else Color.Transparent).pressable(onClick),
+        Modifier.size(44.dp).clip(CircleShape).pressable(onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size)) }
+    ) {
+        Icon(painterResource(icon), null, tint = if (active) fg else tint, modifier = Modifier.size(size))
+        if (active) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp).clip(CircleShape).background(fg))
+    }
 }
 
 /** System media volume, kept in sync with the hardware buttons. */
@@ -198,7 +207,7 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
         onDispose { runCatching { ctx.unregisterReceiver(r) } }
     }
     var dragging by remember { mutableStateOf(false) }
-    val thick by animateDpAsState(if (dragging) 10.dp else 6.dp, label = "v")
+    val thick by animateDpAsState(if (dragging) 5.dp else 2.5.dp, label = "v")
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_volume), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
         BoxWithConstraints(
@@ -214,15 +223,15 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
+            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.18f))) {
                 Box(Modifier.fillMaxWidth(vol.toFloat() / max).height(thick).background(fg.copy(alpha = 0.8f)))
             }
         }
-        Icon(painterResource(R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(painterResource(R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(14.dp))
         Icon(
             painterResource(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_speaker), null, tint = fg.copy(alpha = 0.85f),
-            modifier = Modifier.size(22.dp).pressable({ openOutputSwitcher(ctx) }),
+            modifier = Modifier.size(20.dp).pressable({ openOutputSwitcher(ctx) }),
         )
     }
 }
@@ -270,7 +279,7 @@ fun LyricPreview(fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) 
         }
     }
     Row(modifier.fillMaxWidth().pressable(onClick), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text, style = M.t.headline.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(painterResource(R.drawable.ic_chevron_right), null, tint = fg.copy(alpha = 0.5f), modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
 }

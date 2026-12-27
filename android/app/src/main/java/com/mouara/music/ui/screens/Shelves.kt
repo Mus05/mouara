@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import com.mouara.music.ui.alive.reveal
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
@@ -32,8 +31,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.playback.PlayerConn
+import com.mouara.music.ui.alive.reveal
 import com.mouara.music.ui.components.Actions
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.ItemCard
@@ -43,6 +44,12 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.card
+import com.mouara.music.ui.theme.edge
+import com.mouara.music.ui.theme.ripples
 import com.mouara.music.yt.Album
 import com.mouara.music.yt.Artist
 import com.mouara.music.yt.Mood
@@ -108,7 +115,7 @@ fun CompactRow(item: YtItem) {
         Modifier.fillMaxWidth().pressable({ open(item) }, { longPress(item) }).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.thumbnail, Modifier.size(54.dp), if (item is Artist) androidx.compose.foundation.shape.CircleShape else RoundedRectangle(8.dp), hdSize = 226)
+        Artwork(item.thumbnail, Modifier.size(54.dp), if (item is Artist) androidx.compose.foundation.shape.CircleShape else Round.s, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -155,14 +162,14 @@ fun QuickPicks(s: Shelf) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { item ->
                             Row(
-                                Modifier.weight(1f).height(64.dp).clip(RoundedRectangle(16.dp)).background(c.card)
-                                    .pressable({ open(item, s.items, s.title) }, { longPress(item) }),
+                                Modifier.weight(1f).height(60.dp).card(Round.m)
+                                    .pressable({ open(item, s.items, s.title) }, { longPress(item) }).padding(start = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Artwork(item.thumbnail, Modifier.size(64.dp), RoundedRectangle(0.dp), hdSize = 226)
+                                Artwork(item.thumbnail, Modifier.size(48.dp), Round.s, hdSize = 226)
                                 Text(
-                                    item.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp),
+                                    item.title, style = M.t.subhead.copy(fontWeight = FontWeight.Medium, lineHeight = 18.sp), color = c.text, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 11.dp),
                                 )
                             }
                         }
@@ -173,10 +180,6 @@ fun QuickPicks(s: Shelf) {
         }
     }
 }
-
-private val moodPalette = listOf(
-    0xFFFF6B6B, 0xFFF7B731, 0xFF20BF6B, 0xFF0FB9B1, 0xFF4B7BEC, 0xFFA55EEA, 0xFFFD9644, 0xFFEB3B5A, 0xFF2D98DA, 0xFF8854D0,
-)
 
 @Composable
 fun MoodGrid(s: Shelf, title: String = s.title) {
@@ -197,25 +200,12 @@ fun MoodGrid(s: Shelf, title: String = s.title) {
 
 @Composable
 fun MoodTile(m: Mood, index: Int, modifier: Modifier = Modifier) {
-    val base = m.color?.let { Color(it.toInt() or 0xFF000000.toInt()) } ?: Color(moodPalette[index % moodPalette.size])
-    Box(
-        modifier.aspectRatio(1.9f).clip(RoundedRectangle(16.dp))
-            .background(Brush.linearGradient(listOf(base, base.copy(alpha = 0.72f).compositeOver(Color.Black))))
-            .pressable({ open(m) }),
-    ) {
-        Text(
-            m.title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2,
-            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-        )
+    Box(modifier.aspectRatio(1.9f).clip(Round.m).ripples(Tones.at(index), index).edge(Round.m).pressable({ open(m) })) {
+        Text(m.title, style = M.t.headline, color = Pearl, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(14.dp))
     }
 }
 
-private fun Color.compositeOver(bg: Color): Color {
-    val a = alpha
-    return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f)
-}
-
-/** Big "Keep going" cards: tall artwork with the title over a soft fade. */
+/** Tall artwork with the title over a soft fade. */
 @Composable
 fun BigCards(title: String, items: List<YtItem>, subtitle: String? = null) {
     if (items.isEmpty()) return
@@ -225,15 +215,15 @@ fun BigCards(title: String, items: List<YtItem>, subtitle: String? = null) {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(items, key = { "big-" + it.key }) { item ->
                 Box(
-                    Modifier.width(if (wide) 300.dp else 264.dp).aspectRatio(0.82f).clip(RoundedRectangle(24.dp))
+                    Modifier.width(if (wide) 240.dp else 212.dp).aspectRatio(0.8f).clip(Round.l).edge(Round.l)
                         .pressable({ open(item, items, title) }, { longPress(item) }),
                 ) {
                     Artwork(item.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 900)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xE60B0A0C))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                        Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(item.title, style = M.t.headline, color = Pearl, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val sub = com.mouara.music.ui.components.subtitleOf(item)
-                        if (sub.isNotBlank()) Text(sub, style = M.t.subhead, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sub.isNotBlank()) Text(sub, style = M.t.footnote, color = Pearl.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

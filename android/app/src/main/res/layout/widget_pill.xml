@@ -53,9 +53,9 @@
                 android:includeFontPadding="false"
                 android:singleLine="true"
                 android:text="@string/app_name"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FFF3EFF1"
                 android:textSize="14sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/p_artist"
@@ -67,7 +67,7 @@
                 android:includeFontPadding="false"
                 android:singleLine="true"
                 android:text="@string/widget_hint"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FFF3EFF1"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -88,6 +88,6 @@
             android:contentDescription="@string/widget_next"
             android:padding="7dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/widget_ff" />
+            android:src="@drawable/widget_next" />
     </LinearLayout>
 </FrameLayout>

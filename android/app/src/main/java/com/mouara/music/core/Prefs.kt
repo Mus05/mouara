@@ -105,10 +105,10 @@ object Prefs {
 
     // ---- Appearance
     val theme = str("theme", "system")                     // system | light | dark
-    val pureBlack = bool("pure_black", true)
+    val pureBlack = bool("pure_black", false)            // off = the "Mutiara Hitam" stone black
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
-    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono
+    val accent = str("accent", "pearl")                    // pearl | artwork | rose | ocean | mint | sunset | lavender | mono
     val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
     val visualizer = str("visualizer", "bars")             // off | bars | ring

@@ -26,14 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.formatMinutes
@@ -52,13 +48,20 @@ import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.card
+import com.mouara.music.ui.theme.edge
+import com.mouara.music.ui.theme.figures
+import com.mouara.music.ui.theme.ripples
 import com.mouara.music.yt.Shelf
 import com.mouara.music.yt.ShelfStyle
 import com.mouara.music.yt.YtItem
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen() {
@@ -90,31 +93,29 @@ fun LibraryScreen() {
     }
 }
 
-/** "Your listening experience" card from the reference video. */
+/** Minutes listened, in large thin figures. */
 @Composable
 fun ListeningCard(name: String) {
     val lib by Library.data.collectAsState()
     val st = lib.stats
     val since = remember(Prefs.installedAt.value) { SimpleDateFormat("MM/yy", Locale.US).format(Date(Prefs.installedAt.value)) }
+    val soft = Pearl.copy(alpha = 0.75f)
     Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(170.dp).clip(RoundedRectangle(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF8E2DE2), Color(0xFFFF375F), Color(0xFFFF8A5B))))
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(184.dp).clip(Round.l).ripples(Tones.garnet, 0).edge(Round.l)
             .pressable({ Nav.push(Route.Stats) }),
     ) {
-        Column(Modifier.padding(18.dp)) {
-            Text(tr("PENGALAMAN MENDENGAR ANDA", "YOUR LISTENING EXPERIENCE"), style = M.t.caption2, color = Color.White.copy(alpha = 0.85f))
-            Spacer(Modifier.height(14.dp))
-            Text("${st.totalMs / 60_000}", style = M.t.largeTitle.copy(fontSize = 42.sp), color = Color.White)
-            Text(tr("MINIT DIDENGAR", "MINUTES LISTENED"), style = M.t.caption2, color = Color.White.copy(alpha = 0.85f))
+        Column(Modifier.padding(start = 20.dp, top = 18.dp)) {
+            Text(tr("Minit didengar", "Minutes listened"), style = M.t.subhead, color = Pearl.copy(alpha = 0.85f))
+            Text("%,d".format(st.totalMs / 60_000), style = M.t.largeTitle.copy(fontSize = 52.sp, lineHeight = 60.sp, letterSpacing = (-2).sp), color = Pearl)
         }
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text((name.ifBlank { "Mouara" }).uppercase(), style = M.t.callout.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
-                Text(tr("${st.plays} main · ${st.days.size} hari aktif", "${st.plays} plays · ${st.days.size} active days"), style = M.t.footnote, color = Color.White.copy(alpha = 0.85f))
+                Text(name.ifBlank { "Mouara" }, style = M.t.callout, color = Pearl, maxLines = 1)
+                Text(tr("${st.plays} main · ${st.days.size} hari aktif", "${st.plays} plays · ${st.days.size} active days"), style = M.t.footnote, color = soft)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(tr("AHLI SEJAK", "MEMBER SINCE"), style = M.t.caption2.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f))
-                Text(since, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                Text(tr("Ahli sejak", "Member since"), style = M.t.footnote, color = soft)
+                Text(since, style = M.t.callout.figures(), color = Pearl)
             }
         }
     }
@@ -124,14 +125,14 @@ fun ListeningCard(name: String) {
 fun LibRow(icon: Int, title: String, value: String? = null, last: Boolean = false, onClick: () -> Unit) {
     val c = M.c
     Column(Modifier.fillMaxWidth().pressable(onClick)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, tint = c.accent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = c.text2, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(18.dp))
             Text(title, style = M.t.body, color = c.text, modifier = Modifier.weight(1f))
-            if (value != null) Text(value, style = M.t.subhead, color = c.text3)
+            if (value != null) Text(value, style = M.t.subhead.figures(), color = c.text3)
             Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 6.dp).size(18.dp))
         }
-        if (!last) Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(0.6.dp).background(c.line))
+        if (!last) Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(0.6.dp).background(c.line))
     }
 }
 
@@ -213,7 +214,7 @@ fun LibraryListScreen(kind: String) {
                 items(lib.identified.size, key = { "id$it" }) { i ->
                     val it = lib.identified[i]
                     Row(Modifier.fillMaxWidth().pressable({ Nav.push(Route.Search); SearchState.query = "${it.title} ${it.artist}"; SearchState.submit() }).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        com.mouara.music.ui.components.Artwork(it.art, Modifier.size(50.dp), RoundedRectangle(8.dp))
+                        com.mouara.music.ui.components.Artwork(it.art, Modifier.size(50.dp), Round.s)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(it.title, style = M.t.body, color = c.text, maxLines = 1)
@@ -229,7 +230,7 @@ fun LibraryListScreen(kind: String) {
 @Composable
 fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AccentButton(tr("Main", "Play"), R.drawable.io_play, onPlay, Modifier.weight(1f), filled = false)
+        AccentButton(tr("Main", "Play"), R.drawable.io_play, onPlay, Modifier.weight(1f))
         AccentButton(tr("Rawak", "Shuffle"), R.drawable.ic_shuffle, onShuffle, Modifier.weight(1f), filled = false)
     }
 }
@@ -259,7 +260,7 @@ fun StatsScreen() {
             items(topArtists.size, key = { "ta$it" }) { i ->
                 val e = topArtists[i]
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", style = M.t.title3, color = c.accent, modifier = Modifier.width(34.dp))
+                    Text("${i + 1}", style = M.t.title1.figures(), color = c.text3, modifier = Modifier.width(40.dp))
                     Text(e.key, style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(formatMinutes(e.value), style = M.t.subhead, color = c.text2)
                 }
@@ -277,8 +278,8 @@ fun StatsScreen() {
 
 @Composable
 fun StatBox(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedRectangle(18.dp)).background(M.c.card).padding(14.dp)) {
-        Text(value, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = M.c.text, maxLines = 1)
+    Column(modifier.card(Round.m).padding(14.dp)) {
+        Text(value, style = M.t.title1.copy(fontSize = 24.sp), color = M.c.text, maxLines = 1)
         Text(label, style = M.t.footnote, color = M.c.text2, maxLines = 2)
     }
 }

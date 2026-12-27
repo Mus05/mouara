@@ -80,11 +80,11 @@ import com.mouara.music.playback.rememberPlaybackClock
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.fontFamily
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** Lines switch a touch early so the eye lands on them as they are sung. */
 private const val LEAD_MS = 140L
@@ -215,7 +215,7 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
         ) {
             Icon(painterResource(R.drawable.ic_arrow_down), null, tint = fg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(6.dp))
-            Text(tr("Baris semasa", "Current line"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg)
+            Text(tr("Baris semasa", "Current line"), style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = fg)
         }
     }
 }
@@ -284,8 +284,8 @@ private fun LyricLineView(
         horizontalAlignment = when (textAlign) { TextAlign.End -> Alignment.End; TextAlign.Center -> Alignment.CenterHorizontally; else -> Alignment.Start },
     ) {
         val style = M.t.title1.copy(
-            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight.SemiBold else FontWeight.ExtraBold,
-            shadow = if (glow && isActive) Shadow(fg.copy(alpha = 0.45f), blurRadius = 24f) else null,
+            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight.Medium else FontWeight.SemiBold,
+            shadow = if (glow && isActive) Shadow(fg.copy(alpha = 0.30f), blurRadius = 22f) else null,
         )
         if (isActive && wordSync) {
             WordFillText(ln.text, spans, style, textAlign, fg, clock, offsetMs)

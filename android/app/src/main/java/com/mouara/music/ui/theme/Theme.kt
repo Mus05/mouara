@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -27,7 +28,7 @@ import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.playback.NowPlaying
 
-/** Mouara palette: cozy minimal neutrals + one accent. */
+/** Mouara palette ("Mutiara Hitam", 2.3): stone neutrals with a trace of rose, and one pearl light. */
 @Immutable
 data class MouaraColors(
     val dark: Boolean,
@@ -44,48 +45,59 @@ data class MouaraColors(
     val glassTint: Color,
     val glassRim: Color,
     val chip: Color,
-    val danger: Color = Color(0xFFFF453A),
+    /** Liked songs: the one warm sign that stays whatever the accent. */
+    val love: Color = Color(0xFFE0566C),
+    val good: Color = Color(0xFF6FA98C),
+    val danger: Color = Color(0xFFE5524B),
 )
 
-val LocalColors = staticCompositionLocalOf { lightColors(Color(0xFFFF375F)) }
+val Pearl = Color(0xFFEAE5E8)
+val Ink = Color(0xFF17151A)
+
+val LocalColors = staticCompositionLocalOf { lightColors(Ink) }
 val LocalFonts = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
+
+/** Dark ink on light accents (pearl), pearl on dark ones. */
+fun onAccent(accent: Color): Color = if (accent.luminance() > 0.5f) Color(0xFF141215) else Color(0xFFF9F7FA)
 
 fun lightColors(accent: Color) = MouaraColors(
     dark = false,
-    bg = Color(0xFFF2F2F7),
-    bgElevated = Color(0xFFFFFFFF),
-    card = Color(0xFFFFFFFF),
-    cardPressed = Color(0xFFE9E9EE),
-    text = Color(0xFF0B0B0F),
-    text2 = Color(0xFF5E616B),
-    text3 = Color(0xFF9A9CA5),
-    line = Color(0xFFE3E3E8),
+    bg = Color(0xFFF1F0F2),
+    bgElevated = Color(0xFFFBFAFC),
+    card = Color(0xFFFBFAFC),
+    cardPressed = Color(0xFFE6E4E8),
+    text = Ink,
+    text2 = Color(0xFF5F5A63),
+    text3 = Color(0xFF746F78),
+    line = Ink.copy(alpha = 0.10f),
     accent = accent,
-    onAccent = Color.White,
-    glassTint = Color(0xFFFAFAFC).copy(alpha = 0.42f),
-    glassRim = Color.White.copy(alpha = 0.7f),
-    chip = Color(0xFFE6E7EC),
+    onAccent = onAccent(accent),
+    glassTint = Color(0xFFFBFAFC).copy(alpha = 0.50f),
+    glassRim = Color.White.copy(alpha = 0.75f),
+    chip = Color(0xFFE5E3E8),
 )
 
 fun darkColors(accent: Color, pureBlack: Boolean) = MouaraColors(
     dark = true,
-    bg = if (pureBlack) Color(0xFF000000) else Color(0xFF0E0E12),
-    bgElevated = Color(0xFF1C1C1E),
-    card = Color(0xFF1C1C1F),
-    cardPressed = Color(0xFF2A2A2E),
-    text = Color(0xFFF5F5F7),
-    text2 = Color(0xFFA0A0A8),
-    text3 = Color(0xFF6B6B73),
-    line = Color(0xFF2C2C30),
+    bg = if (pureBlack) Color(0xFF000000) else Color(0xFF0B0A0C),
+    bgElevated = Color(0xFF18161A),
+    card = Color(0xFF151317),
+    cardPressed = Color(0xFF221F24),
+    text = Color(0xFFF3EFF1),
+    text2 = Color(0xFFA8A2A6),
+    text3 = Color(0xFF8A8488),
+    line = Color(0xFFF0EAEE).copy(alpha = 0.10f),
     accent = accent,
-    onAccent = Color.White,
-    glassTint = Color(0xFF1A1A1E).copy(alpha = 0.42f),
-    glassRim = Color.White.copy(alpha = 0.22f),
-    chip = Color(0xFF232327),
+    onAccent = onAccent(accent),
+    glassTint = Color(0xFF161418).copy(alpha = 0.50f),
+    glassRim = Color.White.copy(alpha = 0.20f),
+    chip = Color(0xFF1F1C21),
 )
 
+/** "pearl" follows the theme (pearl on dark, ink on light); the colour given here is only its swatch. */
 val accentChoices: List<Pair<String, Color>> = listOf(
-    "artwork" to Color(0xFFFF375F),
+    "pearl" to Pearl,
+    "artwork" to Pearl,
     "rose" to Color(0xFFFF375F),
     "coral" to Color(0xFFFF6B4A),
     "sunset" to Color(0xFFFF9F0A),
@@ -147,18 +159,19 @@ data class MouaraType(
     val caption2: TextStyle,
 )
 
+/** Large type is thin, small type is regular, and medium is the only emphasis. */
 fun mouaraType(f: FontFamily) = MouaraType(
-    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.ExtraBold, fontSize = 33.sp, lineHeight = 40.sp, letterSpacing = (-0.6).sp),
-    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp),
-    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
-    title3 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
-    headline = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
-    body = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
-    callout = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
+    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.Light, fontSize = 38.sp, lineHeight = 45.sp, letterSpacing = (-1.2).sp),
+    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp),
+    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.4).sp),
+    title3 = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp),
+    headline = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
+    body = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = (-0.1).sp),
+    callout = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, lineHeight = 20.sp, letterSpacing = (-0.1).sp),
     subhead = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp),
     footnote = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
     caption = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-    caption2 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.2.sp),
+    caption2 = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp),
 )
 
 val LocalType = staticCompositionLocalOf { mouaraType(FontFamily.Default) }
@@ -181,19 +194,22 @@ fun MouaraTheme(content: @Composable () -> Unit) {
     val pureBlack by Prefs.pureBlack.flow.collectAsState()
     val fontKey by Prefs.font.flow.collectAsState()
     val artAccent by NowPlaying.accent.collectAsState()
+    val pearl = if (dark) Pearl else Ink
     val accent = when (accentKey) {
-        "artwork" -> Color(artAccent).let { a -> if (a == Color(0xFFFF5C8A)) Color(0xFFFF375F) else readableAccent(a, dark) }
-        else -> accentChoices.firstOrNull { it.first == accentKey }?.second ?: Color(0xFFFF375F)
+        "pearl" -> pearl
+        "artwork" -> Color(artAccent).let { a -> if (a == Color(0xFFFF5C8A)) pearl else readableAccent(a, dark) } // nothing played yet
+        else -> accentChoices.firstOrNull { it.first == accentKey }?.second ?: pearl
     }
     val colors = if (dark) darkColors(accent, pureBlack) else lightColors(accent)
     val family = remember(fontKey) { fontFamily(fontKey) }
     val type = remember(family) { mouaraType(family) }
     val view = LocalView.current
+    val lightBars = !dark && Bars.dark == 0
     if (!view.isInEditMode) SideEffect {
         val w = (view.context as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(w, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
     }
     val scheme = if (dark) darkColorScheme(primary = accent, background = colors.bg, surface = colors.card, onSurface = colors.text, onBackground = colors.text)

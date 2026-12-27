@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,23 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.BuildConfig
 import com.mouara.music.R
 import com.mouara.music.backup.Backup
-import com.mouara.music.backup.WifiShare
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Lang
 import com.mouara.music.core.Prefs
@@ -70,10 +61,10 @@ import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.accentChoices
 import com.mouara.music.ui.theme.fontChoices
 import com.mouara.music.ui.theme.fontFamily
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private fun fmtDate(ms: Long) = if (ms <= 0) tr("Belum pernah", "Never") else SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
 
@@ -100,13 +91,13 @@ fun SettingsScreen() {
                     Modifier.fillMaxWidth().pressable({ Nav.push(if (cookie.isBlank()) Route.Login else Route.SettingsPage("account")) }).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(54.dp).clip(CircleShape).background(c.chip), contentAlignment = Alignment.Center) {
                         if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.size(54.dp).clip(CircleShape))
-                        else Text((name.ifBlank { "M" }).take(1).uppercase(), style = M.t.title2, color = Color.White)
+                        else Text((name.ifBlank { "M" }).take(1).uppercase(), style = M.t.title2, color = c.text)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (cookie.isBlank()) tr("Log masuk YouTube Music", "Sign in to YouTube Music") else name.ifBlank { tr("Akaun disambung", "Account connected") }, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = c.text)
+                        Text(if (cookie.isBlank()) tr("Log masuk YouTube Music", "Sign in to YouTube Music") else name.ifBlank { tr("Akaun disambung", "Account connected") }, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = c.text)
                         Text(if (cookie.isBlank()) tr("Segerak lagu disukai & playlist", "Sync likes & playlists") else handle.ifBlank { "YouTube Music" }, style = M.t.subhead, color = c.text2)
                     }
                     Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(20.dp))
@@ -375,7 +366,7 @@ private fun AppearanceSettings() {
 }
 
 private fun accentLabel(k: String) = when (k) {
-    "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
+    "pearl" -> tr("Mutiara", "Pearl"); "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
     "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; else -> "Mono"
 }
 

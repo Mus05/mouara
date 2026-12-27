@@ -52,9 +52,9 @@
                 android:includeFontPadding="false"
                 android:singleLine="true"
                 android:text="@string/app_name"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FFF3EFF1"
                 android:textSize="16sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/w_artist"
@@ -66,7 +66,7 @@
                 android:includeFontPadding="false"
                 android:singleLine="true"
                 android:text="@string/widget_hint"
-                android:textColor="#FFFFFFFF"
+                android:textColor="#FFF3EFF1"
                 android:textSize="13sp" />
 
             <FrameLayout
@@ -96,7 +96,7 @@
                     android:layout_weight="1"
                     android:contentDescription="@string/widget_prev"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/widget_rew" />
+                    android:src="@drawable/widget_prev" />
 
                 <FrameLayout
                     android:layout_width="0dp"
@@ -121,7 +121,7 @@
                     android:layout_weight="1"
                     android:contentDescription="@string/widget_next"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/widget_ff" />
+                    android:src="@drawable/widget_next" />
             </LinearLayout>
 
             <FrameLayout

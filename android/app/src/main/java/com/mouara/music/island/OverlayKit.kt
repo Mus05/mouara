@@ -109,7 +109,7 @@ internal class GlassPainter(private val d: Float) {
     private fun vertical(from: Int, to: Int) = LinearGradient(0f, 0f, 0f, 1f, from, to, Shader.TileMode.CLAMP)
     private val sheen = vertical(Color.WHITE, 0x00FFFFFF)
     private var glow = vertical(0x00FFFFFF, Color.WHITE)
-    private val rimShader = LinearGradient(0f, 0f, 1f, 1f, intArrayOf(0xB3FFFFFF.toInt(), 0x14FFFFFF, 0x0AFFFFFF, 0x59FFFFFF),
+    private val rimShader = LinearGradient(0f, 0f, 1f, 1f, intArrayOf(0x66FFFFFF, 0x12FFFFFF, 0x0AFFFFFF, 0x33FFFFFF),
         floatArrayOf(0f, 0.38f, 0.62f, 1f), Shader.TileMode.CLAMP)
     private val spot = RadialGradient(0f, 0f, 1f, Color.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP)
 
@@ -125,7 +125,7 @@ internal class GlassPainter(private val d: Float) {
     /** [open] 0 = pill (dark, neutral) … 1 = card (tinted, frosted artwork). Clamped here. */
     fun body(c: Canvas, s: RectF, r: Float, open: Float) {
         val o = unit(open)
-        fill.color = blend(0xE60B0B0F.toInt(), fade(tint, 0.86f), o * 0.85f)
+        fill.color = blend(0xF00B0A0C.toInt(), fade(tint, 0.86f), o * 0.85f)
         c.drawRoundRect(s, r, r, fill)
         val art = frosted
         val sh = frostShader
@@ -206,8 +206,8 @@ internal fun roundImage(ctx: Context, radius: () -> Float) = ImageView(ctx).appl
 
 internal fun overlayText(ctx: Context, font: Typeface, sp: Float, bold: Boolean) = TextView(ctx).apply {
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-    typeface = Typeface.create(font, if (bold) Typeface.BOLD else Typeface.NORMAL)
-    setTextColor(if (bold) Color.WHITE else 0xB3FFFFFF.toInt())
+    typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(font, if (bold) 500 else 400, false) else Typeface.create(font, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    setTextColor(if (bold) 0xFFF3EFF1.toInt() else 0xB3F3EFF1.toInt())
     maxLines = 1; isSingleLine = true
     ellipsize = TextUtils.TruncateAt.END
     includeFontPadding = false
@@ -248,9 +248,9 @@ internal class GlassButton(ctx: Context, icon: Int, private val iconPx: Float, p
         private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d }
         override fun onBoundsChange(b: android.graphics.Rect) {
             fill.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(),
-                if (primary) 0x5CFFFFFF else 0x2EFFFFFF, if (primary) 0x24FFFFFF else 0x10FFFFFF, Shader.TileMode.CLAMP)
+                if (primary) 0x38FFFFFF else 0x1AFFFFFF, if (primary) 0x24FFFFFF else 0x10FFFFFF, Shader.TileMode.CLAMP)
             rim.shader = LinearGradient(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-                0x99FFFFFF.toInt(), 0x14FFFFFF, Shader.TileMode.CLAMP)
+                0x4DFFFFFF, 0x14FFFFFF, Shader.TileMode.CLAMP)
         }
         override fun draw(canvas: Canvas) {
             val b = bounds

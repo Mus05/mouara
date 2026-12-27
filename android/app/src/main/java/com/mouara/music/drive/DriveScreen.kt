@@ -1,6 +1,5 @@
 package com.mouara.music.drive
 
-import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.text.format.DateFormat
@@ -82,7 +81,6 @@ import androidx.compose.ui.unit.min
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Lang
 import com.mouara.music.core.formatTime
@@ -94,15 +92,19 @@ import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.pressable
+import com.mouara.music.ui.theme.DarkStage
+import com.mouara.music.ui.theme.Ink
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
 import com.mouara.music.yt.SearchFilter
 import com.mouara.music.yt.Song
 import com.mouara.music.yt.YouTube
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Hosts driving mode above the app (before the dialog host, so its prompts appear on top). */
 @Composable
@@ -111,17 +113,17 @@ fun DriveHost() {
         Drive.open,
         enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.85f, stiffness = 320f), initialScale = 0.94f),
         exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.96f),
-    ) { DriveScreen { Drive.stop() } }
+    ) { DarkStage { DriveScreen { Drive.stop() } } }
 }
 
-private val White = Color.White
-private val Dim = Color.White.copy(alpha = 0.66f)
+private val White = Pearl
+private val Dim = Pearl.copy(alpha = 0.68f)
 
 /** Flat glass: a light fill and a rim that catches light at the top. No live blur, so the phone stays cool next to Maps. */
 private fun Modifier.pane(shape: Shape, fill: Float = 0.09f): Modifier = this
     .clip(shape)
-    .background(Brush.verticalGradient(listOf(White.copy(alpha = fill + 0.05f), White.copy(alpha = fill))))
-    .border(0.8.dp, Brush.linearGradient(listOf(White.copy(alpha = 0.38f), White.copy(alpha = 0.05f), White.copy(alpha = 0.16f))), shape)
+    .background(Brush.verticalGradient(listOf(White.copy(alpha = fill + 0.015f), White.copy(alpha = fill))))
+    .border(0.8.dp, Brush.linearGradient(listOf(White.copy(alpha = 0.24f), White.copy(alpha = 0.05f), White.copy(alpha = 0.12f))), shape)
 
 private class DriveActions(
     val navigate: (String) -> Unit,
@@ -193,10 +195,10 @@ fun DriveScreen(onClose: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize()
-            .background(Color(0xFF08080B))
+            .background(Color(0xFF0B0A0C))
             .drawBehind {
-                drawRect(Brush.radialGradient(listOf(glowA.copy(alpha = 0.42f), Color.Transparent), Offset(size.width * 0.12f, 0f), size.maxDimension * 0.75f))
-                drawRect(Brush.radialGradient(listOf(glowB.copy(alpha = 0.30f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.7f))
+                drawRect(Brush.radialGradient(listOf(glowA.copy(alpha = 0.28f), Color.Transparent), Offset(size.width * 0.12f, 0f), size.maxDimension * 0.75f))
+                drawRect(Brush.radialGradient(listOf(glowB.copy(alpha = 0.18f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.7f))
             }
             .clickable(remember { MutableInteractionSource() }, null) {} // nothing underneath reacts
             .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -240,7 +242,7 @@ private fun TopBar(a: DriveActions, onClose: () -> Unit, compactTab: Int?, onTab
     val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(60_000 - value % 60_000 + 20) } }
     val clock = remember(now) { DateFormat.getTimeFormat(ctx).format(Date(now)) }
     Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(clock, style = M.t.title1.copy(fontWeight = FontWeight.ExtraBold), color = White, maxLines = 1, softWrap = false)
+        Text(clock, style = M.t.title1.copy(fontWeight = FontWeight.SemiBold), color = White, maxLines = 1, softWrap = false)
         if (compactTab == null) {
             val date = remember(now / 60_000) { SimpleDateFormat("EEE, d MMM", if (Lang.ms) Locale("ms") else Locale.ENGLISH).format(Date(now)) }
             Spacer(Modifier.width(12.dp))
@@ -255,7 +257,7 @@ private fun TopBar(a: DriveActions, onClose: () -> Unit, compactTab: Int?, onTab
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(painterResource(icon), listOf(tr("Lagu", "Now playing"), tr("Muzik", "Music"), tr("Peta", "Map"))[i],
-                            tint = if (compactTab == i) Color.Black else White, modifier = Modifier.size(22.dp))
+                            tint = if (compactTab == i) Ink else White, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -304,11 +306,11 @@ private fun NowPanel(modifier: Modifier) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
                 if (stacked) {
-                    Artwork(s.thumbnail, Modifier.size(stackedArt).align(Alignment.CenterHorizontally), RoundedRectangle(28.dp), hdSize = 544)
+                    Artwork(s.thumbnail, Modifier.size(stackedArt).align(Alignment.CenterHorizontally), Round.xl, hdSize = 544)
                     Spacer(Modifier.height(18.dp))
                     Titles(s, 2)
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(s.thumbnail, Modifier.size(rowArt), RoundedRectangle(if (rowArt > 100.dp) 24.dp else 16.dp), hdSize = 544)
+                    Artwork(s.thumbnail, Modifier.size(rowArt), if (rowArt > 100.dp) Round.l else Round.m, hdSize = 544)
                     Spacer(Modifier.width(18.dp))
                     Box(Modifier.weight(1f)) { Titles(s, if (rowArt >= 100.dp) 2 else 1) }
                 }
@@ -325,7 +327,7 @@ private fun NowPanel(modifier: Modifier) {
 private fun Titles(s: Song, lines: Int) {
     AnimatedContent(s, contentKey = { it.id }, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(120)) }, label = "drive-title") { song ->
         Column {
-            Text(song.title, style = (if (lines > 1) M.t.title1 else M.t.title2).copy(fontWeight = FontWeight.ExtraBold), color = White, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            Text(song.title, style = (if (lines > 1) M.t.title1 else M.t.title2).copy(fontWeight = FontWeight.SemiBold), color = White, maxLines = lines, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(3.dp))
             Text(song.artistText, style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -338,7 +340,7 @@ private fun LyricLine() {
     val lyrics by NowPlaying.lyrics.collectAsState()
     val text = remember(line, lyrics) { NowPlaying.currentLineText() }
     AnimatedContent(text, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(140)) }, label = "drive-line") {
-        Text(it, style = M.t.title2.copy(fontWeight = FontWeight.Bold), color = White.copy(alpha = 0.92f), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(it, style = M.t.title2.copy(fontWeight = FontWeight.SemiBold), color = White.copy(alpha = 0.92f), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -371,8 +373,8 @@ private fun Controls(s: Song, play: Dp) {
         RoundButton(if (liked) R.drawable.io_heart else R.drawable.io_heart_outline, tr("Suka", "Like"), small, small * 0.46f, tint = if (liked) Color(accent) else White) { PlayerConn.toggleLike() }
         RoundButton(R.drawable.io_play_skip_back, tr("Sebelum", "Previous"), side, side * 0.46f, fill = 0.14f) { PlayerConn.prev() }
         Box(Modifier.pressable({ PlayerConn.toggle() }).size(play).clip(CircleShape).background(White), contentAlignment = Alignment.Center) {
-            if (buffering && !playing) CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(play * 0.36f))
-            else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), tr("Main / jeda", "Play / pause"), tint = Color.Black, modifier = Modifier.size(play * 0.48f))
+            if (buffering && !playing) CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.size(play * 0.36f))
+            else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), tr("Main / jeda", "Play / pause"), tint = Ink, modifier = Modifier.size(play * 0.48f))
         }
         RoundButton(R.drawable.io_play_skip_forward, tr("Seterusnya", "Next"), side, side * 0.46f, fill = 0.14f) { PlayerConn.next() }
         RoundButton(R.drawable.ic_shuffle, tr("Rawak", "Shuffle"), small, small * 0.42f, tint = if (shuffle) Color(accent) else White) { PlayerConn.toggleShuffle() }
@@ -391,9 +393,9 @@ private fun SidePanel(a: DriveActions, modifier: Modifier) {
                     Modifier.weight(1f).fillMaxHeight().clip(Capsule()).background(if (on) White.copy(alpha = 0.92f) else Color.Transparent).pressable({ Drive.panel = p }),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(if (p == Drive.Panel.Map) R.drawable.ic_map else R.drawable.ic_list_music), null, tint = if (on) Color.Black else White, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(if (p == Drive.Panel.Map) R.drawable.ic_map else R.drawable.ic_list_music), null, tint = if (on) Ink else White, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(label, style = M.t.headline, color = if (on) Color.Black else White)
+                    Text(label, style = M.t.headline, color = if (on) Ink else White)
                 }
             }
         }
@@ -405,14 +407,14 @@ private fun SidePanel(a: DriveActions, modifier: Modifier) {
 @Composable
 private fun Tile(icon: Int, title: String, subtitle: String?, modifier: Modifier = Modifier, art: String? = null, fill: Float = 0.09f, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        modifier.pressable(onClick, onLongClick).height(72.dp).pane(RoundedRectangle(22.dp), fill).padding(horizontal = 14.dp),
+        modifier.pressable(onClick, onLongClick).height(72.dp).pane(Round.l, fill).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (art != null) Artwork(art, Modifier.size(46.dp), RoundedRectangle(12.dp), hdSize = 226)
+        if (art != null) Artwork(art, Modifier.size(46.dp), Round.s, hdSize = 226)
         else Icon(painterResource(icon), null, tint = White, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = M.t.footnote, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -455,7 +457,7 @@ private fun MapPanel(a: DriveActions, modifier: Modifier) {
         item(key = "go") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Tile(R.drawable.ic_search, tr("Ke mana?", "Where to?"), tr("Taip destinasi", "Type a destination"), Modifier.weight(1f), fill = 0.16f, onClick = a.askPlace)
-                Box(Modifier.pressable(a.speakPlace).size(72.dp).pane(RoundedRectangle(22.dp), 0.16f), contentAlignment = Alignment.Center) {
+                Box(Modifier.pressable(a.speakPlace).size(72.dp).pane(Round.l, 0.16f), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_mic), tr("Sebut destinasi", "Say your destination"), tint = White, modifier = Modifier.size(26.dp))
                 }
             }

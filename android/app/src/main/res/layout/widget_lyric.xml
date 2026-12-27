@@ -60,9 +60,9 @@
                     android:includeFontPadding="false"
                     android:singleLine="true"
                     android:text="@string/widget_lyric"
-                    android:textColor="#FFFFFFFF"
+                    android:textColor="#FFF3EFF1"
                     android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/l_artist"
@@ -74,7 +74,7 @@
                     android:includeFontPadding="false"
                     android:singleLine="true"
                     android:text="@string/app_name"
-                    android:textColor="#FFFFFFFF"
+                    android:textColor="#FFF3EFF1"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -121,9 +121,9 @@
             android:lineSpacingMultiplier="1.05"
             android:maxLines="3"
             android:text="@string/widget_lyric_hint"
-            android:textColor="#FFFFFFFF"
+            android:textColor="#FFF3EFF1"
             android:textSize="20sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/l_next"

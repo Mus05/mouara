@@ -3,7 +3,6 @@ package com.mouara.music.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -48,6 +46,7 @@ import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Round
 import kotlin.math.roundToInt
 
 /** "Playing Next": reorder with a long-press drag, swipe a row away to remove it. */
@@ -67,7 +66,7 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = fg)
+                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = fg)
                 if (name.isNotBlank()) Text(tr("Dari ", "From ") + name, style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SmallIcon(R.drawable.ic_shuffle, fg, active = shuffle, fg = fg, size = 18.dp) { PlayerConn.toggleShuffle() }
@@ -105,10 +104,10 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
                         .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(s.thumbnail, Modifier.size(46.dp), RoundedRectangle(7.dp), hdSize = 226)
+                    Artwork(s.thumbnail, Modifier.size(44.dp), Round.s, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Medium), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(s.artistText, style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Box(

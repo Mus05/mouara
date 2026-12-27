@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,13 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -66,15 +62,21 @@ import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.asLight
+import com.mouara.music.ui.theme.edge
+import com.mouara.music.ui.theme.ripples
 import com.mouara.music.yt.SearchFilter
 import com.mouara.music.yt.Song
 import com.mouara.music.yt.YouTube
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /*
  * Mouara 1.8 — "alive" pieces: things that move gently and react, so the app never looks empty.
@@ -106,51 +108,31 @@ fun dayPart(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): DayPa
 // ---------------------------------------------------------------------------------------------- living header
 
 /**
- * Soft aurora behind the top of Home: three colour blobs drifting slowly (tinted by what is playing, or by the
- * accent), light bubbles rising through it like air in water, all fading into the page. [fade] goes 0..1 as the
- * page scrolls so it melts away under the content.
+ * Deep light behind the top of Home: three soft pools of colour (from what is playing, or the house tones) moving
+ * very slowly, fading into the page. [fade] goes 0..1 as the page scrolls so it melts away under the content.
  */
 @Composable
-fun LivingHeader(fade: () -> Float, height: Dp = 360.dp) {
+fun LivingHeader(fade: () -> Float, height: Dp = 420.dp) {
     val c = M.c
     val song by NowPlaying.song.collectAsState()
     val palette by NowPlaying.palette.collectAsState()
-    val hsv = remember(c.accent) { FloatArray(3).also { android.graphics.Color.colorToHSV(c.accent.toArgb(), it) } }
-    fun shifted(deg: Float) = Color(android.graphics.Color.HSVToColor(floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1].coerceAtLeast(0.45f), hsv[2].coerceAtLeast(0.7f))))
-    val base = if (song != null && palette.size >= 3) palette.take(3).map { Color(it) } else listOf(c.accent, shifted(42f), shifted(-58f))
-    val c1 by animateColorAsState(base[0], tween(1200), label = "a1")
-    val c2 by animateColorAsState(base[1], tween(1200), label = "a2")
-    val c3 by animateColorAsState(base[2], tween(1200), label = "a3")
-    val phase by loop(0f, 1f, 26_000, rest = 0.2f)
-    val strength = if (c.dark) 0.5f else 0.32f
+    val base = if (song != null && palette.size >= 3) palette.take(3).map { Color(it).asLight(c.dark) } else listOf(Tones.rosewood.r3, Tones.indigo.r3, Tones.slate.r3)
+    val c1 by animateColorAsState(base[0], tween(1800), label = "a1")
+    val c2 by animateColorAsState(base[1], tween(1800), label = "a2")
+    val c3 by animateColorAsState(base[2], tween(1800), label = "a3")
+    val phase by loop(0f, 1f, 64_000, rest = 0.2f)
+    val strength = if (c.dark) 0.34f else 0.16f
     val bg = c.bg
-    val bubbles = remember {
-        val r = kotlin.random.Random(5)
-        List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), 1.5f + r.nextFloat() * 4f, 0.5f + r.nextFloat() * 0.9f) } // x, offset, radius dp, speed
-    }
     // Clipped: in landscape the colour circles are taller than the header.
     Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade(); clip = true }) {
-        val p = if (motionOn) phase else 0.2f
-        val w = size.width; val h = size.height
-        val a = 2f * PI.toFloat() * p
-        fun blob(col: Color, cx: Float, cy: Float, r: Float) =
+        val w = size.width; val h = size.height; val u = minOf(w, h * 1.1f) // landscape is not lit any brighter
+        val a = 2f * PI.toFloat() * phase
+        fun pool(col: Color, cx: Float, cy: Float, r: Float) =
             drawCircle(Brush.radialGradient(listOf(col.copy(alpha = strength), col.copy(alpha = 0f)), Offset(cx, cy), r), r, Offset(cx, cy))
-        blob(c1, w * (0.22f + 0.12f * sin(a)), h * (0.22f + 0.08f * cos(a * 2f)), w * 0.62f)
-        blob(c2, w * (0.82f + 0.10f * cos(a + 1.3f)), h * (0.18f + 0.10f * sin(a + 0.7f)), w * 0.55f)
-        blob(c3, w * (0.55f + 0.16f * sin(a * 1f + 2.4f)), h * (0.46f + 0.07f * cos(a + 2f)), w * 0.5f)
-        // Bubbles rising.
-        bubbles.forEach { b ->
-            val prog = ((p * 6f * b[3] + b[1]) % 1f)
-            val y = h * (1.05f - prog * 1.1f)
-            val x = w * b[0] + sin((prog * 6f + b[1] * 10f)) * 10.dp.toPx()
-            val r = b[2].dp.toPx()
-            val alpha = (sin(prog * PI.toFloat()) * (if (c.dark) 0.28f else 0.4f))
-            drawCircle(Color.White.copy(alpha = alpha * 0.35f), r, Offset(x, y))
-            drawCircle(Color.White.copy(alpha = alpha), r, Offset(x, y), style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = alpha), r * 0.28f, Offset(x - r * 0.35f, y - r * 0.35f))
-        }
-        // Melt into the page.
-        drawRect(Brush.verticalGradient(0.45f to bg.copy(alpha = 0f), 1f to bg))
+        pool(c1, w * (0.14f + 0.08f * sin(a)), h * (0.10f + 0.05f * cos(a * 2f)), u * 0.72f)
+        pool(c2, w * (0.90f + 0.07f * cos(a + 1.3f)), h * (0.06f + 0.06f * sin(a + 0.7f)), u * 0.60f)
+        pool(c3, w * (0.58f + 0.10f * sin(a + 2.4f)), h * (0.34f + 0.05f * cos(a + 2f)), u * 0.52f)
+        drawRect(Brush.verticalGradient(0.35f to bg.copy(alpha = 0f), 1f to bg)) // melt into the page
     }
 }
 
@@ -185,84 +167,68 @@ private fun lineFor(part: DayPart, seed: Int): String {
     return lines[seed % lines.size]
 }
 
-/** Greeting with a gently moving sun / moon, and one line that suits the hour. */
+/** The line above "Home": a small sun or moon that rocks gently, and the greeting for this hour. */
 @Composable
-fun GreetingBlock(name: String) {
+fun GreetingKicker(name: String) {
     val c = M.c
     val part = remember { dayPart() }
-    val seed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val icon = when (part) {
         DayPart.Morning -> R.drawable.ic_sunrise
         DayPart.Noon -> R.drawable.ic_sun
         DayPart.Evening -> R.drawable.ic_sunset
         DayPart.Night -> R.drawable.ic_moon_star
     }
-    val bob by loop(-1f, 1f, 2600, rest = 0f, reverse = true)
-    val spin by loop(0f, 360f, 24_000, rest = 0f)
-    val enter = remember { Animatable(if (motionOn) 0f else 1f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 160f)) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-            .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18.dp.toPx() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.14f)).border(0.8.dp, c.accent.copy(alpha = 0.25f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(icon), null, tint = c.accent,
-                modifier = Modifier.size(22.dp).graphicsLayer {
-                    if (motionOn) {
-                        translationY = bob * 2.dp.toPx()
-                        rotationZ = if (part == DayPart.Noon) spin else bob * 6f
-                    }
-                },
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                greetingFor(part) + if (name.isNotBlank()) ", ${name.substringBefore(' ')}" else "",
-                style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(lineFor(part, seed), style = M.t.footnote, color = c.text2, maxLines = 2)
-        }
+    val rock by loop(-1f, 1f, 4200, rest = 0f, reverse = true)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, tint = c.text2, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = rock * 7f })
+        Spacer(Modifier.width(7.dp))
+        Text(
+            greetingFor(part) + if (name.isNotBlank()) ", ${name.substringBefore(' ')}" else "",
+            style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
+}
+
+/** One sentence that suits the hour, under the title. */
+@Composable
+fun GreetingLine() {
+    val part = remember { dayPart() }
+    val seed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    Text(lineFor(part, seed), style = M.t.subhead, color = M.c.text2, modifier = Modifier.padding(start = 16.dp, end = 72.dp, bottom = 18.dp))
 }
 
 // ---------------------------------------------------------------------------------------------- vibes
 
-private data class Vibe(val title: String, val sub: String, val query: String, val icon: Int, val a: Long, val b: Long)
+private data class Vibe(val title: String, val sub: String, val query: String, val icon: Int)
 
 private fun vibesFor(part: DayPart): List<Vibe> = when (part) {
     DayPart.Morning -> listOf(
-        Vibe(tr("Kopi Pagi", "Morning Coffee"), tr("Akustik lembut", "Soft acoustic"), "acoustic morning coffee songs", R.drawable.ic_coffee, 0xFFB9785A, 0xFF5B3A2E),
-        Vibe(tr("Semangat Pagi", "Rise & Shine"), tr("Pop ceria", "Upbeat pop"), "upbeat feel good pop hits", R.drawable.ic_sunrise, 0xFFFFB347, 0xFFFF5E62),
-        Vibe(tr("Fokus", "Focus"), "Lo-fi", "lofi focus study beats", R.drawable.ic_brain, 0xFF5B86E5, 0xFF36D1DC),
-        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell, 0xFFFF416C, 0xFFFF4B2B),
-        Vibe(tr("Lagu Melayu", "Malay Hits"), tr("Terkini", "Latest"), "lagu melayu terkini", R.drawable.ic_trending_up, 0xFF11998E, 0xFF38EF7D),
+        Vibe(tr("Kopi Pagi", "Morning Coffee"), tr("Akustik lembut", "Soft acoustic"), "acoustic morning coffee songs", R.drawable.ic_coffee),
+        Vibe(tr("Semangat Pagi", "Rise & Shine"), tr("Pop ceria", "Upbeat pop"), "upbeat feel good pop hits", R.drawable.ic_sunrise),
+        Vibe(tr("Fokus", "Focus"), "Lo-fi", "lofi focus study beats", R.drawable.ic_brain),
+        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell),
+        Vibe(tr("Lagu Melayu", "Malay Hits"), tr("Terkini", "Latest"), "lagu melayu terkini", R.drawable.ic_trending_up),
     )
     DayPart.Noon -> listOf(
-        Vibe(tr("Fokus Kerja", "Deep Work"), tr("Tanpa vokal", "No vocals"), "instrumental focus music", R.drawable.ic_brain, 0xFF4776E6, 0xFF8E54E9),
-        Vibe(tr("Pop Malaysia", "Malaysian Pop"), tr("Paling hangat", "Hottest now"), "lagu melayu terkini viral", R.drawable.ic_flame, 0xFFF7971E, 0xFFFF4E50),
-        Vibe(tr("Santai", "Chill"), tr("Rehat tengah hari", "Midday break"), "chill hits relax", R.drawable.ic_leaf, 0xFF56AB2F, 0xFF1D976C),
-        Vibe(tr("Indie Lokal", "Local Indie"), tr("Suara baharu", "New voices"), "indie malaysia", R.drawable.ic_guitar, 0xFFDA4453, 0xFF89216B),
-        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell, 0xFFFF416C, 0xFFFF4B2B),
+        Vibe(tr("Fokus Kerja", "Deep Work"), tr("Tanpa vokal", "No vocals"), "instrumental focus music", R.drawable.ic_brain),
+        Vibe(tr("Pop Malaysia", "Malaysian Pop"), tr("Paling hangat", "Hottest now"), "lagu melayu terkini viral", R.drawable.ic_flame),
+        Vibe(tr("Santai", "Chill"), tr("Rehat tengah hari", "Midday break"), "chill hits relax", R.drawable.ic_leaf),
+        Vibe(tr("Indie Lokal", "Local Indie"), tr("Suara baharu", "New voices"), "indie malaysia", R.drawable.ic_guitar),
+        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell),
     )
     DayPart.Evening -> listOf(
-        Vibe(tr("Pulang Kerja", "Drive Home"), tr("Lagu memandu", "Road songs"), "drive home songs", R.drawable.ic_car, 0xFFEE0979, 0xFFFF6A00),
-        Vibe(tr("Senja", "Golden Hour"), tr("Santai & hangat", "Warm & easy"), "sunset chill songs", R.drawable.ic_sunset, 0xFFFF9966, 0xFFFF5E62),
-        Vibe(tr("Nostalgia 90an", "90s Nostalgia"), tr("Lagu Melayu klasik", "Malay classics"), "lagu melayu 90an", R.drawable.ic_disc_3, 0xFF8E2DE2, 0xFF4A00E0),
-        Vibe(tr("Indie Lokal", "Local Indie"), tr("Suara baharu", "New voices"), "indie malaysia", R.drawable.ic_guitar, 0xFFDA4453, 0xFF89216B),
-        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell, 0xFFFF416C, 0xFFFF4B2B),
+        Vibe(tr("Pulang Kerja", "Drive Home"), tr("Lagu memandu", "Road songs"), "drive home songs", R.drawable.ic_car),
+        Vibe(tr("Senja", "Golden Hour"), tr("Santai & hangat", "Warm & easy"), "sunset chill songs", R.drawable.ic_sunset),
+        Vibe(tr("Nostalgia 90an", "90s Nostalgia"), tr("Lagu Melayu klasik", "Malay classics"), "lagu melayu 90an", R.drawable.ic_disc_3),
+        Vibe(tr("Indie Lokal", "Local Indie"), tr("Suara baharu", "New voices"), "indie malaysia", R.drawable.ic_guitar),
+        Vibe(tr("Senaman", "Workout"), tr("Tenaga penuh", "Full energy"), "workout gym hits", R.drawable.ic_dumbbell),
     )
     DayPart.Night -> listOf(
-        Vibe(tr("Malam Tenang", "Late Night"), "R&B & soul", "late night chill rnb", R.drawable.ic_cloud_moon, 0xFF283C86, 0xFF45A247),
-        Vibe(tr("Jiwang", "Heartfelt"), tr("Lagu cinta Melayu", "Malay love songs"), "lagu jiwang melayu", R.drawable.ic_heart, 0xFFEC008C, 0xFFFC6767),
-        Vibe(tr("Hujan Malam", "Rainy Night"), tr("Akustik & hujan", "Acoustic & rain"), "rainy night acoustic songs", R.drawable.ic_cloud_rain, 0xFF2C3E50, 0xFF4CA1AF),
-        Vibe(tr("Lo-fi Tidur", "Sleep Lo-fi"), tr("Perlahan-lahan", "Slow down"), "lofi sleep music", R.drawable.ic_bed, 0xFF141E30, 0xFF6A5ACD),
-        Vibe(tr("Piano", "Piano"), tr("Tenang", "Calm"), "calm piano music", R.drawable.ic_piano, 0xFF373B44, 0xFF4286F4),
+        Vibe(tr("Malam Tenang", "Late Night"), "R&B & soul", "late night chill rnb", R.drawable.ic_cloud_moon),
+        Vibe(tr("Jiwang", "Heartfelt"), tr("Lagu cinta Melayu", "Malay love songs"), "lagu jiwang melayu", R.drawable.ic_heart),
+        Vibe(tr("Hujan Malam", "Rainy Night"), tr("Akustik & hujan", "Acoustic & rain"), "rainy night acoustic songs", R.drawable.ic_cloud_rain),
+        Vibe(tr("Lo-fi Tidur", "Sleep Lo-fi"), tr("Perlahan-lahan", "Slow down"), "lofi sleep music", R.drawable.ic_bed),
+        Vibe(tr("Piano", "Piano"), tr("Tenang", "Calm"), "calm piano music", R.drawable.ic_piano),
     )
 }
 
@@ -299,42 +265,19 @@ fun VibeRow() {
 
 @Composable
 private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: () -> Unit) {
-    val a = Color(v.a); val b = Color(v.b)
-    val sweep by loop(-1f, 2f, 4200 + index * 450, rest = -1f)
-    val pulse by loop(0.85f, 1.1f, 520, rest = 1f, reverse = true)
+    val breath by loop(-1f, 1f, 5200 + index * 600, rest = 0f, reverse = true)
+    val pulse by loop(0.9f, 1.08f, 620, rest = 1f, reverse = true)
+    val part = remember { dayPart() }
     Box(
-        Modifier.width(width).height(width * 1.22f).reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L)
-            .clip(RoundedRectangle(24.dp))
-            .background(Brush.linearGradient(listOf(a, b)))
-            .drawWithContent {
-                drawContent()
-                // Slow diagonal light sweep, like light passing over glass.
-                if (motionOn) {
-                    val x = size.width * sweep
-                    drawRect(Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0f)),
-                        start = Offset(x - size.width * 0.5f, 0f), end = Offset(x + size.width * 0.1f, size.height),
-                    ))
-                }
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.14f), 0.4f to Color.Transparent))
-            }
-            .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.25f))), RoundedRectangle(24.dp))
-            .pressable(onClick),
+        Modifier.width(width).height(width * 1.24f).reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L)
+            .clip(Round.l).ripples(Tones.at(index + part.ordinal * 2 + 1), index) { breath }.edge(Round.l).pressable(onClick),
     ) {
-        Box(
-            Modifier.padding(12.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))
-                .border(0.8.dp, Color.White.copy(alpha = 0.45f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(v.icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-            Text(v.title, style = M.t.headline.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 2)
-            Text(v.sub, style = M.t.footnote, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+        Icon(painterResource(v.icon), null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.padding(16.dp).size(20.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 12.dp, bottom = 15.dp)) {
+            Text(v.title, style = M.t.headline, color = Pearl, maxLines = 2)
+            Text(v.sub, style = M.t.caption.copy(fontWeight = FontWeight.Normal), color = Pearl.copy(alpha = 0.72f), maxLines = 1)
         }
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(12.dp).size(30.dp).clip(CircleShape).background(Color.White)
-                .graphicsLayer { if (loading) { scaleX = pulse; scaleY = pulse } },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.io_play), null, tint = b, modifier = Modifier.size(14.dp)) }
+        if (loading) Box(Modifier.align(Alignment.TopEnd).padding(16.dp).size(10.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(CircleShape).background(Pearl))
     }
 }
 
@@ -351,45 +294,21 @@ fun recapYear(): Int {
     return if (cal.get(Calendar.MONTH) == Calendar.JANUARY) cal.get(Calendar.YEAR) - 1 else cal.get(Calendar.YEAR)
 }
 
-/** Festive card that opens the year recap stories. Sparkles twinkle over a moving gradient. */
+/** Opens the year recap stories: the year in large thin figures over slow rings of light. */
 @Composable
 fun RecapBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val year = remember { recapYear() }
-    val ph by loop(0f, 1f, 9000, rest = 0f)
-    val sparks = remember {
-        val r = kotlin.random.Random(23)
-        List(22) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), 1f + r.nextFloat() * 2.4f) }
-    }
+    val breath by loop(-1f, 1f, 6000, rest = 0f, reverse = true)
     Box(
-        modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(150.dp).clip(RoundedRectangle(26.dp))
-            .drawWithContent {
-                val a = 2f * PI.toFloat() * (if (motionOn) ph else 0f)
-                drawRect(Brush.linearGradient(
-                    listOf(Color(0xFF6A11CB), Color(0xFFFF2E7E), Color(0xFFFF9A3C)),
-                    start = Offset(size.width * (0.5f + 0.5f * cos(a)), 0f), end = Offset(size.width * (0.5f - 0.5f * cos(a)), size.height),
-                ))
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.1f), size.width * 0.4f), size.width * 0.4f, Offset(size.width * 0.85f, size.height * 0.1f))
-                sparks.forEach { s ->
-                    val tw = ((sin((ph * 6f + s[2]) * 2f * PI.toFloat()) + 1f) / 2f)
-                    val r = s[3].dp.toPx() * (0.5f + tw)
-                    val cx = s[0] * size.width; val cy = s[1] * size.height
-                    drawCircle(Color.White.copy(alpha = 0.25f + 0.6f * tw), r, Offset(cx, cy))
-                }
-                drawContent()
-            }
-            .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f))), RoundedRectangle(26.dp))
-            .pressable(onClick),
+        modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().height(148.dp).clip(Round.l)
+            .ripples(Tones.indigo, 0, words = false) { breath }.edge(Round.l).pressable(onClick),
     ) {
-        Column(Modifier.align(Alignment.CenterStart).padding(20.dp).fillMaxWidth(0.72f)) {
-            Text(tr("KILAS MUZIK", "MUSIC RECAP"), style = M.t.caption2.copy(letterSpacing = 2.sp, fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.85f))
-            Text("$year", style = M.t.largeTitle.copy(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold), color = Color.White)
-            Text(tr("Lagu, artis dan detik kau tahun ini", "Your songs, artists and moments this year"), style = M.t.footnote, color = Color.White.copy(alpha = 0.9f), maxLines = 2)
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 20.dp).fillMaxWidth(0.66f)) {
+            Text(tr("Kilas Muzik", "Music Recap"), style = M.t.subhead, color = Pearl.copy(alpha = 0.8f))
+            Text("$year", style = M.t.largeTitle.copy(fontSize = 46.sp, lineHeight = 52.sp, letterSpacing = (-1.8).sp), color = Pearl)
+            Text(tr("Lagu, artis dan detik kau tahun ini", "Your songs, artists and moments this year"), style = M.t.footnote, color = Pearl.copy(alpha = 0.8f), maxLines = 2)
         }
-        Box(
-            Modifier.align(Alignment.CenterEnd).padding(end = 20.dp).size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))
-                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_party_popper), null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Pearl.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).size(18.dp))
     }
 }
 
@@ -406,13 +325,13 @@ fun Modifier.reveal(key: String, delayMs: Long = 0L): Modifier = composed {
     LaunchedEffect(key) {
         if (a.value < 1f) {
             if (delayMs > 0) delay(delayMs)
-            a.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 190f))
+            a.animateTo(1f, spring(dampingRatio = 1f, stiffness = 120f))
         }
     }
     graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f)
-        translationY = (1f - a.value) * 26.dp.toPx()
-        val s = 0.96f + 0.04f * a.value
+        translationY = (1f - a.value) * 18.dp.toPx()
+        val s = 0.985f + 0.015f * a.value
         scaleX = s; scaleY = s
     }
 }
@@ -433,7 +352,7 @@ fun SkeletonShelves(quickPicks: Boolean = true) {
             Box(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp).size(140.dp, 18.dp).clip(Capsule()).background(brush))
             repeat(3) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    repeat(if (wide) 3 else 2) { Box(Modifier.weight(1f).height(64.dp).clip(RoundedRectangle(16.dp)).background(brush)) }
+                    repeat(if (wide) 3 else 2) { Box(Modifier.weight(1f).height(60.dp).clip(Round.m).background(brush)) }
                 }
             }
         }
@@ -442,7 +361,7 @@ fun SkeletonShelves(quickPicks: Boolean = true) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 repeat(if (wide) 5 else 3) {
                     Column {
-                        Box(Modifier.size(140.dp).clip(RoundedRectangle(14.dp)).background(brush))
+                        Box(Modifier.size(140.dp).clip(Round.m).background(brush))
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(110.dp, 12.dp).clip(Capsule()).background(brush))
                         Spacer(Modifier.height(6.dp))
@@ -489,6 +408,6 @@ fun FloatingIcon(icon: Int, tint: Color, glow: Color) {
             }
             drawCircle(glow.copy(alpha = 0.12f), base)
         }
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(40.dp).graphicsLayer { if (motionOn) translationY = bob * 4.dp.toPx() })
+        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(32.dp).graphicsLayer { if (motionOn) translationY = bob * 3.dp.toPx() })
     }
 }

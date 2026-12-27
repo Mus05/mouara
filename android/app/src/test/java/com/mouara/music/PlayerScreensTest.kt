@@ -116,9 +116,9 @@ class PlayerScreensTest {
     @Test @Config(qualifiers = "w411dp-h420dp-port-xhdpi") fun mixes() {
         fun s(i: Int) = Song("m$i", "Lagu", listOf(ArtistRef("A")), thumbnail = null)
         shot("home-mixes") { MixRow(listOf(
-            Mix("a", "Teman Malam", "Lagu yang selalu kau main waktu begini", com.mouara.music.R.drawable.ic_clock, 0xFF355C7D, 0xFFC06C84, listOf(s(1), s(2)), emptyList()),
-            Mix("b", "Mix Harian 1", "Sheila On 7, Nadhif Basalamah dan lagi", com.mouara.music.R.drawable.ic_sparkles, 0xFF7A5CFF, 0xFFFF5C8A, listOf(s(3)), emptyList()),
-            Mix("c", "Penemuan", "Belum pernah kau dengar", com.mouara.music.R.drawable.ic_navigation, 0xFF11998E, 0xFF38EF7D, emptyList(), listOf(s(4))),
+            Mix("a", "Teman Malam", "Lagu yang selalu kau main waktu begini", com.mouara.music.R.drawable.ic_clock, listOf(s(1), s(2)), emptyList()),
+            Mix("b", "Mix Harian 1", "Sheila On 7, Nadhif Basalamah dan lagi", com.mouara.music.R.drawable.ic_sparkles, listOf(s(3)), emptyList()),
+            Mix("c", "Penemuan", "Belum pernah kau dengar", com.mouara.music.R.drawable.ic_navigation, emptyList(), listOf(s(4))),
         )) }
     }
 

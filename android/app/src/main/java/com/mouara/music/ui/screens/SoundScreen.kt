@@ -5,19 +5,20 @@ import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -43,30 +44,37 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import com.mouara.music.playback.AudioFx
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlaybackService
-import com.mouara.music.ui.player.bars
-import com.mouara.music.ui.player.rememberLevels
 import com.mouara.music.ui.components.Actions
+import com.mouara.music.ui.components.ChoiceChip
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.pressable
+import com.mouara.music.ui.player.bars
+import com.mouara.music.ui.player.rememberLevels
 import com.mouara.music.ui.settings.SChoice
 import com.mouara.music.ui.settings.SGroup
 import com.mouara.music.ui.settings.SIntSlider
 import com.mouara.music.ui.settings.SLabel
 import com.mouara.music.ui.settings.SRow
 import com.mouara.music.ui.settings.SToggle
+import com.mouara.music.ui.theme.Ink
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.card
+import com.mouara.music.ui.theme.edge
+import com.mouara.music.ui.theme.ripples
 
 /**
  * Sound studio: one-tap scenes, a ten-band equalizer, rooms and effects. Everything is done by Mouara's own engine
@@ -96,7 +104,7 @@ fun EqualizerScreen() {
         item(key = "eq") {
             SLabel("Equalizer")
             SGroup { SToggle(R.drawable.ic_sliders_horizontal, tr("Equalizer 10 jalur", "10-band equalizer"), Prefs.eqEnabled, AudioFx.presetLabel(preset), divider = false) { AudioFx.setEnabled(it) } }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card().padding(vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                     Text("+${AudioFx.RANGE.toInt()} dB", style = M.t.caption, color = c.text3, modifier = Modifier.weight(1f))
                     Text(tr("Seret untuk ubah", "Drag to adjust"), style = M.t.caption, color = c.text3)
@@ -168,21 +176,21 @@ private fun Stage(style: String, fxOn: Boolean) {
     val playing by NowPlaying.playing.collectAsState()
     val song by NowPlaying.song.collectAsState()
     val hd by com.mouara.music.playback.HdLink.stage.collectAsState()
-    val dark = Color(0xFF14121F)
+    val dark = Ink
     Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(176.dp).clip(RoundedRectangle(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A1E5C), dark, Color(0xFF4A1D3F)))),
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(176.dp).clip(Round.l)
+            .ripples(Tones.indigo, 1).edge(Round.l),
     ) {
-        Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.v, Color.White) }
+        Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.v, Pearl.copy(alpha = 0.8f)) }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title1, color = Pearl)
                 Text(if (hd == com.mouara.music.playback.HdLink.Stage.On) tr("Video HD guna bunyi YouTube; pilih 360p untuk kesan ini", "HD video uses YouTube's sound; choose 360p for these effects") else if (playing) song?.title.orEmpty() else tr("Mainkan lagu untuk dengar perubahan", "Play a song to hear the changes"), style = M.t.footnote, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             // Held down: the song as it is. Let go: with the effects.
             Text(
-                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = if (bypass) dark else Color.White,
+                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.Medium), color = if (bypass) dark else Pearl,
                 modifier = Modifier.clip(Capsule()).background(Color.White.copy(alpha = if (bypass) 0.95f else 0.16f))
                     .pointerInput(Unit) { detectTapGestures(onPress = { AudioFx.compare(true); try { tryAwaitRelease() } finally { AudioFx.compare(false) } }) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -200,28 +208,22 @@ private fun Stage(style: String, fxOn: Boolean) {
 private fun SceneCard(s: AudioFx.Scene, on: Boolean, onClick: () -> Unit) {
     val c = M.c
     Column(
-        Modifier.width(112.dp).height(92.dp).clip(RoundedRectangle(22.dp))
-            .background(if (on) Brush.linearGradient(listOf(Color(0xFF7A5CFF), Color(0xFFFF5C8A))) else Brush.linearGradient(listOf(c.card, c.card)))
-            .pressable(onClick).padding(12.dp),
+        Modifier.width(112.dp).height(96.dp).clip(Round.m)
+            .background(if (on) c.accent else c.card).border(0.7.dp, if (on) Color.Transparent else c.line, Round.m)
+            .pressable(onClick).padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        val fg = if (on) Color.White else c.text
-        Icon(painterResource(s.icon), null, tint = fg, modifier = Modifier.size(24.dp))
-        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val fg = if (on) c.onAccent else c.text
+        Icon(painterResource(s.icon), null, tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun <T> Chips(options: List<T>, label: (T) -> String, selected: (T) -> Boolean, onLong: ((T) -> Unit)? = null, onPick: (T) -> Unit) {
-    val c = M.c
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options) { o ->
-            val sel = selected(o)
-            Text(
-                label(o), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (sel) c.bg else c.text,
-                modifier = Modifier.clip(Capsule()).background(if (sel) c.text else c.chip).pressable({ onPick(o) }, onLong?.let { { it(o) } })
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            )
+            ChoiceChip(label(o), selected(o), onLongClick = onLong?.let { { it(o) } }) { onPick(o) }
         }
     }
 }
@@ -277,7 +279,7 @@ private fun EqCurve(n: Int, levels: List<Float>, on: Boolean, onChange: (Int, Fl
         drawLine(c.text.copy(alpha = 0.12f), Offset(0f, zero), Offset(w, zero), 1.dp.toPx())
 
         // Band tracks with the filled part from 0 dB to the level.
-        val trackW = 6.dp.toPx()
+        val trackW = 3.dp.toPx()
         pts.forEachIndexed { i, p ->
             drawRoundRect(c.text.copy(alpha = 0.07f), Offset(p.x - trackW / 2, padY), Size(trackW, h - 2 * padY), CornerRadius(trackW / 2))
             val top = minOf(p.y, zero)
@@ -301,16 +303,17 @@ private fun EqCurve(n: Int, levels: List<Float>, on: Boolean, onChange: (Int, Fl
             }
         }
         val fill = Path().apply { addPath(curve); lineTo(w, h); lineTo(0f, h); close() }
-        drawPath(fill, Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.28f * dim), Color.Transparent), startY = padY, endY = h))
-        drawPath(curve, c.accent.copy(alpha = dim), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(fill, Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.12f * dim), Color.Transparent), startY = padY, endY = h))
+        drawPath(curve, c.accent.copy(alpha = dim), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
 
         // Knobs.
         pts.forEachIndexed { i, p ->
-            val r = if (i == dragging) 12.dp.toPx() else 8.dp.toPx()
+            val r = if (i == dragging) 11.dp.toPx() else 7.dp.toPx()
             if (i == dragging) drawCircle(c.accent.copy(alpha = 0.22f), r * 2f, p)
             drawCircle(Color.Black.copy(alpha = 0.12f), r + 1.dp.toPx(), p + Offset(0f, 1.dp.toPx()))
-            drawCircle(Color.White, r, p)
-            drawCircle(c.accent.copy(alpha = dim), r * 0.42f, p)
+            drawCircle(c.card, r, p)
+            drawCircle(androidx.compose.ui.graphics.lerp(c.card, c.accent, 0.35f + 0.65f * dim), r, p)
+            drawCircle(c.card, r * 0.36f, p)
         }
     }
 }

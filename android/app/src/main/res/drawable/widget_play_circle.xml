@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glossy play button (1.7): white disc with a soft lower shade and a glass ring. -->
+<!-- Play button: pearl disc with a soft lower shade and a glass ring. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <gradient android:angle="270" android:startColor="#FFFFFFFF" android:endColor="#FFE6E6EC" />
+            <gradient android:angle="270" android:startColor="#FFF3EFF1" android:endColor="#FFE4DFE2" />
         </shape>
     </item>
     <item>

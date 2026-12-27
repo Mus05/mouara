@@ -23,8 +23,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -60,13 +60,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Round
 import kotlinx.coroutines.delay
 
 /** In-window overlays (sheets, popovers, dialogs, toasts) so glass can refract the app behind them. */
@@ -98,7 +98,7 @@ object Overlay {
         val fr = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
         Text(title, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(bottom = 12.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedRectangle(12.dp)).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.fillMaxWidth().clip(Round.s).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
             if (text.isEmpty()) Text(hint, style = M.t.body, color = M.c.text3)
             BasicTextField(
                 text, { text = it }, singleLine = true, textStyle = M.t.body.copy(color = M.c.text),
@@ -125,7 +125,7 @@ object Overlay {
     fun <T> choose(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) = sheet { dismiss ->
         SheetTitle(title)
         options.forEach { (v, label) ->
-            MenuItem(label, if (v == selected) R.drawable.ic_check else null, tint = M.c.accent) { onPick(v); dismiss() }
+            MenuItem(label, if (v == selected) R.drawable.ic_check else null, tint = M.c.accent, strong = v == selected) { onPick(v); dismiss() }
         }
     }
 }
@@ -142,7 +142,7 @@ fun OverlayHost() {
             val dismiss = { Overlay.dismiss(e) }
             AnimatedVisibility(e.state, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
                 Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (e.kind == Overlay.Kind.Popover) 0.10f else 0.32f))
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (e.kind == Overlay.Kind.Popover) 0.22f else 0.5f))
                         .clickable(remember { MutableInteractionSource() }, null) { dismiss() },
                 )
             }
@@ -150,27 +150,27 @@ fun OverlayHost() {
                 Overlay.Kind.Sheet -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     AnimatedVisibility(
                         e.state,
-                        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it } + fadeIn(),
+                        enter = slideInVertically(spring(dampingRatio = 0.95f, stiffness = 340f)) { it } + fadeIn(),
                         exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(200)),
                     ) {
                         Column(
                             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(8.dp).navigationBarsPadding()
                                 .heightIn(max = 640.dp)
-                                .glass(RoundedRectangle(30.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.72f) else Color.White.copy(0.74f), blur = 24.dp)
+                                .glass(Round.xl, tint = if (c.dark) Color(0xFF161418).copy(0.80f) else Color(0xFFFBFAFC).copy(0.80f), blur = 28.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 10.dp),
                         ) {
-                            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).size(36.dp, 5.dp).clip(CircleShape).background(c.text3.copy(alpha = 0.5f)))
+                            Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).size(34.dp, 3.dp).clip(CircleShape).background(c.text3.copy(alpha = 0.6f)))
                             e.content(this, dismiss)
                         }
                     }
                 }
                 Overlay.Kind.Dialog -> Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-                    AnimatedVisibility(e.state, enter = scaleIn(spring(0.75f, 500f), initialScale = 0.9f) + fadeIn(), exit = scaleOut(targetScale = 0.94f) + fadeOut()) {
+                    AnimatedVisibility(e.state, enter = scaleIn(spring(0.95f, 380f), initialScale = 0.95f) + fadeIn(), exit = scaleOut(targetScale = 0.94f) + fadeOut()) {
                         Column(
                             Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                                .glass(RoundedRectangle(28.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.80f) else Color.White.copy(0.82f), blur = 24.dp)
+                                .glass(Round.xl, tint = if (c.dark) Color(0xFF161418).copy(0.86f) else Color(0xFFFBFAFC).copy(0.86f), blur = 28.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .padding(20.dp),
                         ) { e.content(this, dismiss) }
@@ -191,12 +191,12 @@ fun OverlayHost() {
                     AnimatedVisibility(
                         e.state,
                         modifier = Modifier.offset { IntOffset(x, y) },
-                        enter = scaleIn(spring(0.72f, 600f), initialScale = 0.4f, transformOrigin = origin) + fadeIn(tween(120)),
+                        enter = scaleIn(spring(0.88f, 480f), initialScale = 0.72f, transformOrigin = origin) + fadeIn(tween(120)),
                         exit = scaleOut(tween(160), targetScale = 0.6f, transformOrigin = origin) + fadeOut(tween(140)),
                     ) {
                         Column(
                             Modifier.width(w).heightIn(max = maxMenu)
-                                .glass(RoundedRectangle(24.dp), tint = if (c.dark) Color(0xFF26262B).copy(0.62f) else Color.White.copy(0.62f), blur = 22.dp)
+                                .glass(Round.l, tint = if (c.dark) Color(0xFF1A181C).copy(0.74f) else Color(0xFFFBFAFC).copy(0.72f), blur = 26.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState()),
                         ) { e.content(this, dismiss) }
@@ -215,7 +215,7 @@ fun OverlayHost() {
             enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut(),
         ) {
             Row(
-                Modifier.padding(horizontal = 24.dp).glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF2A2A2F).copy(0.7f) else Color.White.copy(0.7f))
+                Modifier.padding(horizontal = 24.dp).glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF1A181C).copy(0.8f) else Color(0xFFFBFAFC).copy(0.8f))
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -229,34 +229,35 @@ fun OverlayHost() {
 
 @Composable
 fun SheetTitle(text: String, subtitle: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Text(text, style = M.t.title3, color = M.c.text)
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp)) {
+        Text(text, style = M.t.title2, color = M.c.text)
         if (subtitle != null) Text(subtitle, style = M.t.subhead, color = M.c.text2)
     }
 }
 
 @Composable
 fun MenuSection(title: String) {
-    Box(Modifier.fillMaxWidth().background(M.c.text.copy(alpha = 0.06f)).padding(top = 8.dp)) {
-        Text(title, style = M.t.footnote, color = M.c.text2, modifier = Modifier.align(Alignment.Center).padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        MenuDivider()
+        Text(title, style = M.t.footnote, color = M.c.text3, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 2.dp))
     }
 }
 
 @Composable
 fun MenuDivider() {
-    Box(Modifier.fillMaxWidth().height(8.dp).background(M.c.text.copy(alpha = 0.06f)))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp).height(0.7.dp).background(M.c.line))
 }
 
 @Composable
-fun MenuItem(label: String, icon: Int?, value: String? = null, tint: Color = M.c.text, danger: Boolean = false, onClick: () -> Unit) {
+fun MenuItem(label: String, icon: Int?, value: String? = null, tint: Color = M.c.text, danger: Boolean = false, strong: Boolean = false, onClick: () -> Unit) {
     val c = M.c
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = M.t.body, color = if (danger) c.danger else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = if (strong) M.t.headline else M.t.body, color = if (danger) c.danger else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (value != null) Text(value, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(end = 10.dp))
-        if (icon != null) Icon(painterResource(icon), null, tint = if (danger) c.danger else tint, modifier = Modifier.size(21.dp))
+        if (icon != null) Icon(painterResource(icon), null, tint = if (danger) c.danger else tint.copy(alpha = 0.82f), modifier = Modifier.size(19.dp))
     }
 }
 
@@ -267,9 +268,9 @@ fun MenuQuickActions(actions: List<QuickAction>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
-                GlassIconButton(a.icon, a.onClick, size = 54.dp, iconSize = 22.dp, surface = M.c.text.copy(alpha = 0.06f))
+                GlassIconButton(a.icon, a.onClick, size = 50.dp, iconSize = 20.dp, surface = M.c.text.copy(alpha = 0.05f))
                 Spacer(Modifier.height(6.dp))
-                Text(a.label, style = M.t.caption, color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(a.label, style = M.t.caption, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -278,10 +279,10 @@ fun MenuQuickActions(actions: List<QuickAction>) {
 @Composable
 fun MenuHeader(title: String, subtitle: String, art: String?, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(50.dp), RoundedRectangle(9.dp), hdSize = 226)
+        Artwork(art, Modifier.size(50.dp), Round.s, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = M.t.subhead, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()

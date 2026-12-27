@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -51,11 +50,11 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.sign
 
 @Composable
 fun LiquidBottomTabs(
@@ -67,6 +66,8 @@ fun LiquidBottomTabs(
     accent: Color = Color.Unspecified,
     light: Boolean? = null,
     barHeight: androidx.compose.ui.unit.Dp = 64f.dp,
+    /** Without live blur (old phones, or chosen) the bar must hide what is behind it by itself. */
+    solid: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = light ?: !isSystemInDarkTheme()
@@ -74,8 +75,8 @@ fun LiquidBottomTabs(
         if (isLightTheme) Color(0xFF0088FF)
         else Color(0xFF0091FF)
     val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
-        else Color(0xFF121212).copy(0.4f)
+        if (isLightTheme) Color(0xFFFBFAFC).copy(if (solid) 0.96f else 0.5f)
+        else Color(0xFF1A181C).copy(if (solid) 0.95f else 0.5f)
 
     val tabsBackdrop = rememberLayerBackdrop()
 
@@ -289,8 +290,8 @@ fun LiquidBottomTabs(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(
-                            if (isLightTheme) Color.Black.copy(0.1f)
-                            else Color.White.copy(0.1f),
+                            if (isLightTheme) Color.Black.copy(0.07f)
+                            else Color.White.copy(0.09f),
                             alpha = 1f - progress
                         )
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))

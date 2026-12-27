@@ -1,30 +1,30 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "2.2.3",
-    "versionCode": 18,
-    "date": "2026-12-25",
-    "size": 17777615,
-    "url": "https://github.com/Mus05/mouara/releases/download/v2.2.3/Mouara-2.2.3.apk",
-    "sha256": "67e0649636c32de1a20f524bf814105aafe7e078b8cfe70d49623752de156a44",
+    "version": "2.3",
+    "versionCode": 19,
+    "date": "2026-12-28",
+    "size": 17794103,
+    "url": "https://github.com/Mus05/mouara/releases/download/v2.3/Mouara-2.3.apk",
+    "sha256": "4bda0f4b55cd4006a1018ef7d2c1e416a66758b0e3e2b7807e02859fa7f53bcf",
     "notes": {
       "ms": [
-        "Dibaiki: lagu tak lagi tersangkut dan melangkau selepas lebih kurang seminit",
-        "Update terus dari dalam app: Tetapan, Tentang, Semak kemas kini",
-        "Video sampai 1080p terus dalam pemain",
-        "Animasi baharu bila lagu disentuh",
-        "Mix peribadi di Utama: Mix Harian, Teman Malam, Penemuan",
-        "Mod Meja dengan jam, piring hitam dan lirik",
-        "Halaman kekal di tempat yang sama bila kau kembali"
+        "Rupa baharu \"Mutiara Hitam\": lebih tenang, kemas dan mewah, gelap dan cerah",
+        "Utama dengan satu kad besar untuk lagu semasa atau lagu terakhir",
+        "Pemain baharu: butang main bulat, garis masa nipis, tajuk panjang tak lagi terpotong",
+        "Cover riak air untuk mix, rasa, genre, stesen dan Kilas Muzik",
+        "Mod memandu, mod meja, widget dan Dynamic Island dalam gaya yang sama",
+        "Bar bawah lebih jelas pada telefon Android 11 ke bawah",
+        "Warna aksen asal kini Mutiara; tukar bila-bila dalam Tetapan, Rupa"
       ],
       "en": [
-        "Fixed: songs no longer stop and skip after about a minute",
-        "Updates from inside the app: Settings, About, Check for updates",
-        "Video up to 1080p right inside the player",
-        "New animation when you tap a song",
-        "Personal mixes on Home: Daily Mix, Night Companion, Discovery",
-        "Desk Mode with a clock, vinyl record and lyrics",
-        "Pages keep their place when you go back"
+        "New \"Black Pearl\" look: calmer, cleaner and more refined, dark and light",
+        "Home with one large card for the current or last song",
+        "New player: round play button, thin timeline, long titles are no longer cut off",
+        "Water-ripple covers for mixes, moods, genres, stations and Music Recap",
+        "Driving mode, desk mode, widgets and Dynamic Island in the same style",
+        "Clearer bottom bar on phones with Android 11 and below",
+        "The default accent is now Pearl; change it any time in Settings, Appearance"
       ]
     }
   },

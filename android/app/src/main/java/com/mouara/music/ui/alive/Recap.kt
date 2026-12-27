@@ -6,10 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -65,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -74,9 +69,14 @@ import com.mouara.music.data.LibraryData
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.pressable
+import com.mouara.music.ui.theme.DarkStage
+import com.mouara.music.ui.theme.Ink
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Pearl
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tone
+import com.mouara.music.ui.theme.Tones
 import com.mouara.music.yt.Song
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -84,6 +84,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Opens the year recap ("Kilas Muzik") over everything, like the player. */
 object Recap {
@@ -131,15 +132,14 @@ private fun computeRecap(lib: LibraryData, year: Int): RecapData {
 
 private enum class Page { Intro, Minutes, First, Artist, Songs, Persona, Empty, Outro }
 
-private fun pageColors(p: Page): Pair<Color, Color> = when (p) {
-    Page.Intro -> Color(0xFF6A11CB) to Color(0xFFFF2E7E)
-    Page.Minutes -> Color(0xFF0F2027) to Color(0xFF2C7DA0)
-    Page.First -> Color(0xFF3A1C71) to Color(0xFFD76D77)
-    Page.Artist -> Color(0xFFFF512F) to Color(0xFFDD2476)
-    Page.Songs -> Color(0xFF134E5E) to Color(0xFF71B280)
-    Page.Persona -> Color(0xFF141E30) to Color(0xFF6A5ACD)
-    Page.Empty -> Color(0xFF232526) to Color(0xFF414345)
-    Page.Outro -> Color(0xFFFF9A3C) to Color(0xFFFF2E7E)
+private fun pageTone(p: Page): Tone = when (p) {
+    Page.Intro -> Tones.indigo
+    Page.Minutes -> Tones.slate
+    Page.First -> Tones.rosewood
+    Page.Artist -> Tones.garnet
+    Page.Songs -> Tones.teal
+    Page.Persona, Page.Empty -> Tones.graphite
+    Page.Outro -> Tones.bronze
 }
 
 /** Hosts the recap above the app (call after the player host). */
@@ -150,7 +150,7 @@ fun RecapHost() {
         enter = fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 300f), initialScale = 0.9f),
         exit = fadeOut(tween(220)) + scaleOut(tween(220), targetScale = 0.94f),
     ) {
-        RecapStories { Recap.open = false }
+        DarkStage { RecapStories { Recap.open = false } }
     }
 }
 
@@ -189,14 +189,15 @@ private fun RecapStories(onClose: () -> Unit) {
         index = n
     }
 
-    val (ca, cb) = pageColors(page)
-    val a by animateColorAsState(ca, tween(700), label = "ca")
-    val b by animateColorAsState(cb, tween(700), label = "cb")
-    val ph by loop(0f, 1f, 14_000, rest = 0f)
+    val tone = pageTone(page)
+    val deep by animateColorAsState(tone.deep, tween(900), label = "deep")
+    val mid by animateColorAsState(tone.r2, tween(900), label = "mid")
+    val lit by animateColorAsState(tone.r3, tween(900), label = "lit")
+    val ph by loop(0f, 1f, 24_000, rest = 0f)
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(a, b)))
+            .background(deep)
             .pointerInput(pages.size) {
                 detectTapGestures(
                     onPress = { paused = true; tryAwaitRelease(); paused = false },
@@ -205,13 +206,15 @@ private fun RecapStories(onClose: () -> Unit) {
                 )
             },
     ) {
-        // Drifting light blobs.
+        // Wide, slow rings from one drop, high on the right.
         Canvas(Modifier.fillMaxSize()) {
             val ang = 2f * PI.toFloat() * ph
-            fun blob(cx: Float, cy: Float, r: Float, alpha: Float) =
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
-            blob(size.width * (0.2f + 0.15f * sin(ang)), size.height * (0.25f + 0.1f * cos(ang)), size.minDimension * 0.7f, 0.18f)
-            blob(size.width * (0.85f + 0.1f * cos(ang + 1f)), size.height * (0.75f + 0.08f * sin(ang + 2f)), size.minDimension * 0.8f, 0.14f)
+            val at = Offset(size.width * (0.86f + 0.03f * sin(ang)), size.height * (0.14f + 0.02f * cos(ang)))
+            val r = size.maxDimension
+            drawCircle(mid.copy(alpha = 0.45f), r * (0.74f + 0.02f * sin(ang * 2f)), at)
+            drawCircle(mid, r * (0.50f + 0.02f * cos(ang * 2f)), at)
+            drawCircle(lit.copy(alpha = 0.75f), r * (0.27f + 0.012f * sin(ang * 3f)), at)
+            drawRect(Brush.verticalGradient(0.2f to Color.Transparent, 1f to deep.copy(alpha = 0.85f)))
         }
         if (page == Page.Intro || page == Page.Outro) Confetti(index)
 
@@ -221,21 +224,21 @@ private fun RecapStories(onClose: () -> Unit) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     pages.indices.forEach { i ->
                         val f = when { i < index -> 1f; i > index -> 0f; else -> progress.value }
-                        Box(Modifier.weight(1f).height(3.dp).clip(Capsule()).background(Color.White.copy(alpha = 0.3f))) {
-                            Box(Modifier.fillMaxWidth(f).height(3.dp).clip(Capsule()).background(Color.White))
+                        Box(Modifier.weight(1f).height(3.dp).clip(Capsule()).background(Pearl.copy(alpha = 0.3f))) {
+                            Box(Modifier.fillMaxWidth(f).height(3.dp).clip(Capsule()).background(Pearl))
                         }
                     }
                 }
                 Spacer(Modifier.width(10.dp))
                 Box(
-                    Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).border(0.8.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                    Modifier.size(36.dp).clip(CircleShape).background(Pearl.copy(alpha = 0.2f)).border(0.8.dp, Pearl.copy(alpha = 0.5f), CircleShape)
                         .pressable(onClose),
                     contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(R.drawable.ic_x), null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                ) { Icon(painterResource(R.drawable.ic_x), null, tint = Pearl, modifier = Modifier.size(18.dp)) }
             }
             Text(
                 "Mouara · " + tr("Kilas Muzik", "Music Recap") + " $year",
-                style = M.t.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp), color = Color.White.copy(alpha = 0.8f),
+                style = M.t.caption, color = Pearl.copy(alpha = 0.8f),
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -265,11 +268,11 @@ private fun Modifier.stagger(a: Animatable<Float, *>, i: Int) = graphicsLayer {
 
 @Composable
 private fun Big(text: String, size: Int = 54) =
-    Text(text, style = M.t.largeTitle.copy(fontSize = size.sp, lineHeight = (size * 1.05f).sp, fontWeight = FontWeight.ExtraBold), color = Color.White)
+    Text(text, style = M.t.largeTitle.copy(fontSize = size.sp, lineHeight = (size * 1.05f).sp, letterSpacing = (-1.4).sp), color = Pearl)
 
 @Composable
 private fun Small(text: String, alpha: Float = 0.88f) =
-    Text(text, style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = alpha))
+    Text(text, style = M.t.title3.copy(fontWeight = FontWeight.Normal), color = Pearl.copy(alpha = alpha))
 
 @Composable
 private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
@@ -318,14 +321,14 @@ private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
             Box(Modifier.stagger(a, 1).size(220.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }) {
                     drawCircle(Color.Black.copy(alpha = 0.85f))
-                    for (k in 1..6) drawCircle(Color.White.copy(alpha = 0.06f), size.minDimension / 2f * (0.55f + k * 0.07f), style = Stroke(1.dp.toPx()))
+                    for (k in 1..6) drawCircle(Pearl.copy(alpha = 0.06f), size.minDimension / 2f * (0.55f + k * 0.07f), style = Stroke(1.dp.toPx()))
                 }
                 Artwork(s.thumbnail, Modifier.size(150.dp).graphicsLayer { rotationZ = spin }, CircleShape, hdSize = 600)
-                Box(Modifier.size(14.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f)))
+                Box(Modifier.size(14.dp).clip(CircleShape).background(Pearl.copy(alpha = 0.9f)))
             }
             Spacer(Modifier.height(20.dp))
             Box(Modifier.stagger(a, 2)) {
-                Text(s.title, style = M.t.title1.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(s.title, style = M.t.title1, color = Pearl, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.stagger(a, 2)) { Small(s.artistText, 0.8f) }
             Spacer(Modifier.height(8.dp))
@@ -341,20 +344,20 @@ private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
                 Canvas(Modifier.fillMaxSize()) {
                     for (k in 0 until 3) {
                         val f = (ring + k / 3f) % 1f
-                        drawCircle(Color.White.copy(alpha = 0.4f * (1f - f)), size.minDimension * (0.36f + 0.14f * f), style = Stroke(1.5.dp.toPx()))
+                        drawCircle(Pearl.copy(alpha = 0.4f * (1f - f)), size.minDimension * (0.36f + 0.14f * f), style = Stroke(1.5.dp.toPx()))
                     }
                 }
                 Artwork(d.topArtistArt, Modifier.size(150.dp), CircleShape, hdSize = 600)
             }
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.stagger(a, 2)) { Text(name, style = M.t.largeTitle.copy(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold), color = Color.White, textAlign = TextAlign.Center, maxLines = 2) }
+            Box(Modifier.stagger(a, 2)) { Text(name, style = M.t.largeTitle.copy(fontSize = 38.sp, letterSpacing = (-1.4).sp), color = Pearl, textAlign = TextAlign.Center, maxLines = 2) }
             Box(Modifier.stagger(a, 2)) { Small(tr("${ms / 60_000} minit bersama", "${ms / 60_000} minutes together"), 0.8f) }
             Spacer(Modifier.height(18.dp))
             d.topArtists.drop(1).forEachIndexed { i, (n, m) ->
                 Row(Modifier.stagger(a, 3 + i).fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 2}", style = M.t.title3.copy(fontWeight = FontWeight.ExtraBold), color = Color.White.copy(alpha = 0.7f), modifier = Modifier.width(30.dp))
-                    Text(n, style = M.t.headline, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${m / 60_000} min", style = M.t.subhead, color = Color.White.copy(alpha = 0.75f))
+                    Text("${i + 2}", style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = Pearl.copy(alpha = 0.7f), modifier = Modifier.width(30.dp))
+                    Text(n, style = M.t.headline, color = Pearl, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${m / 60_000} min", style = M.t.subhead, color = Pearl.copy(alpha = 0.75f))
                 }
             }
         }
@@ -363,19 +366,19 @@ private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             d.topSongs.forEachIndexed { i, (s, n) ->
                 Row(
-                    Modifier.stagger(a, 1 + i).fillMaxWidth().padding(vertical = 6.dp).clip(RoundedRectangle(18.dp))
-                        .background(Color.White.copy(alpha = if (i == 0) 0.22f else 0.12f)).border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedRectangle(18.dp))
+                    Modifier.stagger(a, 1 + i).fillMaxWidth().padding(vertical = 6.dp).clip(Round.m)
+                        .background(Pearl.copy(alpha = if (i == 0) 0.22f else 0.12f)).border(0.6.dp, Pearl.copy(alpha = 0.25f), Round.m)
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", style = M.t.title1.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, modifier = Modifier.width(34.dp))
-                    Artwork(s.thumbnail, Modifier.size(52.dp), RoundedRectangle(10.dp), hdSize = 226)
+                    Text("${i + 1}", style = M.t.title1, color = Pearl, modifier = Modifier.width(34.dp))
+                    Artwork(s.thumbnail, Modifier.size(52.dp), Round.s, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(s.title, style = M.t.headline, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(s.artistText, style = M.t.subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.title, style = M.t.headline, color = Pearl, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.artistText, style = M.t.subhead, color = Pearl.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(tr("$n×", "$n×"), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                    Text(tr("$n×", "$n×"), style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = Pearl)
                 }
             }
         }
@@ -391,44 +394,44 @@ private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
             val glow by loop(0.85f, 1.1f, 1600, rest = 1f, reverse = true)
             Box(
                 Modifier.stagger(a, 1).size(150.dp).graphicsLayer { scaleX = glow; scaleY = glow }.clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.05f))))
-                    .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                    .background(Brush.radialGradient(listOf(Pearl.copy(alpha = 0.35f), Pearl.copy(alpha = 0.05f))))
+                    .border(1.dp, Pearl.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(64.dp)) }
+            ) { Icon(painterResource(icon), null, tint = Pearl, modifier = Modifier.size(64.dp)) }
             Spacer(Modifier.height(22.dp))
-            Box(Modifier.stagger(a, 2)) { Text(title, style = M.t.largeTitle.copy(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold), color = Color.White, textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 2)) { Text(title, style = M.t.largeTitle.copy(fontSize = 38.sp, letterSpacing = (-1.4).sp), color = Pearl, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.stagger(a, 3)) { Text(desc, style = M.t.title3, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 3)) { Text(desc, style = M.t.title3, color = Pearl.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
         }
         Page.Empty -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.stagger(a, 0)) { FloatingIcon(R.drawable.ic_headphones, Color.White, Color.White) }
+            Box(Modifier.stagger(a, 0)) { FloatingIcon(R.drawable.ic_headphones, Pearl, Pearl) }
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.stagger(a, 1)) { Text(tr("Kilas kau masih kosong", "Your recap is still empty"), style = M.t.title1.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 1)) { Text(tr("Kilas kau masih kosong", "Your recap is still empty"), style = M.t.title1, color = Pearl, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.stagger(a, 2)) { Text(tr("Dengar lebih banyak lagu, dan kisah muzik kau akan muncul di sini.", "Listen to more music and your story will appear here."), style = M.t.title3, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 2)) { Text(tr("Dengar lebih banyak lagu, dan kisah muzik kau akan muncul di sini.", "Listen to more music and your story will appear here."), style = M.t.title3, color = Pearl.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
         }
         Page.Outro -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.stagger(a, 0)) { Text(tr("Terima kasih kerana mendengar", "Thanks for listening"), style = M.t.largeTitle.copy(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold), color = Color.White, textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 0)) { Text(tr("Terima kasih kerana mendengar", "Thanks for listening"), style = M.t.largeTitle.copy(fontSize = 36.sp, letterSpacing = (-1.4).sp), color = Pearl, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.stagger(a, 1)) { Text(tr("Jumpa lagi tahun depan, dengan lebih banyak lagu.", "See you next year, with even more music."), style = M.t.title3, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
+            Box(Modifier.stagger(a, 1)) { Text(tr("Jumpa lagi tahun depan, dengan lebih banyak lagu.", "See you next year, with even more music."), style = M.t.title3, color = Pearl.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
             Spacer(Modifier.height(28.dp))
             if (d.topSongs.isNotEmpty()) Row(
-                Modifier.stagger(a, 2).height(52.dp).clip(Capsule()).background(Color.White).pressable({
+                Modifier.stagger(a, 2).height(52.dp).clip(Capsule()).background(Pearl).pressable({
                     PlayerConn.play(d.topSongs.map { it.first }, 0, from = tr("Kilas Muzik ${d.year}", "Music Recap ${d.year}"))
                     onClose()
                 }).padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(R.drawable.io_play), null, tint = Color(0xFFFF2E7E), modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.io_play), null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(tr("Main lagu teratas kau", "Play your top songs"), style = M.t.headline, color = Color(0xFFFF2E7E))
+                Text(tr("Main lagu teratas kau", "Play your top songs"), style = M.t.headline, color = Ink)
             }
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.stagger(a, 3).height(46.dp).clip(Capsule()).background(Color.White.copy(alpha = 0.2f)).border(0.8.dp, Color.White.copy(alpha = 0.5f), Capsule())
+                Modifier.stagger(a, 3).height(46.dp).clip(Capsule()).background(Pearl.copy(alpha = 0.2f)).border(0.8.dp, Pearl.copy(alpha = 0.5f), Capsule())
                     .pressable(onClose).padding(horizontal = 24.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(tr("Tutup", "Close"), style = M.t.headline, color = Color.White) }
+            ) { Text(tr("Tutup", "Close"), style = M.t.headline, color = Pearl) }
         }
     }
 }
@@ -436,14 +439,14 @@ private fun PageContent(page: Page, d: RecapData, onClose: () -> Unit) {
 @Composable
 private fun Chip(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedRectangle(18.dp)).background(Color.White.copy(alpha = 0.16f)).border(0.6.dp, Color.White.copy(alpha = 0.3f), RoundedRectangle(18.dp)).padding(12.dp),
+        modifier.clip(Round.m).background(Pearl.copy(alpha = 0.16f)).border(0.6.dp, Pearl.copy(alpha = 0.3f), Round.m).padding(12.dp),
     ) {
-        Text(value, style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 1)
-        Text(label, style = M.t.footnote, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
+        Text(value, style = M.t.title2, color = Pearl, maxLines = 1)
+        Text(label, style = M.t.footnote, color = Pearl.copy(alpha = 0.8f), maxLines = 1)
     }
 }
 
-private val confettiColours = listOf(Color(0xFFFFD166), Color(0xFF06D6A0), Color(0xFF118AB2), Color(0xFFEF476F), Color.White, Color(0xFFB388FF))
+private val confettiColours = listOf(Pearl, Tones.bronze.core, Tones.garnet.core, Tones.indigo.core, Tones.slate.core, Tones.teal.core)
 
 /** A burst of falling paper confetti (restarts with [key]). */
 @Composable
@@ -453,7 +456,7 @@ private fun Confetti(key: Int) {
     LaunchedEffect(key) { t.animateTo(1f, tween(5200, easing = LinearEasing)) }
     val pieces = remember {
         val r = kotlin.random.Random(41)
-        List(70) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.35f, 0.6f + r.nextFloat() * 0.8f, r.nextFloat() * 360f, r.nextInt(confettiColours.size).toFloat(), r.nextFloat()) }
+        List(44) { floatArrayOf(r.nextFloat(), r.nextFloat() * 0.35f, 0.6f + r.nextFloat() * 0.8f, r.nextFloat() * 360f, r.nextInt(confettiColours.size).toFloat(), r.nextFloat()) }
     }
     Canvas(Modifier.fillMaxSize()) {
         val p = t.value

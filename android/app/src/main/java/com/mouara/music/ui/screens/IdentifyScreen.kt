@@ -16,7 +16,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.data.Identified
@@ -80,6 +77,9 @@ import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Tab
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.Round
+import com.mouara.music.ui.theme.Tones
+import com.mouara.music.ui.theme.card
 import com.mouara.music.yt.SearchFilter
 import com.mouara.music.yt.Song
 import com.mouara.music.yt.YouTube
@@ -166,7 +166,7 @@ fun IdentifyScreen() {
                                 IdState.NotFound -> tr("Tak dapat dikenal pasti", "Couldn't identify it")
                                 IdState.Failed -> tr("Ada masalah", "Something went wrong")
                             },
-                            style = M.t.title3, color = c.text, textAlign = TextAlign.Center,
+                            style = M.t.title1, color = c.text, textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -186,13 +186,13 @@ fun IdentifyScreen() {
         result?.let { r ->
             item(key = "result-${r.title}-${r.artist}") {
                 Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().clip(RoundedRectangle(28.dp)).background(c.card).padding(20.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().card().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Artwork(r.art, Modifier.size(200.dp), RoundedRectangle(18.dp), hdSize = 544)
+                    Artwork(r.art, Modifier.size(200.dp), Round.m, hdSize = 544)
                     Spacer(Modifier.height(16.dp))
                     Text(r.title, style = M.t.title2, color = c.text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(r.artist, style = M.t.callout, color = c.accent, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(r.artist, style = M.t.callout, color = c.text2, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!r.album.isNullOrBlank()) Text(r.album, style = M.t.footnote, color = c.text2, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(18.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -210,13 +210,13 @@ fun IdentifyScreen() {
                         .padding(horizontal = 16.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(i.art, Modifier.size(50.dp), RoundedRectangle(8.dp), hdSize = 226)
+                    Artwork(i.art, Modifier.size(50.dp), Round.s, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(i.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(i.artist, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(painterResource(R.drawable.io_play), null, tint = c.accent, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(R.drawable.io_play), null, tint = c.text2, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -236,7 +236,7 @@ private fun ListenOrb(active: Boolean, level: Float, onClick: () -> Unit) {
     val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(11000, easing = LinearEasing)), label = "spin")
     val lv by animateFloatAsState(level, tween(110), label = "level")
     val swell by animateFloatAsState(if (active) 1f + 0.16f * lv else 1f, spring(dampingRatio = 0.55f, stiffness = 320f), label = "swell")
-    val second = Color(0xFF8E7CF0)
+    val first = Tones.rosewood.core; val second = Tones.indigo.core
     Box(Modifier.fillMaxWidth().height(310.dp), contentAlignment = Alignment.Center) {
         // Everything the glass lens bends.
         Canvas(Modifier.size(310.dp).layerBackdrop(backdrop)) {
@@ -245,26 +245,26 @@ private fun ListenOrb(active: Boolean, level: Float, onClick: () -> Unit) {
             rotate(spin, ctr) {
                 val a = ctr + Offset(-maxR * 0.2f, -maxR * 0.12f)
                 val b = ctr + Offset(maxR * 0.22f, maxR * 0.16f)
-                drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.85f), Color.Transparent), a, maxR * 0.52f), maxR * 0.52f, a)
-                drawCircle(Brush.radialGradient(listOf(second.copy(alpha = 0.75f), Color.Transparent), b, maxR * 0.5f), maxR * 0.5f, b)
+                drawCircle(Brush.radialGradient(listOf(first.copy(alpha = 0.55f), Color.Transparent), a, maxR * 0.52f), maxR * 0.52f, a)
+                drawCircle(Brush.radialGradient(listOf(second.copy(alpha = 0.5f), Color.Transparent), b, maxR * 0.5f), maxR * 0.5f, b)
             }
             val rings = if (active) 4 else 3
             for (i in 0 until rings) {
                 val f = (phase + i.toFloat() / rings) % 1f
                 val r = maxR * (0.36f + f * (0.52f + 0.12f * lv))
                 val alpha = (1f - f) * (if (active) 0.5f + 0.3f * lv else 0.16f)
-                drawCircle(c.accent.copy(alpha = alpha), r, ctr, style = Stroke((1.5f + 3.5f * (1f - f)) * density))
+                drawCircle(c.accent.copy(alpha = alpha), r, ctr, style = Stroke((0.8f + 1.4f * (1f - f)) * density))
             }
         }
         Box(
             Modifier.size(156.dp)
                 .graphicsLayer { scaleX = swell; scaleY = swell }
-                .glass(CircleShape, backdrop = backdrop, tint = c.accent.copy(alpha = if (c.dark) 0.28f else 0.22f), blur = 6.dp, lens = 26.dp, lensAmount = 44.dp)
+                .glass(CircleShape, backdrop = backdrop, tint = c.accent.copy(alpha = if (c.dark) 0.14f else 0.08f), blur = 6.dp, lens = 26.dp, lensAmount = 44.dp)
                 .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (active) EqBars(true, Color.White, Modifier.size(46.dp, 40.dp), bars = 5)
-            else Icon(painterResource(R.drawable.ic_mic), tr("Dengar", "Listen"), tint = Color.White, modifier = Modifier.size(52.dp))
+            if (active) EqBars(true, c.text, Modifier.size(44.dp, 36.dp), bars = 5)
+            else Icon(painterResource(R.drawable.ic_mic), tr("Dengar", "Listen"), tint = c.text, modifier = Modifier.size(42.dp))
         }
     }
 }

@@ -127,7 +127,7 @@ fun LiquidSlider(
                             onValueChange(targetValue)
                         }
                     }
-                    .height(6f.dp)
+                    .height(4f.dp)
                     .fillMaxWidth()
             )
 
@@ -135,7 +135,7 @@ fun LiquidSlider(
                 Modifier
                     .clip(Capsule())
                     .background(accentColor)
-                    .height(6f.dp)
+                    .height(4f.dp)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         val width = (constraints.maxWidth * dampedDragAnimation.progress).fastRoundToInt()
@@ -187,7 +187,7 @@ fun LiquidSlider(
                     shadow = {
                         Shadow(
                             radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            color = Color.Black.copy(alpha = 0.20f)
                         )
                     },
                     innerShadow = {
@@ -209,7 +209,7 @@ fun LiquidSlider(
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     }
                 )
-                .size(40f.dp, 24f.dp)
+                .size(34f.dp, 22f.dp)
         )
     }
 }

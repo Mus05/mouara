@@ -21,11 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Pref
 import com.mouara.music.ui.components.Overlay
@@ -34,22 +32,24 @@ import com.mouara.music.ui.glass.LocalBackdrop
 import com.mouara.music.ui.glass.kit.LiquidSlider
 import com.mouara.music.ui.glass.kit.LiquidToggle
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.theme.card
+import com.mouara.music.ui.theme.figures
 
-/** A white rounded card holding rows, like the iOS-styled reference. */
+/** One stone panel holding rows. */
 @Composable
 fun SGroup(content: @Composable () -> Unit) {
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(M.c.card),
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(),
     ) { content() }
 }
 
 @Composable
 fun SLabel(text: String) {
-    Text(text, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = M.c.text2, modifier = Modifier.padding(start = 32.dp, top = 18.dp, bottom = 4.dp))
+    Text(text, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = M.c.text2, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 6.dp))
 }
 
 @Composable
-fun SDivider() = Box(Modifier.padding(start = 60.dp).fillMaxWidth().height(0.6.dp).background(M.c.line))
+fun SDivider() = Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(0.6.dp).background(M.c.line))
 
 @Composable
 fun SRow(
@@ -66,15 +66,15 @@ fun SRow(
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(onClick) else Modifier)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(painterResource(icon), null, tint = if (danger) c.danger else c.text, modifier = Modifier.size(24.dp))
+                Icon(painterResource(icon), null, tint = if (danger) c.danger else c.text2, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(18.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = if (danger) c.danger else c.text)
-                if (subtitle != null) Text(subtitle, style = M.t.subhead, color = c.text2)
+                Text(title, style = M.t.body, color = if (danger) c.danger else c.text)
+                if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2, modifier = Modifier.padding(top = 1.dp))
             }
             if (trailing != null) trailing()
-            else if (chevron && onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(20.dp))
+            else if (chevron && onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(17.dp))
         }
         if (divider) SDivider()
     }
@@ -86,8 +86,7 @@ fun SToggle(icon: Int?, title: String, pref: Pref<Boolean>, subtitle: String? = 
     SRow(icon, title, subtitle, chevron = false, divider = divider, trailing = {
         LiquidToggle(
             selected = { v }, onSelect = { pref.value = it; onChange(it) }, backdrop = LocalBackdrop.current,
-            accent = if (M.c.dark) androidx.compose.ui.graphics.Color(0xFF30D158) else androidx.compose.ui.graphics.Color(0xFF1C1C1E),
-            light = !M.c.dark,
+            accent = M.c.accent, light = !M.c.dark, thumb = M.c.onAccent,
         )
     }, onClick = { pref.value = !v; onChange(!v) })
 }
@@ -101,16 +100,19 @@ fun SSlider(
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
             if (icon != null) {
-                Icon(painterResource(icon), null, tint = M.c.text, modifier = Modifier.padding(top = 10.dp).size(24.dp))
+                Icon(painterResource(icon), null, tint = M.c.text2, modifier = Modifier.padding(top = 2.dp).size(20.dp))
                 Spacer(Modifier.width(18.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text)
-                Text(label(cur), style = M.t.subhead, color = M.c.text2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = M.t.body, color = M.c.text, modifier = Modifier.weight(1f))
+                    if (label(cur).length <= 12) Text(label(cur), style = M.t.subhead.figures(), color = M.c.text2, modifier = Modifier.padding(start = 12.dp))
+                }
+                if (label(cur).length > 12) Text(label(cur), style = M.t.footnote, color = M.c.text2, modifier = Modifier.padding(top = 1.dp))
                 LiquidSlider(
                     value = { cur }, onValueChange = { cur = it; onChange(it) }, valueRange = range, visibilityThreshold = 0.001f,
-                    backdrop = LocalBackdrop.current, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    accent = if (M.c.dark) M.c.text else androidx.compose.ui.graphics.Color(0xFF1C1C1E), light = !M.c.dark,
+                    backdrop = LocalBackdrop.current, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
+                    accent = M.c.accent, light = !M.c.dark,
                 )
             }
         }

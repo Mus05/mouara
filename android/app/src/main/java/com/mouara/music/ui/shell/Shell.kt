@@ -1,12 +1,5 @@
 package com.mouara.music.ui.shell
 
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.TransformOrigin
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.unit.Velocity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -15,8 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -27,12 +18,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,39 +32,43 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -85,6 +80,8 @@ import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
+import com.mouara.music.ui.alive.TapFxHost
+import com.mouara.music.ui.alive.watchFinger
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.OverlayHost
 import com.mouara.music.ui.components.pressable
@@ -94,13 +91,11 @@ import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.glass.kit.LiquidBottomTab
 import com.mouara.music.ui.glass.kit.LiquidBottomTabs
 import com.mouara.music.ui.nav.Nav
-import com.mouara.music.ui.alive.TapFxHost
-import com.mouara.music.ui.alive.watchFinger
-import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.nav.Tab
 import com.mouara.music.ui.player.NowPlayingScreen
 import com.mouara.music.ui.screens.RouteContent
 import com.mouara.music.ui.theme.M
+import kotlinx.coroutines.launch
 
 /** Space screens must leave at the bottom for the floating chrome. */
 val LocalChromePadding = compositionLocalOf { 160.dp }
@@ -167,10 +162,10 @@ fun MainShell() {
                 // The chrome follows the content: shrinking as you scroll down, growing back as you scroll up.
                 val next = (Chrome.progress.value - consumed.y / travel).coerceIn(0f, 1f)
                 if (next != Chrome.progress.value) chromeScope.launch { Chrome.progress.snapTo(next) }
-                val k = (Chrome.kick.value + consumed.y / (travel * 18f)).coerceIn(-0.05f, 0.05f)
+                val k = (Chrome.kick.value + consumed.y / (travel * 18f)).coerceIn(-0.035f, 0.035f)
                 chromeScope.launch {
                     Chrome.kick.snapTo(k)
-                    Chrome.kick.animateTo(0f, spring(dampingRatio = 0.32f, stiffness = 210f))
+                    Chrome.kick.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 190f))
                 }
                 return Offset.Zero
             }
@@ -248,7 +243,7 @@ private fun PhoneChrome(hasSong: Boolean) {
         // Soft fade so content does not collide with the floating chrome.
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.55f else 0.35f)))),
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.9f else 0.8f)))),
         )
         // Both layouts morph into each other from one progress value (scroll-linked), instead of a hard swap.
         val p = Chrome.progress
@@ -273,7 +268,7 @@ private fun PhoneChrome(hasSong: Boolean) {
                 Modifier.align(Alignment.BottomCenter).graphicsLayer { smallLayer(q()) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 24.dp, tint = c.accent)
+                GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 22.dp, tint = c.text)
                 Spacer(Modifier.width(10.dp))
                 MiniPlayer(Modifier.weight(1f), compact = true)
                 Spacer(Modifier.width(10.dp))
@@ -288,8 +283,8 @@ private fun SearchCircle() {
     val c = M.c
     val selected = Nav.tab == Tab.Search
     GlassIconButton(
-        R.drawable.io_search, { Chrome.collapsed = false; Nav.select(Tab.Search) }, size = 64.dp, iconSize = 24.dp,
-        tint = if (selected) c.accent else c.text,
+        R.drawable.io_search, { Chrome.collapsed = false; Nav.select(Tab.Search) }, size = 64.dp, iconSize = 22.dp,
+        tint = if (selected) c.text else c.text2,
     )
 }
 
@@ -307,11 +302,12 @@ private fun TabBar(modifier: Modifier = Modifier) {
         accent = c.accent,
         light = !c.dark,
         barHeight = 64.dp,
+        solid = com.mouara.music.ui.glass.glassLevel() == com.mouara.music.ui.glass.GlassLevel.Frosted,
     ) {
         tabs.forEachIndexed { i, t ->
             LiquidBottomTab({ Nav.select(t) }) {
-                TabIcon(tabIcon(t, i == selected), tabLabel(t), c.text, i == selected)
-                if (labels) Text(tabLabel(t), style = M.t.caption2.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
+                TabIcon(tabIcon(t, i == selected), tabLabel(t), if (i == selected) c.text else c.text2, i == selected)
+                if (labels) Text(tabLabel(t), style = M.t.caption2.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium), color = if (i == selected) c.text else c.text2, maxLines = 1)
             }
         }
     }
@@ -327,7 +323,7 @@ private fun WideChrome(hasSong: Boolean) {
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.55f else 0.35f)))),
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.9f else 0.8f)))),
         )
         // Same scroll-linked morph and jelly as portrait, laid out in one row.
         val p = Chrome.progress
@@ -354,7 +350,7 @@ private fun WideChrome(hasSong: Boolean) {
                 Modifier.fillMaxWidth().align(Alignment.BottomCenter).graphicsLayer { smallLayer(q()) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) {
-                GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 24.dp, tint = c.accent)
+                GlassIconButton(tabIcon(Nav.tab.takeIf { it != Tab.Search } ?: Tab.Home, true), { Chrome.collapsed = false }, size = 60.dp, iconSize = 22.dp, tint = c.text)
                 Spacer(Modifier.width(10.dp))
                 MiniPlayer(Modifier.weight(1f).widthIn(max = 620.dp), compact = true)
                 Spacer(Modifier.width(10.dp))
@@ -418,31 +414,31 @@ fun MiniPlayer(modifier: Modifier = Modifier, compact: Boolean = false) {
     ) {
         // Thin progress line along the bottom edge.
         if (dur > 0) Box(
-            Modifier.align(Alignment.BottomStart).padding(horizontal = 26.dp).fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(2.dp)
-                .clip(CircleShape).background(c.text.copy(alpha = 0.35f)),
+            Modifier.align(Alignment.BottomStart).padding(horizontal = 28.dp).fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(1.2.dp)
+                .clip(CircleShape).background(c.accent.copy(alpha = 0.7f)),
         )
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(s.thumbnail, Modifier.size(if (compact) 44.dp else 48.dp).onGloballyPositioned { p ->
                 if (compact == (Chrome.progress.value > 0.5f)) com.mouara.music.ui.alive.TapFx.target = p.boundsInRoot().center
             }, CircleShape, hdSize = 226)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!compact) Box(Modifier.size(40.dp).clip(CircleShape).pressable({ Library.toggleLike(s) }), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (liked) c.accent else c.text, modifier = Modifier.size(22.dp))
+                Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (liked) c.love else c.text2, modifier = Modifier.size(20.dp))
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(c.text).pressable({ PlayerConn.toggle() }),
+                Modifier.size(42.dp).clip(CircleShape).background(c.accent).pressable({ PlayerConn.toggle() }),
                 contentAlignment = Alignment.Center,
             ) {
-                if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = c.bg, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.bg,
-                    modifier = Modifier.size(20.dp).graphicsLayer { translationX = if (playing) 0f else 1.5f })
+                if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = c.onAccent, strokeWidth = 1.6.dp, modifier = Modifier.size(18.dp))
+                else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.onAccent,
+                    modifier = Modifier.size(17.dp).graphicsLayer { translationX = if (playing) 0f else 1.5f })
             }
             Box(Modifier.size(42.dp).clip(CircleShape).pressable({ PlayerConn.next() }), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.io_play_forward), null, tint = c.text, modifier = Modifier.size(24.dp))
+                Icon(painterResource(R.drawable.io_play_skip_forward), null, tint = c.text, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -452,7 +448,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, compact: Boolean = false) {
 private fun PlayerHost() {
     AnimatedVisibility(
         Nav.playerOpen,
-        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(120)),
+        enter = slideInVertically(spring(dampingRatio = 0.95f, stiffness = 260f)) { it } + fadeIn(tween(120)),
         exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeOut(tween(260)),
     ) {
         NowPlayingScreen(onClose = { Nav.playerOpen = false })
@@ -469,12 +465,12 @@ private fun TabIcon(icon: Int, label: String, tint: Color, selected: Boolean) {
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(selected) {
         if (selected) {
-            pop.snapTo(0.78f)
-            pop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 520f))
+            pop.snapTo(0.84f)
+            pop.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 380f))
         }
     }
     Icon(
         painterResource(icon), label, tint = tint,
-        modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; translationY = (1f - pop.value) * 10f },
+        modifier = Modifier.size(22.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; translationY = (1f - pop.value) * 10f },
     )
 }
