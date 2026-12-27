@@ -57,7 +57,23 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.kyant.shapes.Capsule
 import com.mouara.music.R
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.mouara.music.core.Fx
+import com.mouara.music.core.Haptic
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.core.tr
+import com.mouara.music.ui.alive.PlayPauseIcon
+import com.mouara.music.ui.alive.SlideIn
+import com.mouara.music.ui.alive.Spinner
+import com.mouara.music.ui.alive.heartBurst
+import com.mouara.music.ui.alive.sheen
+import com.mouara.music.ui.components.Overlay
 import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
@@ -123,7 +139,7 @@ object Chrome {
         settling?.cancel()
         goal = to
         if (progress == to) return
-        val calm = Prefs.motion.value == "reduced"
+        val calm = !Fx.moves
         settling = scope.launch { animate(progress, to, animationSpec = spring(if (calm) 1f else 0.66f, if (calm) 500f else 300f, 0.0005f)) { v, _ -> progress = v } }
     }
 
@@ -131,7 +147,7 @@ object Chrome {
     fun nudge(scope: CoroutineScope, from: Float, damping: Float, stiffness: Float) {
         kicking?.cancel()
         kick = from
-        if (Prefs.motion.value == "reduced") { kick = 0f; return }
+        if (!Fx.moves) { kick = 0f; return }
         kicking = scope.launch { animate(from, 0f, animationSpec = spring(damping, stiffness, 0.0005f)) { v, _ -> kick = v } }
     }
 
@@ -228,8 +244,8 @@ private fun SearchCircle() {
     val c = M.c
     val selected = Nav.tab == Tab.Search
     GlassIconButton(
-        R.drawable.io_search, { Chrome.collapsed = false; Nav.select(Tab.Search) }, size = BarH, iconSize = 24.dp,
-        tint = if (selected) c.accent else c.text,
+        R.drawable.io_search, { Haptic.tap(); Chrome.collapsed = false; Nav.select(Tab.Search) }, size = BarH, iconSize = 24.dp,
+        tint = if (selected) c.accent else c.text, contentDescription = tr("Cari", "Search"),
     )
 }
 
@@ -243,7 +259,11 @@ private fun TabBar(gather: () -> Float) {
     Box(Modifier.fillMaxSize()) {
         LiquidBottomTabs(
             selectedTabIndex = { tabs.indexOf(Nav.tab).coerceAtLeast(0) },
-            onTabSelected = { i -> Nav.select(tabs[i]) },
+            onTabSelected = { i -> Haptic.tap(); Nav.select(tabs[i]) },
+            // The bead lies over the chosen tab and takes its touches.
+            onReselect = { Haptic.tap(); Nav.select(Nav.tab) },
+            onHold = { i -> Haptic.thump(); tabShortcuts(tabs[i]) },
+            trail = Fx.on(Fx.tabTrail),
             backdrop = LocalBackdrop.current,
             tabsCount = tabs.size,
             modifier = Modifier.fillMaxSize(),
@@ -257,7 +277,7 @@ private fun TabBar(gather: () -> Float) {
         ) {
             tabs.forEachIndexed { i, t ->
                 val on = i == selected
-                LiquidBottomTab({ Nav.select(t) }, Modifier.graphicsLayer {
+                LiquidBottomTab({ Haptic.tap(); Nav.select(t) }, onLongClick = { Haptic.thump(); tabShortcuts(t) }, modifier = Modifier.graphicsLayer {
                     // Every tab is drawn towards the middle of the round button; only the chosen one is still there at the end.
                     translationX = (SmallH.toPx() / 2f - 4.dp.toPx() - size.width * (i + 0.5f)) * gather()
                 }.graphicsLayer { alpha = if (on) 1f else 1f - part(gather(), 0f, 0.5f) }) {
@@ -316,12 +336,16 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
     val lib by Library.data.collectAsState()
     val s = song ?: return
     val liked = lib.likedAt.containsKey(s.id)
+    val scope = rememberCoroutineScope()
     var drag by remember { mutableFloatStateOf(0f) }
+    var told by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val ring = Fx.miniRing.now(); val follow = Fx.on(Fx.miniFollow); val spin = Fx.on(Fx.miniSpin); val slide = Fx.on(Fx.titleSlide); val marquee = Fx.on(Fx.miniMarquee)
+    fun back() { scope.launch { animate(drag, 0f, animationSpec = spring(0.6f, 420f)) { v, _ -> drag = v } } }
     Box(
         Modifier.fillMaxSize()
             // On its way it is a drop: longer while it falls, a little flatter when it lands.
             .graphicsLayer {
-                if (Prefs.motion.value == "reduced") return@graphicsLayer
+                if (!Fx.moves) return@graphicsLayer
                 val p = fall()
                 val way = if (p in 0f..1f) sin(p * PI.toFloat()) else 0f
                 val past = if (p > 1f) p - 1f else 0f
@@ -332,27 +356,38 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
             .pointerInput(s.id) {
                 detectHorizontalDragGestures(onDragEnd = {
                     if (drag < -120) PlayerConn.next() else if (drag > 120) PlayerConn.prev()
-                    drag = 0f
-                }) { _, d -> drag += d }
+                    told = false
+                    if (follow) back() else drag = 0f
+                }, onDragCancel = { told = false; back() }) { _, d ->
+                    drag += d
+                    val far = kotlin.math.abs(drag) > 120
+                    if (far != told) { told = far; if (far) Haptic.tick() }
+                }
             }
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, d -> if (d < -18) Nav.playerOpen = true }
             }
             .pressable({ Nav.playerOpen = true }),
     ) {
-        SongLine(c.text.copy(alpha = 0.35f), Modifier.align(Alignment.BottomStart))
+        if (!ring) SongLine(c.text.copy(alpha = 0.35f), Modifier.align(Alignment.BottomStart))
+        if (Fx.on(Fx.glassSheen)) Box(Modifier.matchParentSize().clip(Capsule()).sheen(s.id, true, 0.26f))
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(s.thumbnail, Modifier.size(48.dp).onGloballyPositioned { TapFx.target = it.boundsInRoot().center }.graphicsLayer {
+            val turn = if (spin && playing) com.mouara.music.ui.alive.drifting(0f, 360f, 9000) else null
+            Artwork(s.thumbnail, Modifier.then(if (ring) Modifier.songRing(c.accent, c.text.copy(alpha = 0.14f)) else Modifier).size(48.dp).onGloballyPositioned { TapFx.target = it.boundsInRoot().center }.graphicsLayer {
                 val p = fall().coerceIn(0f, 1f)
                 scaleX = lerp(1f, 44f / 48f, p); scaleY = scaleX
                 transformOrigin = TransformOrigin(0f, 0.5f)
-                rotationZ = if (Prefs.motion.value == "reduced") 0f else -12f * sin(p * PI.toFloat())
+                rotationZ = if (!Fx.moves) 0f else -12f * sin(p * PI.toFloat()) + (turn?.value ?: 0f)
+                // Inside the ring the cover is a little smaller.
+                if (ring) { scaleX *= 0.88f; scaleY = scaleX; transformOrigin = TransformOrigin(0.5f, 0.5f) }
             }, CircleShape, hdSize = 226)
             // The cover gets a little smaller on the way down; the words move up to it.
             Spacer(Modifier.layout { m, _ -> val gap = lerp(10.dp.toPx(), 6.dp.toPx(), fall().coerceIn(0f, 1f)).roundToInt(); m.measure(Constraints.fixed(gap, 0)); layout(gap, 0) {} })
-            Column(Modifier.weight(1f)) {
-                Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.weight(1f).then(if (follow) Modifier.graphicsLayer { translationX = drag * 0.55f; alpha = 1f - (kotlin.math.abs(drag) / 420f).coerceIn(0f, 0.7f) } else Modifier)) {
+                SlideIn(s, slide, Modifier.fillMaxWidth(), { it.id }) { s -> Column(Modifier.fillMaxWidth()) {
+                    Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (marquee) Modifier.softEnd().basicMarquee(iterations = 3, initialDelayMillis = 3000, repeatDelayMillis = 4000) else Modifier)
+                    Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } }
             }
             // The heart steps aside as the bar folds, so the words keep their room.
             Box(
@@ -361,24 +396,57 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
                     val it = m.measure(room)
                     layout((it.width * keep).roundToInt(), it.height) { if (keep > 0.02f) it.place(((it.width * keep - it.width) / 2f).roundToInt(), 0) }
                 }.graphicsLayer { alpha = 1f - part(gather(), 0f, 0.6f) }
-                    .size(40.dp).clip(CircleShape).pressable({ Library.toggleLike(s) }),
+                    .size(40.dp).heartBurst(liked, s.id, c.accent).clip(CircleShape).pressable({ if (liked) Haptic.tap() else Haptic.thump(); Library.toggleLike(s) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), null, tint = if (liked) c.accent else c.text, modifier = Modifier.size(22.dp))
+                Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like"), tint = if (liked) c.accent else c.text, modifier = Modifier.size(22.dp))
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(c.text).pressable({ PlayerConn.toggle() }),
+                Modifier.size(44.dp).clip(CircleShape).background(c.text).pressable({ Haptic.tap(); PlayerConn.toggle() }),
                 contentAlignment = Alignment.Center,
             ) {
-                if (buffering && !playing) CircularProgressIndicator(color = c.bg, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.bg,
-                    modifier = Modifier.size(20.dp).graphicsLayer { translationX = if (playing) 0f else 1.5f })
+                if (buffering && !playing) Spinner(c.bg, 20.dp, 2.dp)
+                else PlayPauseIcon(playing, c.bg, 20.dp, 1.5f)
             }
-            Box(Modifier.size(42.dp).clip(CircleShape).pressable({ PlayerConn.next() }), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.io_play_forward), null, tint = c.text, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.next() }), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.io_play_forward), tr("Lagu seterusnya", "Next song"), tint = c.text, modifier = Modifier.size(24.dp))
             }
         }
     }
+}
+
+/** The last letters fade instead of being cut. In a layer of its own, so a moving title does not redraw the glass. */
+private fun Modifier.softEnd(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val w = 14.dp.toPx(); if (size.width > w) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width), Offset(size.width - w, 0f), Size(w + 1f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+}
+
+/** The time of the song as a ring around its cover. Read while drawing, like [SongLine]. */
+@Composable
+private fun Modifier.songRing(color: Color, track: Color): Modifier {
+    val pos = NowPlaying.position.collectAsState(); val dur = NowPlaying.duration.collectAsState()
+    return drawBehind {
+        val w = 2.4.dp.toPx(); val d = dur.value; val at = Offset(w / 2, w / 2); val box = Size(size.width - w, size.height - w)
+        drawArc(track, 0f, 360f, false, at, box, style = Stroke(w))
+        if (d > 0) drawArc(color, -90f, 360f * (pos.value.toFloat() / d).coerceIn(0f, 1f), false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+    }
+}
+
+/** What a long press on a tab offers. */
+private fun tabShortcuts(t: Tab) = Overlay.sheet { dismiss ->
+    com.mouara.music.ui.components.SheetTitle(tabLabel(t))
+    @Composable fun item(text: String, icon: Int, act: () -> Unit) = com.mouara.music.ui.components.MenuItem(text, icon, onClick = act)
+    fun list(k: String) { if (Nav.tab != t) Nav.select(t); dismiss(); Nav.push(com.mouara.music.ui.nav.Route.LibraryList(k)) }
+    fun page(r: com.mouara.music.ui.nav.Route) { if (Nav.tab != t) Nav.select(t); dismiss(); Nav.push(r) }
+    when (t) {
+        Tab.Library -> { item(tr("Lagu disukai", "Liked songs"), R.drawable.ic_heart) { list("liked") }; item(tr("Playlist", "Playlists"), R.drawable.ic_list_music) { list("playlists") }
+            item(tr("Dimuat turun", "Downloads"), R.drawable.ic_download) { list("downloads") }; item(tr("Sejarah", "History"), R.drawable.ic_clock) { list("history") } }
+        Tab.Home -> { item(tr("Kenal lagu", "Identify a song"), R.drawable.ic_mic) { page(com.mouara.music.ui.nav.Route.Identify) }; item(tr("Mod memandu", "Driving mode"), R.drawable.ic_steering_wheel) { dismiss(); com.mouara.music.drive.Drive.start() }
+            item(tr("Mod meja", "Desk mode"), R.drawable.ic_clock) { dismiss(); com.mouara.music.ui.desk.Desk.open = true }; item(tr("Tetapan", "Settings"), R.drawable.ic_settings) { page(com.mouara.music.ui.nav.Route.Settings) } }
+        else -> { item(tr("Rawak lagu disukai", "Shuffle liked songs"), R.drawable.ic_shuffle) { dismiss(); val l = Library.data.value.liked; if (l.isEmpty()) Overlay.toast(tr("Belum ada lagu disukai", "No liked songs yet"), R.drawable.ic_heart) else PlayerConn.play(l, 0, shuffle = true, from = tr("Lagu disukai", "Liked songs")) }
+            item(tr("Studio bunyi", "Sound studio"), R.drawable.ic_sliders_horizontal) { page(com.mouara.music.ui.nav.Route.Equalizer) }; item(tr("Kenal lagu", "Identify a song"), R.drawable.ic_mic) { page(com.mouara.music.ui.nav.Route.Identify) } }
+    }
+    Spacer(Modifier.size(6.dp))
 }
 
 /** Thin progress line along the bottom edge. The time is read while drawing, so five ticks a second redraw a line and nothing else. */

@@ -14,4 +14,6 @@
     <string name="widget_prev">Previous</string>
     <string name="widget_play">Play or pause</string>
     <string name="widget_next">Next</string>
+    <string name="tile_identify">Identify a song</string>
+    <string name="tile_play">Mouara: play and pause</string>
 </resources>

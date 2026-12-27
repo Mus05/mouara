@@ -91,7 +91,7 @@ object VideoMode {
         }
     }
 
-    private fun allowed() = Prefs.videoMobile.value || !Quality.metered()
+    private fun allowed() = (Prefs.videoMobile.value && !com.mouara.music.core.Fx.dataSaver.value) || !Quality.metered()
 
     /** Music started: look now if we had been waiting for it. */
     internal fun onPlaying(s: PlaybackService) { if (wanted.value && state.value == State.Off) NowPlaying.song.value?.let { onSong(s, it) } }

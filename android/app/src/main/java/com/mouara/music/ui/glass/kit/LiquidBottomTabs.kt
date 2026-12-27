@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,11 @@ fun LiquidBottomTabs(
     foldedSize: androidx.compose.ui.unit.Dp = 60f.dp,
     /** Fill of the bar; unspecified = clear glass. */
     surface: Color = Color.Unspecified,
+    /** The chosen tab was tapped again, or held. The bead lies over it, so the tab itself never feels it (Mouara 3.3). */
+    onReselect: () -> Unit = {},
+    onHold: (index: Int) -> Unit = {},
+    /** Light behind the bead while it is dragged. */
+    trail: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = light ?: !isSystemInDarkTheme()
@@ -111,6 +117,9 @@ fun LiquidBottomTabs(
         var currentIndex by remember(selectedTabIndex) {
             mutableIntStateOf(selectedTabIndex())
         }
+        val touch = remember { BeadTouch() }
+        val again by androidx.compose.runtime.rememberUpdatedState(onReselect); val held by androidx.compose.runtime.rememberUpdatedState(onHold)
+        val still = with(density) { 7f.dp.toPx() }
         val dampedDragAnimation = remember(animationScope) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -119,8 +128,13 @@ fun LiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 78f / 56f,
-                onDragStarted = {},
+                onDragStarted = {
+                    touch.moved = 0f; touch.used = false; touch.job?.cancel()
+                    touch.job = animationScope.launch { kotlinx.coroutines.delay(480); if (touch.moved < still) { touch.used = true; held(currentIndex) } }
+                },
                 onDragStopped = {
+                    touch.job?.cancel()
+                    if (!touch.used && touch.moved < still) again()
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                     currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
@@ -132,6 +146,7 @@ fun LiquidBottomTabs(
                     }
                 },
                 onDrag = { _, dragAmount ->
+                    touch.moved += abs(dragAmount.x) + abs(dragAmount.y)
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat())
@@ -272,6 +287,18 @@ fun LiquidBottomTabs(
                     translationX = lerp(open, foldedSize.toPx() / 2f - 4f.dp.toPx() - tabWidth / 2f, f) + panelOffset
                 }
                 .graphicsLayer { alpha = (1f - fold() * 2f).fastCoerceIn(0f, 1f) }
+                .then(if (!trail) Modifier else Modifier.drawBehind {
+                    // Longer and brighter the faster it goes, on the side it comes from.
+                    val v = (dampedDragAnimation.velocity / 6f).fastCoerceIn(-1f, 1f); val p = abs(v) * (0.4f + 0.6f * dampedDragAnimation.pressProgress)
+                    if (p > 0.02f) {
+                        val len = size.width * (0.5f + 1.1f * abs(v)); val dir = if (v > 0) -1f else 1f; val x = size.width / 2
+                        val h = size.height * 0.62f
+                        drawRoundRect(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(accentColor.copy(alpha = 0.45f * p), accentColor.copy(alpha = 0f)), startX = x, endX = x + dir * len),
+                            topLeft = Offset(if (dir < 0) x - len else x, (size.height - h) / 2), size = androidx.compose.ui.geometry.Size(len, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2),
+                        )
+                    }
+                })
                 .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
@@ -322,6 +349,8 @@ fun LiquidBottomTabs(
         )
     }
 }
+
+private class BeadTouch { var moved = 0f; var used = false; var job: kotlinx.coroutines.Job? = null }
 
 /** Not drawn at all once the bar is half folded: the bead and its tinted copy of the tabs cost a blur each. */
 private fun Modifier.whileOpen(fold: () -> Float): Modifier = drawWithContent { if (fold() < 0.5f) drawContent() }

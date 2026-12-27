@@ -38,7 +38,7 @@ object Quality {
     /** The setting that counts on the current network (Wi-Fi or mobile data). */
     fun pref() = if (metered()) Prefs.qualityMobile else Prefs.quality
 
-    fun current(): StreamQuality = of(pref().value)
+    fun current(): StreamQuality = if (com.mouara.music.core.Fx.dataSaver.value && metered()) StreamQuality.DataSaver else of(pref().value)
 
     private fun of(key: String): StreamQuality = when (key) {
         "max" -> StreamQuality.Max

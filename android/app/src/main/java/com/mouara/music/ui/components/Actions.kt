@@ -36,6 +36,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.mouara.music.playback.Downloads
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
@@ -107,7 +110,7 @@ object Actions {
         if (a?.id != null) Nav.push(Route.ArtistPage(a.id, Artist(a.id, a.name))) else Overlay.toast(tr("Artis tidak ditemui", "Artist not found"))
     }
 
-    fun songMenu(song: Song, anchor: Rect? = null, playlistId: String? = null) {
+    fun songMenu(song: Song, anchor: Rect? = null, playlistId: String? = null, extra: Triple<String, Int, () -> Unit>? = null) {
         val content: @Composable androidx.compose.foundation.layout.ColumnScope.(() -> Unit) -> Unit = { dismiss ->
             val liked = Library.data.collectAsState().value.likedAt.containsKey(song.id)
             MenuHeader(song.title, song.artistText, song.thumbnail) {
@@ -120,19 +123,25 @@ object Actions {
                 QuickAction(R.drawable.ic_list_plus, tr("Playlist", "Playlist")) { dismiss(); addToPlaylist(listOf(song)) },
                 QuickAction(R.drawable.ic_share, tr("Kongsi", "Share")) { dismiss(); shareSong(song) },
                 QuickAction(R.drawable.ic_radio, "Radio") { dismiss(); PlayerConn.playRadio(song) },
-                QuickAction(R.drawable.ic_download, tr("Muat turun", "Download")) {
-                    dismiss(); PlaybackService.instance?.download(song); Overlay.toast(tr("Memuat turun…", "Downloading…"))
+                when {
+                    song.id in Downloads.running -> QuickAction(R.drawable.ic_x, tr("Batal muat turun", "Stop")) { dismiss(); Downloads.cancel(song.id); Overlay.toast(tr("Muat turun dibatalkan", "Download stopped"), R.drawable.ic_x) }
+                    Library.isDownloaded(song.id) -> QuickAction(R.drawable.ic_trash, tr("Padam fail", "Delete file")) { dismiss(); Downloads.remove(listOf(song)); Overlay.toast(tr("Muat turun dipadam", "Download deleted"), R.drawable.ic_trash) }
+                    else -> QuickAction(R.drawable.ic_download, tr("Muat turun", "Download")) { dismiss(); if (Downloads.start(listOf(song))) Overlay.toast(tr("Memuat turun…", "Downloading…"), R.drawable.ic_download) }
                 },
             ))
             MenuDivider()
             MenuItem(tr("Main seterusnya", "Play next"), R.drawable.ic_list_ordered) { dismiss(); PlayerConn.playNext(song); Overlay.toast(tr("Dimain seterusnya", "Playing next")) }
-            MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(song); Overlay.toast(tr("Ditambah ke barisan", "Added to queue")) }
+            MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(song); Overlay.toast(tr("Ditambah ke barisan", "Added to queue"), R.drawable.ic_list_music) }
+            MenuItem(tr("Pilih beberapa lagu", "Choose several songs"), R.drawable.ic_circle_dot) { dismiss(); Pick.start(song, playlistId?.takeIf { it.startsWith("mp_") }) }
+            MenuItem(tr("Maklumat lagu", "Song details"), R.drawable.ic_info) { dismiss(); com.mouara.music.ui.player.songInfoSheet(song) }
             if (!song.isLocal) {
                 MenuItem(tr("Pergi ke album", "Go to album"), R.drawable.ic_disc_3) { dismiss(); goAlbum(song) }
                 MenuItem(tr("Pergi ke artis", "Go to artist"), R.drawable.ic_mic_vocal) { dismiss(); goArtist(song) }
                 MenuItem(tr("Salin pautan", "Copy link"), R.drawable.ic_link) { dismiss(); copy(link(song)) }
                 MenuItem(tr("Tulis ke tag NFC", "Write to NFC tag"), R.drawable.ic_nfc) { dismiss(); writeNfc(com.mouara.music.nfc.NfcTags.WriteJob(song.title, song.artistText, com.mouara.music.nfc.NfcTags.songLink(song.id))) }
             }
+            MenuItem(tr("Jangan main lagi", "Don't play again"), R.drawable.ic_ban) { dismiss(); blockSheet(song) }
+            extra?.let { (label, icon, act) -> MenuItem(label, icon, danger = true) { dismiss(); act() } }
             if (playlistId != null && playlistId.startsWith("mp_")) {
                 MenuItem(tr("Buang dari playlist", "Remove from playlist"), R.drawable.ic_trash, danger = true) {
                     dismiss(); Library.removeFromPlaylist(playlistId, song.id)
@@ -148,10 +157,11 @@ object Actions {
         MenuHeader(a.title, a.artistText, a.thumbnail)
         MenuDivider()
         MenuItem(if (saved) tr("Buang dari pustaka", "Remove from library") else tr("Simpan ke pustaka", "Add to library"), if (saved) R.drawable.ic_check else R.drawable.ic_plus) { Library.toggleAlbum(a) }
+        PinItem(a.key)
         MenuItem(tr("Main seterusnya", "Play next"), R.drawable.ic_list_ordered) { dismiss(); PlayerConn.playNext(songs) }
         MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(songs) }
         MenuItem(tr("Tambah ke playlist", "Add to playlist"), R.drawable.ic_list_plus) { dismiss(); addToPlaylist(songs) }
-        MenuItem(tr("Muat turun semua", "Download all"), R.drawable.ic_download) { dismiss(); songs.forEach { PlaybackService.instance?.download(it) }; Overlay.toast(tr("Memuat turun ${songs.size} lagu…", "Downloading ${songs.size} songs…")) }
+        DownloadAllItem(songs, dismiss)
         MenuItem(tr("Kongsi", "Share"), R.drawable.ic_share) { dismiss(); share("${a.title} — ${a.artistText}\nhttps://music.youtube.com/browse/${a.browseId}") }
         MenuItem(tr("Tulis ke tag NFC", "Write to NFC tag"), R.drawable.ic_nfc) { dismiss(); writeNfc(com.mouara.music.nfc.NfcTags.WriteJob(a.title, a.artistText, com.mouara.music.nfc.NfcTags.albumLink(a.browseId))) }
         Spacer(Modifier.height(6.dp))
@@ -164,8 +174,15 @@ object Actions {
         if (!p.local) MenuItem(if (saved) tr("Buang dari pustaka", "Remove from library") else tr("Simpan ke pustaka", "Add to library"), if (saved) R.drawable.ic_check else R.drawable.ic_plus) { Library.togglePlaylist(p) }
         MenuItem(tr("Main seterusnya", "Play next"), R.drawable.ic_list_ordered) { dismiss(); PlayerConn.playNext(songs) }
         MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(songs) }
-        MenuItem(tr("Salin ke playlist saya", "Copy to my playlist"), R.drawable.ic_copy) { dismiss(); Library.createPlaylist(p.title, songs); Overlay.toast(tr("Playlist disalin", "Playlist copied")) }
+        PinItem(p.key)
+        DownloadAllItem(songs, dismiss)
+        if (songs.isNotEmpty()) MenuItem(tr("Pilih beberapa lagu", "Choose several songs"), R.drawable.ic_circle_dot) { dismiss(); Pick.start(null, p.id.takeIf { p.local }) }
+        MenuItem(tr("Salin ke playlist saya", "Copy to my playlist"), R.drawable.ic_copy) { dismiss(); Library.createPlaylist(p.title, songs); Overlay.toast(tr("Playlist disalin", "Playlist copied"), R.drawable.ic_check) }
+        if (songs.isNotEmpty()) MenuItem(tr("Kongsi senarai lagu", "Share the song list"), R.drawable.ic_scroll_text) { dismiss(); share(songs.mapIndexed { i, s -> "${i + 1}. ${s.title} — ${s.artistText}" }.joinToString("\n", prefix = p.title + "\n\n"), p.title) }
         if (p.local) {
+            if (songs.size > 1) MenuItem(tr("Susun semula lagu", "Rearrange songs"), R.drawable.ic_arrow_up_down) { dismiss(); Nav.push(Route.Rearrange(p.id)) }
+            MenuItem(tr("Buang lagu berulang", "Remove repeated songs"), R.drawable.ic_layers) { dismiss(); val n = Library.dedupePlaylist(p.id); Overlay.toast(if (n == 0) tr("Tiada lagu berulang", "No repeated songs") else tr("$n lagu berulang dibuang", "$n repeated songs removed"), R.drawable.ic_check) }
+            MenuItem(tr("Gabung dengan playlist lain", "Merge with another playlist"), R.drawable.ic_blend) { dismiss(); mergeSheet(p, songs) }
             MenuItem(tr("Tukar nama", "Rename"), R.drawable.ic_pencil) { dismiss(); Overlay.prompt(tr("Nama playlist", "Playlist name"), "", p.title) { Library.renamePlaylist(p.id, it) } }
             MenuItem(tr("Padam playlist", "Delete playlist"), R.drawable.ic_trash, danger = true) {
                 dismiss(); Overlay.confirm(tr("Padam playlist?", "Delete playlist?"), p.title, tr("Padam", "Delete")) { Library.deletePlaylist(p.id); Nav.pop() }
@@ -197,7 +214,14 @@ object Actions {
             MenuItem("$m " + tr("minit", "minutes"), R.drawable.ic_moon) { dismiss(); PlaybackService.instance?.setSleepTimer(m); Overlay.toast(tr("Pemasa: $m minit", "Timer: $m minutes")) }
         }
         MenuItem(tr("Hujung lagu ini", "End of this song"), R.drawable.ic_hourglass) { dismiss(); PlaybackService.instance?.setSleepTimer(0, endOfSong = true) }
-        if (at > 0) MenuItem(tr("Matikan pemasa", "Turn off timer"), R.drawable.ic_x, danger = true) { dismiss(); PlaybackService.instance?.setSleepTimer(0) }
+        MenuItem(tr("Minit pilihan sendiri…", "Other number of minutes…"), R.drawable.ic_pencil) { dismiss(); Overlay.prompt(tr("Berapa minit?", "How many minutes?"), "20", confirm = tr("Mula", "Start")) { t ->
+            val m = t.filter { it.isDigit() }.take(3).toIntOrNull() ?: 0
+            if (m in 1..600) { PlaybackService.instance?.setSleepTimer(m); Overlay.toast(tr("Pemasa: $m minit", "Timer: $m minutes"), R.drawable.ic_moon) } else Overlay.toast(tr("Masukkan 1 hingga 600", "Enter 1 to 600"))
+        } }
+        val songs by NowPlaying.sleepSongs.collectAsState()
+        MenuItem(tr("Selepas beberapa lagu", "After a few songs"), R.drawable.ic_list_music, value = if (songs > 0) "$songs" else null) { dismiss(); Overlay.choose(tr("Berhenti selepas", "Stop after"), listOf(2, 3, 5, 10, 15).map { it to "$it " + tr("lagu", "songs") }, songs) { PlaybackService.instance?.sleepAfterSongs(it); Overlay.toast(tr("Berhenti selepas $it lagu", "Stops after $it songs"), R.drawable.ic_moon) } }
+        if (at > 0 && !NowPlaying.sleepEndOfSong.collectAsState().value) MenuItem(tr("Tambah 5 minit", "Add 5 minutes"), R.drawable.ic_plus) { val left = ((at - System.currentTimeMillis()) / 60_000.0).let { Math.ceil(it).toInt() }.coerceAtLeast(0); PlaybackService.instance?.setSleepTimer(left + 5) }
+        if (at > 0 || songs > 0) MenuItem(tr("Matikan pemasa", "Turn off timer"), R.drawable.ic_x, danger = true) { dismiss(); PlaybackService.instance?.setSleepTimer(0) }
         Spacer(Modifier.height(6.dp))
     }
 
@@ -205,6 +229,14 @@ object Actions {
         val speed by Prefs.speed.flow.collectAsState()
         val pitch by Prefs.pitch.flow.collectAsState()
         SheetTitle(tr("Tempo dan pic", "Tempo and pitch"))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
+                val on = speed == v
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f).clip(com.kyant.shapes.Capsule()).background(if (on) M.c.text else M.c.chip).pressable({ Prefs.speed.value = v; com.mouara.music.core.Haptic.tick() }).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text("$v".removeSuffix(".0") + "×", style = M.t.callout, color = if (on) M.c.bg else M.c.text)
+                }
+            }
+        }
         SliderBlock(tr("Tempo", "Tempo"), "%.2f×".format(speed), speed, 0.5f..2f) { Prefs.speed.value = (it * 20).toInt() / 20f }
         SliderBlock(tr("Pic", "Pitch"), "%.2f×".format(pitch), pitch, 0.5f..2f) { Prefs.pitch.value = (it * 20).toInt() / 20f }
         MenuItem(tr("Set semula", "Reset"), R.drawable.ic_rotate_ccw) { Prefs.speed.value = 1f; Prefs.pitch.value = 1f }
@@ -240,6 +272,34 @@ object Actions {
         App.startActivity(Intent.createChooser(i, tr("Kongsi poster", "Share poster")))
     }
 
+    /** Any picture, handed to another app. */
+    suspend fun shareImage(b: Bitmap, name: String) {
+        val f = withContext(Dispatchers.IO) { File(App.ctx.cacheDir, "share").apply { mkdirs() }.resolve(name).also { o -> o.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+        val uri = FileProvider.getUriForFile(App.ctx, "${App.ctx.packageName}.files", f)
+        App.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Kongsi gambar", "Share picture")))
+    }
+
+    /** "Don't play again": the song or its artist stays out of radio, mixes and lists. It still plays when tapped. */
+    fun blockSheet(song: Song) = Overlay.sheet { dismiss ->
+        SheetTitle(tr("Jangan main lagi", "Don't play again"), tr("Radio, mix dan senarai akan melangkaunya. Batalkan bila-bila dalam Tetapan, Umum.", "Radio, mixes and lists will skip it. Undo this any time in Settings, General."))
+        fun done(undo: () -> Unit) {
+            dismiss()
+            if (NowPlaying.song.value?.let { Library.isBlocked(it) } == true) PlayerConn.next()
+            Overlay.toast(tr("Takkan dimainkan lagi", "Won't be played again"), R.drawable.ic_ban, tr("Batal", "Undo"), undo)
+        }
+        MenuItem(tr("Lagu ini", "This song"), R.drawable.io_musical_note, value = song.title.take(22)) { Library.block(song); done { Library.unblock(song) } }
+        song.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }?.let { who -> MenuItem(tr("Semua lagu $who", "Every song by $who"), R.drawable.ic_mic_vocal) { Library.blockArtist(who); done { Library.unblockArtist(who) } } }
+        Spacer(Modifier.height(6.dp))
+    }
+
+    private fun mergeSheet(p: Playlist, songs: List<Song>) = Overlay.sheet { dismiss ->
+        val others = Library.data.collectAsState().value.playlists.filter { it.id != p.id }
+        SheetTitle(tr("Gabung dengan", "Merge with"), tr("Lagunya ditambah ke \"${p.title}\". Playlist asal kekal.", "Its songs are added to \"${p.title}\". The other playlist stays."))
+        others.forEach { o -> MenuItem(o.name, null, value = "${o.songs.size}") { dismiss(); Library.addToPlaylist(p.id, o.songs); Overlay.toast(tr("${o.name} digabungkan", "${o.name} merged"), R.drawable.ic_check) } }
+        if (others.isEmpty()) Text(tr("Belum ada playlist lain.", "There is no other playlist yet."), style = M.t.subhead, color = M.c.text2, modifier = Modifier.padding(20.dp))
+        Spacer(Modifier.height(6.dp))
+    }
+
     private fun renderPoster(song: Song, art: Bitmap?, lyric: String, palette: List<Int>): Bitmap {
         val w = 1080; val h = 1920
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -272,6 +332,21 @@ object Actions {
         c.drawText("Mouara", 80f, h - 110f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); textSize = 40f; this.typeface = android.graphics.Typeface.create(typeface, android.graphics.Typeface.BOLD) })
         return b
     }
+}
+
+@Composable
+fun PinItem(key: String) {
+    val on = key in Library.data.collectAsState().value.pins
+    MenuItem(if (on) tr("Buang semat", "Unpin") else tr("Semat di Pustaka", "Pin in Library"), if (on) R.drawable.ic_star_off else R.drawable.ic_star) { com.mouara.music.core.Haptic.tap(); Library.togglePin(key) }
+}
+
+@Composable
+private fun DownloadAllItem(songs: List<Song>, dismiss: () -> Unit) {
+    val done by Downloads.done.collectAsState()
+    if (songs.isEmpty()) return
+    if (songs.any { it.id in Downloads.running }) MenuItem(tr("Batal muat turun", "Stop downloading"), R.drawable.ic_x) { dismiss(); songs.forEach { if (it.id in Downloads.running) Downloads.cancel(it.id) } }
+    else if (songs.all { it.id in done || it.isLocal }) MenuItem(tr("Padam muat turun", "Delete downloads"), R.drawable.ic_trash) { dismiss(); Downloads.remove(songs.filter { it.id in done }); Overlay.toast(tr("Muat turun dipadam", "Downloads deleted"), R.drawable.ic_trash) }
+    else MenuItem(tr("Muat turun semua", "Download all"), R.drawable.ic_download) { dismiss(); if (Downloads.start(songs)) Overlay.toast(tr("Memuat turun ${songs.size} lagu…", "Downloading ${songs.size} songs…"), R.drawable.ic_download) }
 }
 
 @Composable

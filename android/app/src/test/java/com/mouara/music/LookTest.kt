@@ -79,6 +79,7 @@ abstract class LookTest {
     @Before fun state() {
         rule.mainClock.autoAdvance = false
         Prefs.motion.value = "reduced"; Prefs.language.value = "ms"; com.mouara.music.core.Lang.load()
+        com.mouara.music.core.Fx.apply(System.getenv("MOUARA_LEVEL") ?: "premium"); com.mouara.music.core.Fx.newsSeen.value = 999; com.mouara.music.core.Fx.offlineNote.value = false
         Prefs.lyricsPreviewInPlayer.value = true
         val now = System.currentTimeMillis()
         val events = (0..60).map { PlayEvent(songs[it % 16], now - it * 7 * 3600_000L, 190_000) }
@@ -131,6 +132,11 @@ abstract class LookTest {
         ui { Prefs.playerStyle.value = "card" }; snap("$theme-card"); ui { Prefs.playerStyle.reset() }
         ui { com.mouara.music.playback.PlayerConn.queue.value = songs.take(8); Nav.queueOpen = true }; snap("$theme-queue")
         ui { Nav.queueOpen = false; Nav.playerOpen = false }; snap("$theme-closed")
+        ui { Nav.select(Tab.Library); while (Nav.depth > 1) Nav.pop(); Nav.push(Route.SettingsPage("effects")) }; snap("$theme-effects")
+        ui { Nav.pop(); Nav.push(Route.LibraryList("liked")) }; snap("$theme-liked")
+        ui { com.mouara.music.ui.components.Pick.start(songs[0]); com.mouara.music.ui.components.Pick.toggle(songs[2]) }; snap("$theme-pick"); ui { com.mouara.music.ui.components.Pick.close(); Nav.pop(); Nav.push(Route.LibraryList("history")) }; snap("$theme-history")
+        ui { Nav.pop(); Nav.push(Route.SettingsPage("data")) }; snap("$theme-data"); ui { Nav.pop() }
+        ui { com.mouara.music.ui.settings.newsSheet() }; snap("$theme-news"); ui { com.mouara.music.ui.components.Overlay.dismissTop() }
         assertTrue(File(out, "$theme-closed.png").length() > 20_000)
     }
 

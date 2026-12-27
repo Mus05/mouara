@@ -164,7 +164,7 @@ fun SyncPcScreen() {
                     style = M.t.footnote, color = c.text2, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                if (receiving) CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                if (receiving) com.mouara.music.ui.alive.Spinner(c.accent, 28.dp, 2.5.dp)
                 else AccentButton(tr("Imbas kod QR", "Scan QR code"), R.drawable.ic_scan, { scan() }, Modifier.fillMaxWidth(), filled = false)
             }
         }

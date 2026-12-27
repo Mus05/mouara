@@ -30,6 +30,7 @@ fun RouteContent(route: Route) {
         Route.SpotifyLogin -> SpotifyLoginScreen()
         Route.Spotify -> SpotifyScreen()
         Route.Nfc -> NfcScreen()
+        is Route.Rearrange -> RearrangeScreen(route)
         Route.Remote -> RemoteScreen()
         is Route.RemoteControl -> RemoteControlScreen(route.link)
     }

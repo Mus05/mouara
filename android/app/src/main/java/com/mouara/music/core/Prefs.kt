@@ -104,14 +104,14 @@ object Prefs {
     val ambientMode = bool("ambient_mode", false)
 
     // ---- Appearance
-    val theme = str("theme", "system")                     // system | light | dark
+    val theme = str("theme", "system")                     // system | light | dark | schedule
     val pureBlack = bool("pure_black", true)
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
-    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono
+    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono | custom
     val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
-    val visualizer = str("visualizer", "bars")             // off | bars | ring
+    val visualizer = str("visualizer", "bars")             // off | bars | wave | ring | dots | mirror
     val videoQuality = str("video_quality", "auto")        // auto (HD on Wi-Fi) | hd | sd
     val tapFx = str("tap_fx", "random")                    // off | drop | vinyl | notes | random
     val art3d = bool("art_3d", true)                       // artwork that follows the tilt of the phone
@@ -193,7 +193,7 @@ object Prefs {
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes, updateAuto,
-        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared
+        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared
     }
 
     private val secrets: List<Pref<*>> by lazy {
@@ -201,7 +201,7 @@ object Prefs {
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
             lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen, lookVersion,
-        ) + com.mouara.music.drive.DrivePrefs.privateToPhone
+        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone
     }
 
     lateinit var sp: SharedPreferences

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -24,7 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
 import com.mouara.music.playback.NowPlaying
 
 /** Mouara palette: cozy minimal neutrals + one accent. */
@@ -93,6 +96,7 @@ val accentChoices: List<Pair<String, Color>> = listOf(
     "ocean" to Color(0xFF0A84FF),
     "lavender" to Color(0xFF8E7CF0),
     "mono" to Color(0xFF8E8E93),
+    "custom" to Color(0xFFFF375F),
 )
 
 /** Every font from the brief; Plus Jakarta Sans is the default. All are variable fonts. */
@@ -171,7 +175,27 @@ object M {
 @Composable
 fun isDarkTheme(): Boolean {
     val mode by Prefs.theme.flow.collectAsState()
+    if (mode == "schedule") return darkByClock()
     return when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+}
+
+/** Dark between two hours of the day, also over midnight. */
+fun darkAt(hour: Int, from: Int, to: Int): Boolean = if (from == to) false else if (from < to) hour in from until to else hour >= from || hour < to
+
+@Composable
+private fun darkByClock(): Boolean {
+    val from by Fx.darkFrom.flow.collectAsState(); val to by Fx.darkTo.flow.collectAsState()
+    fun hour() = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val h by androidx.compose.runtime.produceState(hour()) { while (true) { value = hour(); kotlinx.coroutines.delay(30_000) } }
+    return darkAt(h, from, to)
+}
+
+/** Easier to read: the greys come closer to the text colour and lines are clearer. */
+private fun MouaraColors.sharper() = copy(text = if (dark) Color.White else Color.Black, text2 = lerp(text2, text, 0.55f), text3 = lerp(text3, text, 0.5f), line = lerp(line, text, 0.35f), chip = lerp(chip, text, 0.10f))
+
+private fun MouaraType.bolder(): MouaraType {
+    fun TextStyle.b() = copy(fontWeight = FontWeight(((fontWeight?.weight ?: 400) + 200).coerceAtMost(800)))
+    return MouaraType(largeTitle.b(), title1.b(), title2.b(), title3.b(), headline.b(), body.b(), callout.b(), subhead.b(), footnote.b(), caption.b(), caption2.b())
 }
 
 @Composable
@@ -183,11 +207,16 @@ fun MouaraTheme(content: @Composable () -> Unit) {
     val artAccent by NowPlaying.accent.collectAsState()
     val accent = when (accentKey) {
         "artwork" -> Color(artAccent).let { a -> if (a == Color(0xFFFF5C8A)) Color(0xFFFF375F) else readableAccent(a, dark) }
+        "custom" -> Color(Fx.customAccent.now())
         else -> accentChoices.firstOrNull { it.first == accentKey }?.second ?: Color(0xFFFF375F)
     }
-    val colors = if (dark) darkColors(accent, pureBlack) else lightColors(accent)
+    val sharp = Fx.highContrast.now(); val bold = Fx.boldText.now()
+    val colors = (if (dark) darkColors(accent, pureBlack) else lightColors(accent)).let { if (sharp) it.sharper() else it }
     val family = remember(fontKey) { fontFamily(fontKey) }
-    val type = remember(family) { mouaraType(family) }
+    val type = remember(family, bold) { mouaraType(family).let { if (bold) it.bolder() else it } }
+    val corners = Prefs.cornerScale.now()
+    SideEffect { com.kyant.shapes.CornerScale.factor = corners / 100f }
+    val density = androidx.compose.ui.platform.LocalDensity.current; val scale = Fx.textScale.now()
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
         val w = (view.context as? Activity)?.window ?: return@SideEffect
@@ -198,7 +227,11 @@ fun MouaraTheme(content: @Composable () -> Unit) {
     }
     val scheme = if (dark) darkColorScheme(primary = accent, background = colors.bg, surface = colors.card, onSurface = colors.text, onBackground = colors.text)
     else lightColorScheme(primary = accent, background = colors.bg, surface = colors.card, onSurface = colors.text, onBackground = colors.text)
-    CompositionLocalProvider(LocalColors provides colors, LocalType provides type, LocalFonts provides family) {
+    CompositionLocalProvider(
+        LocalColors provides colors, LocalType provides type, LocalFonts provides family,
+        com.mouara.music.ui.components.LocalTouchLight provides Fx.on(Fx.touchRipple),
+        androidx.compose.ui.platform.LocalDensity provides if (scale == 100) density else androidx.compose.ui.unit.Density(density.density, density.fontScale * scale / 100f),
+    ) {
         MaterialTheme(colorScheme = scheme, typography = androidx.compose.material3.Typography(bodyLarge = type.body), content = content)
     }
 }

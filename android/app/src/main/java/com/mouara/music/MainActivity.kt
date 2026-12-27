@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         askForNotifications()
 
         // Skip the opening when the app is opened to show the player (widget, notification).
-        val showSplash = fresh && Prefs.introAnim.value && !intent.getBooleanExtra("open_player", false) && !intent.getBooleanExtra("open_drive", false) && intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND
+        val showSplash = fresh && Prefs.introAnim.value && !intent.getBooleanExtra("open_player", false) && !intent.getBooleanExtra("open_drive", false) && !intent.hasExtra(com.mouara.music.core.Shortcuts.GO) && intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND
         setContent {
             MouaraTheme {
                 var splash by rememberSaveable { mutableStateOf(showSplash) }
@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
         watchVideo()
         if (fresh) handle(intent)
         if (fresh) offerUpdate()
+        if (fresh) news()
+        lifecycleScope.launch { kotlinx.coroutines.delay(1500); com.mouara.music.core.Shortcuts.publish(applicationContext) }
+        App.scope.launch { kotlinx.coroutines.delay(15_000); com.mouara.music.backup.Backup.weekly() }
         App.scope.launch {
             // A login that never fetched the account name (1.0 bug): fetch it now.
             if (Prefs.ytCookie.value.isNotBlank() && Prefs.ytName.value.isBlank()) {
@@ -96,6 +99,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** What changed, once after an update. A new installation has nothing to compare with. */
+    private fun news() {
+        val seen = com.mouara.music.core.Fx.newsSeen
+        if (seen.value >= BuildConfig.VERSION_CODE) return
+        val new = System.currentTimeMillis() - Prefs.installedAt.value < 5 * 60_000L
+        seen.value = BuildConfig.VERSION_CODE
+        if (new) return
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(if (Prefs.introAnim.value) 3600 else 1200)
+            if (!com.mouara.music.drive.Drive.open && !Nav.playerOpen && com.mouara.music.ui.components.Overlay.entries.isEmpty()) com.mouara.music.ui.settings.newsSheet()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -104,6 +120,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.mouara.music.core.Phone.read(this)
         com.mouara.music.playback.VideoMode.pip.value = isInPictureInPictureMode
         PlayerConn.connect(this)
     }
@@ -165,6 +182,15 @@ class MainActivity : ComponentActivity() {
         }
         if (i.getBooleanExtra("open_drive", false)) com.mouara.music.drive.Drive.start()
         if (i.getBooleanExtra("resume", false)) PlayerConn.toggle()
+        when (i.getStringExtra(com.mouara.music.core.Shortcuts.GO)) {
+            "search" -> { Nav.playerOpen = false; if (Nav.tab != Tab.Search) Nav.select(Tab.Search) }
+            "identify" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Identify) }
+            "drive" -> com.mouara.music.drive.Drive.start()
+            "shuffle" -> Library.data.value.liked.let { l ->
+                if (l.isEmpty()) com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Belum ada lagu disukai", "No liked songs yet"), R.drawable.ic_heart)
+                else PlayerConn.play(l, 0, shuffle = true, from = com.mouara.music.core.tr("Lagu disukai", "Liked songs"))
+            }
+        }
         val text = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString
             Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)

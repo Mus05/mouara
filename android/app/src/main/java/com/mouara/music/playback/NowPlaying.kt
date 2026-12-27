@@ -35,6 +35,8 @@ object NowPlaying {
     val error = MutableStateFlow<String?>(null)
     val sleepAt = MutableStateFlow(0L)
     val sleepEndOfSong = MutableStateFlow(false)
+    /** Stop after this many more songs, the current one included. 0 = off. */
+    val sleepSongs = MutableStateFlow(0)
     val stream = MutableStateFlow<ResolvedStream?>(null)
 
     fun onStreamResolved(videoId: String, s: ResolvedStream) {

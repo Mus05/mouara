@@ -8,7 +8,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.data.Library
 import com.mouara.music.yt.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -23,7 +25,10 @@ object PlayerConn {
     val connected = MutableStateFlow(false)
     /** Told which song is about to start because somebody asked for it (for the tap animation). */
     var onStart: ((Song) -> Unit)? = null
-    private val pending = mutableListOf<(MediaController) -> Unit>()
+    private val pending = mutableListOf<(Player) -> Unit>()
+    /** What the buttons talk to: [controller], or the bare player in tests. */
+    internal var line: Player? = null
+        set(v) { field = v; v?.let { sync(it) } }
     private var connecting = false
 
     fun connect(ctx: Context) {
@@ -35,6 +40,7 @@ object PlayerConn {
             connecting = false
             val c = runCatching { f.get() }.getOrNull() ?: return@addListener
             controller = c
+            line = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) { sync(player) }
             })
@@ -48,10 +54,11 @@ object PlayerConn {
     fun release() {
         controller?.release()
         controller = null
+        line = null
         connected.value = false
     }
 
-    private fun sync(p: Player) {
+    internal fun sync(p: Player) {
         queue.value = (0 until p.mediaItemCount).mapNotNull { p.getMediaItemAt(it).toSong() }
         index.value = p.currentMediaItemIndex
         shuffle.value = p.shuffleModeEnabled
@@ -60,17 +67,18 @@ object PlayerConn {
         NowPlaying.playing.value = p.isPlaying
     }
 
-    private fun run(block: (MediaController) -> Unit) {
-        controller?.let(block) ?: pending.add(block)
+    private fun run(block: (Player) -> Unit) {
+        line?.let(block) ?: pending.add(block)
     }
 
-    private fun filtered(songs: List<Song>) = songs.filterNot { Prefs.hideExplicit.value && it.explicit }
+    private fun filtered(songs: List<Song>, keep: String?) = songs.filterNot { (Prefs.hideExplicit.value && it.explicit) || (it.id != keep && Library.isBlocked(it)) }
 
     /** Plays a list. With [radio] the queue keeps growing with similar songs once it runs out. */
     fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, from: String? = null, radio: Boolean = true) = run { c ->
-        val list = filtered(songs).ifEmpty { songs }
-        if (list.isEmpty()) return@run
         val startSong = songs.getOrNull(start)
+        // A song somebody tapped plays even if it was left out of radio and shuffle before.
+        val list = filtered(songs, startSong?.id?.takeIf { !shuffle }).ifEmpty { songs }
+        if (list.isEmpty()) return@run
         val startIdx = list.indexOfFirst { it.id == startSong?.id }.coerceAtLeast(0)
         PlaybackService.instance?.startRadio(if (radio) list.getOrNull(startIdx) else null, from ?: "")
         NowPlaying.queueName.value = from ?: ""
@@ -99,22 +107,55 @@ object PlayerConn {
     fun enqueue(list: List<Song>) = run { c -> if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { it.toMediaItem() }) }
 
     fun toggle() = run { c ->
-        if (c.isPlaying) c.pause()
+        val soft = if (Fx.softPause.value) PlaybackService.instance else null
+        if (c.isPlaying && soft?.sinking != true) { if (soft != null) soft.sinkAndPause() else c.pause() }
         else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             if (c.playbackState == Player.STATE_ENDED) c.seekTo(0)
+            soft?.rise()
             c.play()
         }
     }
 
     fun pause() = run { it.pause() }
     fun next() = run { it.seekToNext() }
-    fun prev() = run { if (it.currentPosition > 4000) it.seekTo(0) else it.seekToPrevious() }
+    fun prev() = run { if (Fx.prevRestart.value && it.currentPosition > 4000) it.seekTo(0) else if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() else it.seekTo(0) }
     fun seek(ms: Long) = run { it.seekTo(ms); NowPlaying.position.value = ms }
+    fun seekBy(ms: Long) = run { c ->
+        val end = c.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        // Several steps in a row count from where the last one went, not from where the player still is.
+        val now = android.os.SystemClock.uptimeMillis(); val id = c.currentMediaItem?.mediaId; val from = if (now - steppedAt < 700 && steppedIn == id) stepped else c.currentPosition; steppedIn = id
+        stepped = (from + ms).coerceIn(0L, (end - 800).coerceAtLeast(0)); steppedAt = now
+        c.seekTo(stepped); NowPlaying.position.value = stepped
+    }
+    private var stepped = 0L
+    private var steppedAt = 0L
+    private var steppedIn: String? = null
+
+    /** The song after this one, in the shuffled order too. */
+    fun upNext(): Song? = line?.let { c -> val i = c.nextMediaItemIndex; if (i < 0 || i >= c.mediaItemCount || i == c.currentMediaItemIndex) null else c.getMediaItemAt(i).toSong() }
+
     fun jumpTo(i: Int) = run { it.seekTo(i, 0); it.play() }
-    fun removeAt(i: Int) = run { it.removeMediaItem(i) }
-    fun move(from: Int, to: Int) = run { it.moveMediaItem(from, to) }
+    // The list on screen changes at once; the player's own answer, the same list, follows.
+    fun removeAt(i: Int) = run { queue.value = queue.value.toMutableList().apply { if (i in indices) removeAt(i) }; it.removeMediaItem(i) }
+    fun insert(i: Int, songs: List<Song>) = run { c -> c.addMediaItems(i.coerceIn(0, c.mediaItemCount), songs.map { it.toMediaItem() }) }
+    fun move(from: Int, to: Int) = run { queue.value = queue.value.toMutableList().apply { if (from in indices && to in indices) add(to, removeAt(from)) }; it.moveMediaItem(from, to) }
     fun clearUpcoming() = run { c -> val i = c.currentMediaItemIndex; if (i + 1 < c.mediaItemCount) c.removeMediaItems(i + 1, c.mediaItemCount) }
+
+    /** What is still to come, in another order. */
+    fun mixUpcoming() = run { c ->
+        val i = c.currentMediaItemIndex; val rest = queue.value.drop(i + 1)
+        if (rest.size > 1) { c.removeMediaItems(i + 1, c.mediaItemCount); c.addMediaItems(rest.shuffled().map { it.toMediaItem() }) }
+    }
+
+    /** Removes what comes twice from the rest of the queue. Returns how many went. */
+    fun dedupeUpcoming(): Int {
+        val c = line ?: return 0
+        val i = c.currentMediaItemIndex; val seen = HashSet<String>(); queue.value.getOrNull(i)?.let { seen += it.id }
+        val twice = (i + 1 until queue.value.size).filter { !seen.add(queue.value[it].id) }
+        twice.asReversed().forEach { c.removeMediaItem(it) }
+        return twice.size
+    }
     fun toggleShuffle() = run { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     fun cycleRepeat() = run {
         it.repeatMode = when (it.repeatMode) {
@@ -125,6 +166,6 @@ object PlayerConn {
     }
 
     fun setVolume(v: Float) = run { it.volume = v }
-    fun toggleLike() = run { it.sendCustomCommand(SessionCommand(PlaybackService.CMD_LIKE, Bundle.EMPTY), Bundle.EMPTY) }
+    fun toggleLike() = run { _ -> controller?.sendCustomCommand(SessionCommand(PlaybackService.CMD_LIKE, Bundle.EMPTY), Bundle.EMPTY) }
 
 }

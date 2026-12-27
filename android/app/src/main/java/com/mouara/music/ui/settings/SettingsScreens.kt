@@ -1,5 +1,7 @@
 package com.mouara.music.ui.settings
 
+import com.mouara.music.core.now
+import com.mouara.music.core.Fx
 import android.content.Intent
 import android.os.Build
 import android.view.Display
@@ -93,7 +95,10 @@ fun SettingsScreen() {
             Backup.readFrom(ctx, uri).onSuccess { Overlay.toast(tr("Dipulihkan", "Restored")) }.onFailure { Overlay.toast(it.message ?: "Error") }
         }
     }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     LargeTitleScreen(tr("Tetapan", "Settings"), actions = {}) {
+        item(key = "find") { SettingsSearch(query) { query = it } }
+        if (query.trim().length >= 2) { item(key = "hits") { SettingsHits(query) }; return@LargeTitleScreen }
         item(key = "account") {
             SGroup {
                 Row(
@@ -169,10 +174,12 @@ fun SettingsScreen() {
                 SRow(R.drawable.ic_settings, tr("Umum", "General"), tr("Bahasa, penapis kandungan, tab mula", "Language, content filters, start tab")) { Nav.push(Route.SettingsPage("general")) }
                 SRow(R.drawable.io_play, tr("Main balik", "Playback"), tr("Audio, equalizer, barisan, pemasa", "Audio, equalizer, queue, timer")) { Nav.push(Route.SettingsPage("playback")) }
                 SRow(R.drawable.ic_palette, tr("Rupa", "Appearance"), tr("Tema, warna, ikon, pemain", "Theme, colours, icons, player")) { Nav.push(Route.SettingsPage("appearance")) }
+                SRow(R.drawable.ic_sparkles, tr("Kesan & animasi", "Effects & animation"), tr("Tahap kesan, visualiser, getaran, pembukaan", "Effect level, visualiser, vibration, opening")) { Nav.push(Route.SettingsPage("effects")) }
                 SRow(R.drawable.ic_gauge, tr("Prestasi", "Performance"), tr("Kesan, gerakan, ujian telefon", "Effects, motion, phone test")) { Nav.push(Route.SettingsPage("performance")) }
                 SRow(R.drawable.ic_message_square_text, tr("Lirik", "Lyrics"), tr("Sumber, rupa, terjemahan", "Sources, look, translation")) { Nav.push(Route.SettingsPage("lyrics")) }
                 SRow(R.drawable.ic_smartphone, "Dynamic Island", tr("Pil muzik di atas skrin, kembang jadi kad", "A music pill at the top of the screen that opens into a card")) { Nav.push(Route.SettingsPage("island")) }
                 SRow(R.drawable.ic_steering_wheel, tr("Mod memandu", "Driving mode"), tr("Skrin kereta, Google Maps, butang terapung", "Car screen, Google Maps, floating buttons")) { Nav.push(Route.SettingsPage("drive")) }
+                SRow(R.drawable.ic_clock, tr("Mod meja", "Desk mode"), tr("Jam besar, piring hitam, lirik", "Big clock, record, lyrics")) { Nav.push(Route.SettingsPage("desk")) }
                 SRow(R.drawable.ic_layout_grid, "Widget", tr("Tambah widget pil, lirik dan sedang main", "Add the pill, lyrics and now playing widgets"), divider = false) { Nav.push(Route.SettingsPage("widgets")) }
             }
         }
@@ -200,6 +207,9 @@ fun SettingsPage(page: String) {
         "general" -> GeneralSettings()
         "playback" -> PlaybackSettings()
         "appearance" -> AppearanceSettings()
+        "effects" -> EffectsScreen()
+        "blocked" -> BlockedScreen()
+        "desk" -> DeskSettings()
         "performance" -> PerformanceSettings()
         "lyrics" -> LyricsSettings()
         "widgets" -> WidgetSettings()
@@ -260,7 +270,18 @@ private fun GeneralSettings() {
             SGroup {
                 SToggle(R.drawable.ic_clock, tr("Simpan sejarah dengar", "Keep listening history"), Prefs.keepHistory)
                 SToggle(R.drawable.ic_search, tr("Simpan sejarah carian", "Keep search history"), Prefs.keepSearches)
+                SToggle(R.drawable.ic_eye_off, tr("Sesi peribadi", "Private session"), Fx.privateSession, tr("Lagu tidak masuk sejarah atau statistik sampai dimatikan", "Songs stay out of history and statistics until you turn it off"))
+                SToggle(R.drawable.ic_keyboard_music, tr("Papan kekunci terus di Cari", "Keyboard opens in Search"), Fx.searchKeyboard)
+                SToggle(R.drawable.ic_list_ordered, tr("Leret lagu untuk main seterusnya", "Swipe a song to play it next"), Fx.swipeNext)
+                val lib by Library.data.collectAsState()
+                SRow(R.drawable.ic_ban, tr("Takkan dimainkan", "Left out"), "${lib.blocked.size + lib.blockedArtists.size} " + tr("lagu dan artis", "songs and artists")) { Nav.push(Route.SettingsPage("blocked")) }
                 SToggle(R.drawable.ic_vibrate, tr("Maklum balas haptik", "Haptic feedback"), Prefs.haptics, divider = false)
+            }
+            SLabel(tr("Kemudahan akses", "Accessibility"))
+            SGroup {
+                SToggle(R.drawable.ic_type, tr("Teks tebal", "Bold text"), Fx.boldText)
+                SToggle(R.drawable.ic_contrast, tr("Kontras tinggi", "High contrast"), Fx.highContrast, tr("Teks kelabu jadi lebih jelas", "Grey text becomes clearer"))
+                SToggle(R.drawable.ic_maximize, tr("Butang pemain besar", "Large player buttons"), Fx.bigControls, divider = false)
             }
         }
     }
@@ -302,13 +323,21 @@ private fun PlaybackSettings() {
             SLabel(tr("Barisan", "Queue"))
             SGroup {
                 SToggle(R.drawable.ic_infinity, tr("Autoplay (radio tanpa henti)", "Autoplay (endless radio)"), Prefs.autoRadio)
+                SToggle(R.drawable.ic_users, tr("Elak artis sama berturut-turut", "Not the same artist twice in a row"), Fx.varyArtists, tr("Untuk lagu yang ditambah oleh radio", "For the songs radio adds"))
                 SToggle(R.drawable.ic_list_restart, tr("Ingat barisan", "Remember queue"), Prefs.persistQueue)
                 SToggle(R.drawable.io_play, tr("Sambung main bila buka app", "Resume when the app opens"), Prefs.resumeOnStart)
                 SToggle(R.drawable.ic_headphones, tr("Jeda bila fon kepala dicabut", "Pause when headphones unplug"), Prefs.pauseOnNoisy)
                 SToggle(R.drawable.ic_x, tr("Henti muzik bila app ditutup", "Stop music when the app is closed"), Prefs.stopOnSwipe, tr("Bila Mouara dileret keluar dari senarai app terkini", "When Mouara is swiped away from recent apps"), divider = false)
             }
+            SLabel(tr("Butang pemain", "Player buttons"))
+            SGroup {
+                SToggle(R.drawable.ic_rotate_cw, tr("Butang lompat", "Jump buttons"), Fx.jumpButtons, tr("Undur dan maju beberapa saat, untuk podcast dan set panjang", "Back and forward a few seconds, for podcasts and long sets"))
+                SChoice(R.drawable.ic_timer_reset, tr("Jarak lompat", "Jump length"), Fx.jumpSecs, listOf(5, 10, 15, 30).map { it to "$it " + tr("saat", "seconds") })
+                SToggle(R.drawable.ic_skip_back, tr("Butang sebelum mengulang lagu", "Previous restarts the song"), Fx.prevRestart, tr("Mati: terus ke lagu sebelumnya", "Off: goes straight to the song before"), divider = false)
+            }
             SLabel(tr("Peralihan dan gerak isyarat", "Transitions and gestures"))
             SGroup {
+                SToggle(R.drawable.ic_volume_1, tr("Jeda lembut", "Soft pause"), Fx.softPause, tr("Bunyi turun dan naik sekejap bila dijeda dan disambung", "The sound sinks and rises for a moment when you pause and play"))
                 SIntSlider(R.drawable.ic_blend, tr("Peralihan licin", "Smooth transitions"), Prefs.fadeSecs, 0..10, labelOf = { if (it == 0) tr("Mati", "Off") else tr("Lagu pudar $it saat sebelum tamat, yang baharu naik perlahan", "Songs sink away over $it seconds and the next one rises") })
                 SToggle(R.drawable.ic_smartphone, tr("Terbalikkan untuk jeda", "Turn over to pause"), Prefs.flipPause, tr("Letak telefon menghadap meja; angkat untuk sambung", "Lay the phone on its face; pick it up to go on"))
                 SToggle(R.drawable.ic_vibrate, tr("Goncang untuk lagu seterusnya", "Shake for the next song"), Prefs.shakeSkip, divider = false)
@@ -316,7 +345,8 @@ private fun PlaybackSettings() {
             SLabel(tr("Pemasa", "Timer"))
             SGroup {
                 SRow(R.drawable.ic_moon, tr("Pemasa tidur", "Sleep timer")) { Actions.sleepTimer() }
-                SToggle(R.drawable.ic_waves_horizontal, tr("Pudar perlahan", "Fade out gently"), Prefs.sleepFade, divider = false)
+                SToggle(R.drawable.ic_waves_horizontal, tr("Pudar perlahan", "Fade out gently"), Prefs.sleepFade)
+                SChoice(R.drawable.ic_headphones, tr("Peringatan rehat telinga", "Ear rest reminder"), Fx.earRest, listOf(0 to tr("Mati", "Off"), 1 to tr("Selepas 1 jam", "After 1 hour"), 2 to tr("Selepas 2 jam", "After 2 hours"), 3 to tr("Selepas 3 jam", "After 3 hours")), divider = false)
             }
             SLabel(tr("Cache", "Cache"))
             SGroup {
@@ -337,9 +367,16 @@ private fun AppearanceSettings() {
         item {
             SLabel(tr("Tema", "Theme"))
             SGroup {
-                SChoice(R.drawable.ic_sun_moon, tr("Tema", "Theme"), Prefs.theme, listOf("system" to tr("Ikut sistem", "System"), "light" to tr("Cerah", "Light"), "dark" to tr("Gelap", "Dark")))
+                SChoice(R.drawable.ic_sun_moon, tr("Tema", "Theme"), Prefs.theme, listOf("system" to tr("Ikut sistem", "System"), "light" to tr("Cerah", "Light"), "dark" to tr("Gelap", "Dark"), "schedule" to tr("Ikut jadual", "On a schedule")))
+                if (Prefs.theme.now() == "schedule") {
+                    SIntSlider(R.drawable.ic_sunset, tr("Gelap mula", "Dark from"), Fx.darkFrom, 0..23, labelOf = { "%02d:00".format(it) })
+                    SIntSlider(R.drawable.ic_sunrise, tr("Gelap tamat", "Dark until"), Fx.darkTo, 0..23, labelOf = { "%02d:00".format(it) })
+                }
                 SToggle(R.drawable.ic_contrast, tr("Hitam pekat (mod gelap)", "Pure black (dark mode)"), Prefs.pureBlack)
-                SChoice(R.drawable.ic_palette, tr("Warna aksen", "Accent colour"), Prefs.accent, accentChoices.map { it.first to accentLabel(it.first) }, divider = false)
+                SChoice(R.drawable.ic_palette, tr("Warna aksen", "Accent colour"), Prefs.accent, accentChoices.map { it.first to accentLabel(it.first) }) { if (it == "custom") accentSheet() }
+                SRow(R.drawable.ic_pencil, tr("Warna sendiri…", "Your own colour…"), "#%06X".format(Fx.customAccent.now() and 0xFFFFFF)) { accentSheet() }
+                SIntSlider(R.drawable.ic_rectangle_horizontal, tr("Kebulatan bucu", "Roundness"), Prefs.cornerScale, 30..170, "%")
+                SIntSlider(R.drawable.ic_type, tr("Saiz teks app", "App text size"), Fx.textScale, 85..130, "%", divider = false)
             }
             SLabel(tr("Font", "Font"))
             SGroup {
@@ -363,6 +400,21 @@ private fun AppearanceSettings() {
                 SToggle(R.drawable.ic_image, tr("Artwork HD", "HD artwork"), Prefs.hdArtwork, tr("Ambil resolusi asal dari pelayan", "Fetch the original resolution"))
                 SToggle(R.drawable.ic_wand_sparkles, tr("Tingkatkan artwork", "Enhance artwork"), Prefs.enhanceArtwork, tr("Upscale + tajamkan cover kecil", "Upscale + sharpen small covers"), divider = false)
             }
+            SLabel(tr("Susunan pemain", "Player layout"))
+            SGroup {
+                SChoice(R.drawable.ic_disc_3, tr("Bentuk cover (gaya Kad)", "Cover shape (Card style)"), Fx.coverShape, listOf("square" to tr("Segi empat", "Square"), "circle" to tr("Bulat", "Circle"), "vinyl" to tr("Piring hitam", "Vinyl")))
+                SToggle(R.drawable.ic_volume_2, tr("Bar kelantangan", "Volume bar"), Fx.showVolume)
+                SToggle(R.drawable.ic_eye_off, tr("Mod fokus", "Focus mode"), Fx.focusMode, tr("Butang memudar bila tak disentuh, sentuh untuk kembali", "Buttons fade when left alone; touch to bring them back"))
+                SToggle(R.drawable.ic_skip_forward, tr("Tunjuk lagu seterusnya di hujung", "Show the next song near the end"), Fx.nextHint)
+                SToggle(R.drawable.ic_arrow_up, tr("Leret ke atas untuk barisan", "Swipe up for the queue"), Fx.swipeQueue)
+                SToggle(R.drawable.ic_sun, tr("Skrin kekal hidup dalam pemain", "Screen stays on in the player"), Fx.playerAwake, divider = false)
+            }
+            SLabel(tr("Halaman Utama", "Home page"))
+            SGroup {
+                val off = Fx.homeHidden.now().split(',').count { it.isNotBlank() }
+                SRow(R.drawable.ic_layout_grid, tr("Bahagian Utama", "Parts of Home"), if (off == 0) tr("Semua ditunjuk", "All shown") else tr("$off disorok", "$off hidden")) { homePartsSheet() }
+                SToggle(R.drawable.ic_circle_dot, tr("Butang terapung", "Floating buttons"), Fx.homeFab, tr("Memandu, kenal lagu dan rawak", "Driving, identify and shuffle"), divider = false)
+            }
             SLabel(tr("Navigasi & ikon", "Navigation & icon"))
             SGroup {
                 SToggle(R.drawable.ic_panel_top, tr("Label tab", "Tab labels"), Prefs.navLabels)
@@ -376,7 +428,7 @@ private fun AppearanceSettings() {
 
 private fun accentLabel(k: String) = when (k) {
     "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
-    "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; else -> "Mono"
+    "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; "custom" -> tr("Warna sendiri", "Your own"); else -> "Mono"
 }
 
 @Composable
@@ -393,6 +445,8 @@ private fun PerformanceSettings() {
                     "blur" to tr("Kabur sahaja", "Blur only"),
                     "frosted" to tr("Beku (paling ringan)", "Frosted (lightest)"),
                 ))
+                SIntSlider(R.drawable.ic_layers, tr("Kekuatan kaca", "Glass strength"), Fx.glassAmount, 30..180, "%")
+                SRow(R.drawable.ic_sparkles, tr("Kesan & animasi", "Effects & animation"), Fx.levelName(Fx.level.now())) { Nav.push(Route.SettingsPage("effects")) }
                 SToggle(R.drawable.ic_waves_horizontal, tr("Latar beranimasi", "Animated backgrounds"), Prefs.animatedBackground, divider = false)
             }
             SLabel(tr("Gerakan", "Motion"))
@@ -481,6 +535,12 @@ private fun LyricsSettings() {
                 SRow(R.drawable.ic_type, tr("Font lirik", "Lyrics font"), fontChoices.firstOrNull { it.key == lyricsFont }?.label) {
                     Overlay.choose(tr("Font lirik", "Lyrics font"), fontChoices.map { it.key to it.label }, lyricsFont) { Prefs.lyricsFont.value = it }
                 }
+                SChoice(R.drawable.ic_palette, tr("Warna baris semasa", "Colour of the current line"), Fx.lyricsColor, listOf("white" to tr("Putih", "White"), "song" to tr("Ikut lagu", "From the song"))) { Fx.touched() }
+                SChoice(R.drawable.ic_move, tr("Gerakan", "Motion"), Fx.lyricsFlow, listOf("flow" to tr("Mengalir", "Flowing"), "fade" to tr("Pudar", "Fading"), "bounce" to tr("Lantun", "Bouncing"))) { Fx.touched() }
+                SIntSlider(R.drawable.ic_arrow_up_down, tr("Jarak baris", "Line spacing"), Fx.lyricsGap, 8..44, " dp") { Fx.touched() }
+                SChoice(R.drawable.ic_type, tr("Ketebalan huruf", "Weight"), Fx.lyricsWeight, listOf(500 to tr("Nipis", "Medium"), 600 to tr("Sederhana", "Semibold"), 700 to tr("Tebal", "Bold"), 800 to tr("Paling tebal", "Extra bold"))) { Fx.touched() }
+                SIntSlider(R.drawable.ic_blend, tr("Kekuatan kabur", "Blur strength"), Fx.lyricsBlurAmount, 0..200, "%") { Fx.touched() }
+                SToggle(R.drawable.ic_sun, tr("Skrin kekal hidup semasa lirik", "Screen stays on with lyrics"), Fx.lyricsAwake)
                 SToggle(R.drawable.ic_droplet, tr("Kaburkan baris lain", "Blur other lines"), Prefs.lyricsBlur)
                 SToggle(R.drawable.ic_sparkles, tr("Cahaya pada baris semasa", "Glow on current line"), Prefs.lyricsGlow, divider = false)
             }
@@ -501,12 +561,15 @@ private fun LyricsSettings() {
     }
 }
 
+private fun clearImages(ctx: android.content.Context) { runCatching { coil.Coil.imageLoader(ctx).diskCache?.clear(); coil.Coil.imageLoader(ctx).memoryCache?.clear() } }
+
 @Composable
 private fun DataSettings() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val lib by Library.data.collectAsState()
     var cacheMb by remember { mutableStateOf(MediaCache.playbackBytes() / (1024 * 1024)) }
+    var cleared by remember { mutableStateOf(0) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch { Backup.writeTo(ctx, uri).onSuccess { Overlay.toast(tr("Dieksport", "Exported")) } }
     }
@@ -515,7 +578,15 @@ private fun DataSettings() {
     }
     LargeTitleScreen(tr("Data", "Data"), actions = {}) {
         item {
+            SLabel(tr("Penggunaan data", "Data use"))
+            SGroup {
+                SToggle(R.drawable.ic_leaf, tr("Jimat data", "Data saver"), Fx.dataSaver, tr("Pada data mudah alih: bunyi ringan, cover kecil, tiada video", "On mobile data: lighter sound, small covers, no video")) { qualityChanged() }
+                SToggle(R.drawable.ic_wifi, tr("Muat turun dengan Wi-Fi sahaja", "Download on Wi-Fi only"), Fx.downloadWifi)
+                SToggle(R.drawable.ic_heart, tr("Muat turun lagu yang disukai", "Download songs you like"), Fx.downloadLikes, tr("Setiap lagu baharu yang kau suka disimpan dalam telefon", "Every song you like from now on is kept on the phone"))
+                SToggle(R.drawable.ic_bell, tr("Notis tiada internet", "Notice when offline"), Fx.offlineNote, divider = false)
+            }
             SLabel(tr("Storan", "Storage"))
+            SGroup { StorageCard(cleared) }
             SGroup {
                 SRow(R.drawable.ic_download, tr("Muat turun", "Downloads"), "${lib.downloads.size} " + tr("lagu", "songs") + " · ${MediaCache.downloadBytes() / (1024 * 1024)} MB") { Nav.push(Route.LibraryList("downloads")) }
                 SRow(R.drawable.ic_database, tr("Cache lagu", "Song cache"), "$cacheMb MB") {
@@ -523,12 +594,17 @@ private fun DataSettings() {
                         MediaCache.clearPlayback(); cacheMb = 0
                     }
                 }
-                SRow(R.drawable.ic_image, tr("Cache imej", "Image cache"), divider = false) {
-                    ctx.cacheDir.resolve("images").deleteRecursively(); Overlay.toast(tr("Dikosongkan", "Cleared"))
+                SRow(R.drawable.ic_image, tr("Cache imej", "Image cache")) { clearImages(ctx); cleared++; Overlay.toast(tr("Dikosongkan", "Cleared"), R.drawable.ic_check) }
+                SRow(R.drawable.ic_trash, tr("Kosongkan semua cache", "Clear every cache"), tr("Lagu, imej dan lirik sementara", "Temporary songs, pictures and lyrics"), divider = false) {
+                    Overlay.confirm(tr("Kosongkan semua cache?", "Clear every cache?"), tr("Lagu yang dimuat turun, playlist dan tetapan tidak terjejas.", "Downloaded songs, playlists and settings are kept."), tr("Kosongkan", "Clear")) {
+                        MediaCache.clearPlayback(); clearImages(ctx); LyricsRepo.cacheDir?.resolve("lyrics")?.deleteRecursively(); cacheMb = 0; cleared++; Overlay.toast(tr("Semua cache dikosongkan", "Every cache cleared"), R.drawable.ic_check)
+                    }
                 }
             }
             SLabel(tr("Sandaran", "Backup"))
             SGroup {
+                SToggle(R.drawable.ic_calendar, tr("Sandaran automatik mingguan", "Automatic weekly backup"), Fx.autoBackup, tr("Disimpan dalam telefon, 10 yang terakhir", "Kept on the phone, the last 10"))
+                SRow(R.drawable.ic_rotate_ccw, tr("Pulih dari sandaran dalam telefon", "Restore a backup on this phone")) { localBackupsSheet() }
                 SRow(R.drawable.ic_file_up, tr("Eksport ke fail", "Export to file")) { export.launch(Backup.fileName()) }
                 SRow(R.drawable.ic_file_down, tr("Import dari fail", "Import from file")) { import.launch(arrayOf("application/json", "*/*")) }
                 SRow(R.drawable.ic_qr_code, tr("Pindah guna kod QR", "Transfer with a QR code"), divider = false) { Nav.push(Route.SyncPc) }
@@ -539,6 +615,7 @@ private fun DataSettings() {
                 SRow(R.drawable.ic_search, tr("Kosongkan sejarah carian", "Clear search history"), "${lib.searches.size}") { Library.clearSearches() }
                 SRow(R.drawable.ic_audio_lines, tr("Kosongkan lagu dikenal pasti", "Clear recognised songs"), "${lib.identified.size}", divider = false) { Library.clearIdentified() }
             }
+            SGroup { SRow(R.drawable.ic_rotate_ccw, tr("Set semula tetapan", "Reset settings"), tr("Lagu dan akaun tidak disentuh", "Songs and accounts are not touched"), chevron = false, danger = true, divider = false) { resetSettings() } }
         }
     }
 }
@@ -561,6 +638,7 @@ private fun AboutSettings() {
                 val update by Updater.state.collectAsState()
                 SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
                 SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
+                SRow(R.drawable.ic_sparkles, tr("Apa yang baharu", "What's new"), tr("Versi ", "Version ") + BuildConfig.VERSION_NAME) { newsSheet() }
                 SRow(R.drawable.ic_scroll_text, tr("Lesen sumber terbuka", "Open-source licences")) { Nav.push(Route.SettingsPage("licenses")) }
                 SRow(R.drawable.ic_octagon_exclamation_point, tr("Kongsi log ranap", "Share crash log"), if (CrashLog.read().isBlank()) tr("Tiada", "None") else null, divider = false) {
                     val log = CrashLog.read()

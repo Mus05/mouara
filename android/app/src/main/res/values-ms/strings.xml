@@ -13,4 +13,6 @@
     <string name="widget_prev">Sebelum</string>
     <string name="widget_play">Main atau jeda</string>
     <string name="widget_next">Seterusnya</string>
+    <string name="tile_identify">Kenal lagu</string>
+    <string name="tile_play">Mouara: main dan jeda</string>
 </resources>

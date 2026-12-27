@@ -70,7 +70,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
 import com.mouara.music.core.tr
 import com.mouara.music.lyrics.LyricLine
 import com.mouara.music.lyrics.LyricsParser
@@ -106,6 +112,12 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
     val blurOn by Prefs.lyricsBlur.flow.collectAsState()
     val glow by Prefs.lyricsGlow.flow.collectAsState()
     val fontKey by Prefs.lyricsFont.flow.collectAsState()
+    val motion = Fx.lyricsFlow.now(); val gap = Fx.lyricsGap.now(); val weight = Fx.lyricsWeight.now(); val blurBy = Fx.lyricsBlurAmount.now() / 100f
+    val accent by NowPlaying.accent.collectAsState()
+    val lit = if (Fx.lyricsColor.now() == "song" && fg == Color.White) androidx.compose.ui.graphics.lerp(Color(accent), Color.White, 0.35f) else fg
+    val edge = Fx.lyricsEdge.now(); val dots = Fx.lyricsDots.now()
+    // Two fingers change the size of the words; it is kept when they are lifted.
+    var pinch by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val offset by Prefs.lyricsOffset.flow.collectAsState()
     val family = remember(fontKey) { fontFamily(fontKey) }
     val state = rememberLazyListState()
@@ -145,15 +157,17 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
         val delta = (info.offset - state.layoutInfo.viewportStartOffset - anchor).toFloat()
         if (abs(delta) < 1f) return
         val visible = state.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Int }
-        if (flow) visible.forEach { i -> shifts[i]?.snapTo((shifts[i]?.value ?: 0f) + delta) }
+        val flows = flow && motion != "fade" && Fx.moves
+        if (flows) visible.forEach { i -> shifts[i]?.snapTo((shifts[i]?.value ?: 0f) + delta) }
         state.scrollBy(delta)
-        if (!flow) return
+        if (!flows) return
+        val bouncy = motion == "bounce"
         visible.forEach { i ->
             val a = shifts[i] ?: return@forEach
             val order = (i - target + 1).coerceIn(0, 10)
             scope.launch {
-                delay(order * 32L)
-                a.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 170f))
+                delay(order * (if (bouncy) 42L else 32L))
+                a.animateTo(0f, if (bouncy) spring(dampingRatio = 0.52f, stiffness = 210f) else spring(dampingRatio = 0.86f, stiffness = 170f))
             }
         }
     }
@@ -175,7 +189,7 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
     }
     Box(modifier.fillMaxSize()) {
         when {
-            l == null && loading -> CircularProgressIndicator(color = fg.copy(alpha = 0.6f), strokeWidth = 2.5.dp, modifier = Modifier.align(Alignment.Center).size(28.dp))
+            l == null && loading -> com.mouara.music.ui.alive.Spinner(fg.copy(alpha = 0.6f), 40.dp, 2.5.dp, Modifier.align(Alignment.Center))
             l == null -> Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painterResource(R.drawable.ic_message_square_quote), null, tint = fg.copy(alpha = 0.5f), modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(12.dp))
@@ -183,19 +197,19 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
             }
             else -> LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxSize().nestedScroll(watcher),
+                modifier = Modifier.fillMaxSize().then(if (edge) Modifier.fadingEdges() else Modifier).pinches({ z -> pinch = (pinch * z).coerceIn(20f / size, 44f / size) }) { Prefs.lyricsSize.value = (size * pinch); pinch = 1f }.nestedScroll(watcher),
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(if (l.synced) 20.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (l.synced) gap.dp else (gap / 2).dp),
             ) {
                 // Kept as an item for the whole song (it only fades) so the list never jumps when it goes away.
-                if (l.synced && (l.lines.firstOrNull()?.start ?: 0) > 2500) item(key = "intro") { InterludeDots(fg, visible = active < 0) }
+                if (l.synced && (l.lines.firstOrNull()?.start ?: 0) > 2500) item(key = "intro") { InterludeDots(fg, visible = active < 0, dots) }
                 items(l.lines.size, key = { it }) { i ->
                     val ln = l.lines[i]
                     val shift = remember(i) { Animatable(0f) }
                     DisposableEffect(i, shifts) { shifts[i] = shift; onDispose { if (shifts[i] === shift) shifts.remove(i) } }
                     LyricLineView(
-                        ln, i, active, l.synced, fg, size, align, blurOn && Build.VERSION.SDK_INT >= 31, glow, family,
-                        clock = clock, offsetMs = offset, shift = { shift.value },
+                        ln, i, active, l.synced, if (i == active) lit else fg, size * pinch, align, blurOn && Build.VERSION.SDK_INT >= 31, glow, family,
+                        clock = clock, offsetMs = offset, shift = { shift.value }, weight = weight, blurBy = blurBy, pauseTo = if (dots) l.pauseAfter(i) else 0L,
                     onLong = { NowPlaying.song.value?.let { com.mouara.music.ui.components.Actions.makePoster(it, ln.text) } }) { if (l.synced) PlayerConn.seek(com.mouara.music.playback.VideoMode.toVideo(ln.start)) }
                 }
                 item(key = "src") {
@@ -220,10 +234,51 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
     }
 }
 
+/** The words melt away at the top and the bottom. */
+private fun Modifier.fadingEdges(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.09f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+}
+
+/** Takes only gestures of two fingers, so scrolling stays as it was. */
 @Composable
-private fun InterludeDots(fg: Color, visible: Boolean) {
-    val t = rememberInfiniteTransition(label = "dots")
-    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "p")
+private fun Modifier.pinches(by: (Float) -> Unit, done: () -> Unit): Modifier {
+    val now = androidx.compose.runtime.rememberUpdatedState(by); val end = androidx.compose.runtime.rememberUpdatedState(done)
+    return pointerInput(Unit) {
+    awaitEachGesture {
+        var used = false
+        do {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (e.changes.count { it.pressed } >= 2) { val z = e.calculateZoom(); if (z != 1f) { used = true; now.value(z) }; e.changes.forEach { it.consume() } }
+        } while (e.changes.any { it.pressed })
+        if (used) end.value()
+    }
+    }
+}
+
+/** When the song pauses singing after line [i] for longer than this, the time it goes on; else 0. */
+internal fun com.mouara.music.lyrics.Lyrics.pauseAfter(i: Int): Long {
+    if (!synced) return 0L
+    val end = lines[i].end; val next = lines.drop(i + 1).firstOrNull { !it.background }?.start ?: return 0L
+    return if (end > lines[i].start && next - end > 7_000L) next else 0L
+}
+
+/** Counts down through an instrumental part under the line sung last. */
+@Composable
+private fun PauseDots(fg: Color, from: Long, to: Long, clock: State<Long>, offsetMs: Int) {
+    val left by remember(to, offsetMs) { derivedStateOf { val at = clock.value + offsetMs; if (at in (from + 600)..(to - 400)) ((to - at + 999) / 1000).toInt() else 0 } }
+    androidx.compose.animation.AnimatedVisibility(left > 0) {
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.mouara.music.ui.alive.DropsLoading(fg.copy(alpha = 0.8f), width = 46.dp)
+            Spacer(Modifier.size(10.dp))
+            com.mouara.music.ui.alive.RollTime("$left", M.t.headline, fg.copy(alpha = 0.6f))
+        }
+    }
+}
+
+@Composable
+private fun InterludeDots(fg: Color, visible: Boolean, drops: Boolean) {
+    val p by com.mouara.music.ui.alive.loop(0f, 1f, 1400, rest = 0.5f)
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(400), label = "dots-shown")
     Row(
         Modifier.padding(horizontal = 28.dp, vertical = 6.dp).graphicsLayer { alpha = shown; scaleX = 0.8f + 0.2f * shown; scaleY = scaleX },
@@ -231,7 +286,12 @@ private fun InterludeDots(fg: Color, visible: Boolean) {
     ) {
         repeat(3) { i ->
             val a = 0.3f + 0.7f * (1f - abs(((p * 3f) - i).coerceIn(-1f, 2f) - 0.5f).coerceIn(0f, 1f))
-            Box(Modifier.size(12.dp).graphicsLayer { alpha = a; scaleX = 0.8f + 0.3f * a; scaleY = 0.8f + 0.3f * a }.clip(CircleShape).background(fg))
+            if (drops) androidx.compose.foundation.Canvas(Modifier.size(13.dp, 17.dp).graphicsLayer { alpha = a; val s = 0.78f + 0.3f * a; scaleX = s; scaleY = s; translationY = -5.dp.toPx() * (a - 0.3f) }) {
+                // A drop: round below, pointed above.
+                val w = this.size.width; val h = this.size.height; val r = w / 2
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(w / 2, 0f); cubicTo(w * 0.62f, h * 0.22f, w, h * 0.42f, w, h - r); arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, w, h), 0f, 180f, false); cubicTo(0f, h * 0.42f, w * 0.38f, h * 0.22f, w / 2, 0f); close() }, fg)
+            }
+            else Box(Modifier.size(12.dp).graphicsLayer { alpha = a; scaleX = 0.8f + 0.3f * a; scaleY = 0.8f + 0.3f * a }.clip(CircleShape).background(fg))
         }
     }
 }
@@ -257,14 +317,14 @@ private fun wordSpans(ln: LyricLine): List<WordSpan> {
 private fun LyricLineView(
     ln: LyricLine, i: Int, active: Int, synced: Boolean, fg: Color, size: Float, align: String,
     blurOn: Boolean, glow: Boolean, family: FontFamily,
-    clock: State<Long>, offsetMs: Int, shift: () -> Float, onLong: () -> Unit, onClick: () -> Unit,
+    clock: State<Long>, offsetMs: Int, shift: () -> Float, weight: Int, blurBy: Float, pauseTo: Long, onLong: () -> Unit, onClick: () -> Unit,
 ) {
     val isActive = synced && i == active
     val past = synced && active >= 0 && i < active
     val dist = if (!synced || active < 0) 0 else abs(i - active)
     val alpha by animateFloatAsState(if (!synced || isActive) 1f else if (ln.background) 0.26f else if (past) 0.3f else 0.36f, tween(420), label = "a")
     val lift by animateFloatAsState(if (isActive) 1.04f else 1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "s")
-    val blur by animateFloatAsState(if (blurOn && synced && !isActive) dist.coerceAtMost(4) * 1.5f else 0f, tween(420), label = "b")
+    val blur by animateFloatAsState(if (blurOn && synced && !isActive) dist.coerceAtMost(4) * 1.5f * blurBy else 0f, tween(420), label = "b")
     val end = ln.agent == "v2" || ln.agent?.endsWith("2") == true
     val textAlign = when { end -> TextAlign.End; align == "center" -> TextAlign.Center; else -> TextAlign.Start }
     val fontSize = (if (ln.background) size * 0.62f else size).sp
@@ -284,7 +344,7 @@ private fun LyricLineView(
         horizontalAlignment = when (textAlign) { TextAlign.End -> Alignment.End; TextAlign.Center -> Alignment.CenterHorizontally; else -> Alignment.Start },
     ) {
         val style = M.t.title1.copy(
-            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight.SemiBold else FontWeight.ExtraBold,
+            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight((weight - 200).coerceAtLeast(400)) else FontWeight(weight),
             shadow = if (glow && isActive) Shadow(fg.copy(alpha = 0.45f), blurRadius = 24f) else null,
         )
         if (isActive && wordSync) {
@@ -296,6 +356,7 @@ private fun LyricLineView(
         extra.forEach { e ->
             Text(e, style = M.t.headline.copy(fontFamily = family, fontSize = (size * 0.5f).sp), color = fg.copy(alpha = 0.7f), textAlign = textAlign, modifier = Modifier.padding(top = 4.dp))
         }
+        if (isActive && pauseTo > 0) PauseDots(fg, ln.end, pauseTo, clock, offsetMs)
     }
 }
 
@@ -310,10 +371,21 @@ private fun WordFillText(
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val feather = with(LocalDensity.current) { 18.dp.toPx() }
-    Box {
+    val shine = Fx.on(Fx.wordGlow)
+    Box(if (!shine) Modifier else Modifier.drawBehind {
+        // A soft light travels with the voice.
+        val lay = layout ?: return@drawBehind
+        val pos = clock.value + offsetMs
+        val w = spans.firstOrNull { pos in it.start..it.end } ?: return@drawBehind
+        val p = (pos - w.start).toFloat() / (w.end - w.start).coerceAtLeast(1)
+        val k = lay.getLineForOffset(w.from); val x0 = lay.getHorizontalPosition(w.from, true)
+        val x1 = if (lay.getLineForOffset((w.to - 1).coerceAtLeast(w.from)) == k) lay.getHorizontalPosition(w.to.coerceAtMost(text.length), true) else lay.getLineRight(k)
+        val at = Offset(x0 + (x1 - x0) * p, (lay.getLineTop(k) + lay.getLineBottom(k)) / 2); val r = (lay.getLineBottom(k) - lay.getLineTop(k)) * 1.15f
+        drawCircle(Brush.radialGradient(listOf(fg.copy(alpha = 0.22f), fg.copy(alpha = 0f)), at, r), r, at)
+    }) {
         Text(text, style = style.copy(shadow = null), color = fg.copy(alpha = 0.34f), textAlign = textAlign)
         Text(
-            text, style = style, color = fg, textAlign = textAlign,
+            text, style = if (shine) style.copy(shadow = null) else style, color = fg, textAlign = textAlign, // a shadow is cut off square by the layer below
             onTextLayout = { layout = it },
             modifier = Modifier
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }

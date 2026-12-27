@@ -69,6 +69,14 @@ data class LibraryData(
     val local: List<Song> = emptyList(),
     val downloads: List<Song> = emptyList(),
     val stats: Stats = Stats(),
+    // 3.3
+    /** Song id → moments (ms) the listener marked. */
+    val marks: Map<String, List<Long>> = emptyMap(),
+    /** Never picked by radio, mixes or shuffled lists. */
+    val blocked: List<Song> = emptyList(),
+    val blockedArtists: List<String> = emptyList(),
+    /** Keys ("album:…", "playlist:…", "artist:…") kept at the top of the library. */
+    val pins: List<String> = emptyList(),
 )
 
 /** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
@@ -137,6 +145,7 @@ object Library {
         if (!song.isLocal && Prefs.ytCookie.value.isNotBlank() && Prefs.ytPushLikes.value) {
             scope.launch { YouTube.like(song.id, now) }
         }
+        if (now) com.mouara.music.playback.Downloads.liked(song)
         return now
     }
 
@@ -208,6 +217,15 @@ object Library {
         })
     }
 
+    /** Removes songs that are in it twice, also as another upload of the same title. Returns how many went. */
+    fun dedupePlaylist(id: String): Int {
+        val p = playlist(id) ?: return 0
+        val once = p.songs.distinctBy { (it.title.lowercase().substringBefore(" (").trim() to it.artists.firstOrNull()?.name?.lowercase()) }
+        val gone = p.songs.size - once.size
+        if (gone > 0) change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(songs = once, updatedAt = System.currentTimeMillis()) else it }) }
+        return gone
+    }
+
     fun renamePlaylist(id: String, name: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(name = name) else it }) }
     fun deletePlaylist(id: String) = change { d -> d.copy(playlists = d.playlists.filterNot { it.id == id }) }
 
@@ -236,6 +254,7 @@ object Library {
     }
 
     fun recentSongs(limit: Int = 50): List<Song> = data.value.history.asSequence().map { it.song }.distinctBy { it.id }.take(limit).toList()
+    fun removeHistory(e: PlayEvent) = change { d -> d.copy(history = d.history.filterNot { it.at == e.at && it.song.id == e.song.id }) }
     fun clearHistory() = change { it.copy(history = emptyList()) }
 
     // ---------------------------------------------------------------- searches
@@ -250,6 +269,20 @@ object Library {
     fun setLocal(songs: List<Song>) = change { it.copy(local = songs) }
     fun addLocal(songs: List<Song>) = change { d -> d.copy(local = (d.local + songs).distinctBy { it.id }) }
     fun addIdentified(i: Identified) = change { d -> d.copy(identified = (listOf(i) + d.identified).take(200)) }
+    fun removeIdentified(i: Identified) = change { d -> d.copy(identified = d.identified.filterNot { it.at == i.at && it.title == i.title }) }
+
+    // ---------------------------------------------------------------- 3.3: moments, songs to leave out, pins
+    fun mark(id: String, at: Long) = change { d -> val l = d.marks[id].orEmpty(); if (l.any { Math.abs(it - at) < 900 }) d else d.copy(marks = d.marks + (id to (l + at).sorted().takeLast(20))) }
+    fun unmark(id: String, at: Long) = change { d -> val l = d.marks[id].orEmpty() - at; d.copy(marks = if (l.isEmpty()) d.marks - id else d.marks + (id to l)) }
+
+    fun isBlocked(s: Song): Boolean = data.value.let { d -> (d.blocked.isNotEmpty() && d.blocked.any { it.id == s.id }) || (d.blockedArtists.isNotEmpty() && s.artists.any { a -> d.blockedArtists.any { it.equals(a.name, true) } }) }
+    fun block(s: Song) = change { d -> d.copy(blocked = (listOf(s) + d.blocked).distinctBy { it.id }) }
+    fun unblock(s: Song) = change { d -> d.copy(blocked = d.blocked.filterNot { it.id == s.id }) }
+    fun blockArtist(name: String) = change { d -> d.copy(blockedArtists = (listOf(name) + d.blockedArtists).distinct()) }
+    fun unblockArtist(name: String) = change { d -> d.copy(blockedArtists = d.blockedArtists - name) }
+
+    fun togglePin(key: String) = change { d -> d.copy(pins = if (key in d.pins) d.pins - key else listOf(key) + d.pins) }
+
     fun clearIdentified() = change { it.copy(identified = emptyList()) }
     fun markDownloaded(song: Song, done: Boolean) = change { d ->
         if (done) d.copy(downloads = (listOf(song) + d.downloads).distinctBy { it.id })

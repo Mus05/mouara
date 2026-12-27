@@ -85,8 +85,9 @@ fun MouaraSplash(onDone: () -> Unit) {
         List(9) { Bead(angle = (-PI / 2 + (r.nextFloat() - 0.5f) * 1.9f).toFloat(), speed = 0.6f + r.nextFloat() * 0.6f, size = 2.2f + r.nextFloat() * 3.2f) }
     }
     LaunchedEffect(Unit) {
-        if (Prefs.introSound.value) launch { IntroSound.play(ctx, impactDelayMs = (IMPACT * TOTAL_MS).toLong()) }
-        t.animateTo(1f, tween(TOTAL_MS, easing = LinearEasing))
+        if (Prefs.introSound.value) launch { IntroSound.play(ctx, impactDelayMs = if (com.mouara.music.core.Fx.introLength.value == "short") 160L else (IMPACT * TOTAL_MS).toLong()) }
+        if (com.mouara.music.core.Fx.introLength.value == "short") { t.snapTo(IMPACT - 0.09f); t.animateTo(0.80f, tween((TOTAL_MS * 0.45f).toInt(), easing = LinearEasing)) }
+        else t.animateTo(1f, tween(TOTAL_MS, easing = LinearEasing))
         onDone()
     }
     Box(

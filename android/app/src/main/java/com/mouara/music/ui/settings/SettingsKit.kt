@@ -73,7 +73,7 @@ fun SRow(
                 Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = if (danger) c.danger else c.text)
                 if (subtitle != null) Text(subtitle, style = M.t.subhead, color = c.text2)
             }
-            if (trailing != null) trailing()
+            if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
             else if (chevron && onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(20.dp))
         }
         if (divider) SDivider()
@@ -85,11 +85,11 @@ fun SToggle(icon: Int?, title: String, pref: Pref<Boolean>, subtitle: String? = 
     val v by pref.flow.collectAsState()
     SRow(icon, title, subtitle, chevron = false, divider = divider, trailing = {
         LiquidToggle(
-            selected = { v }, onSelect = { pref.value = it; onChange(it) }, backdrop = LocalBackdrop.current,
+            selected = { v }, onSelect = { if (it != pref.value) com.mouara.music.core.Haptic.tick(); pref.value = it; onChange(it) }, backdrop = LocalBackdrop.current,
             accent = if (M.c.dark) androidx.compose.ui.graphics.Color(0xFF30D158) else androidx.compose.ui.graphics.Color(0xFF1C1C1E),
             light = !M.c.dark,
         )
-    }, onClick = { pref.value = !v; onChange(!v) })
+    }, onClick = { com.mouara.music.core.Haptic.tick(); pref.value = !v; onChange(!v) })
 }
 
 @Composable

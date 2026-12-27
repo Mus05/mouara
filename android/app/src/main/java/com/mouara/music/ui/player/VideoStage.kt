@@ -149,7 +149,7 @@ fun SongVideoSwitch(s: Song, fg: Color, modifier: Modifier = Modifier) {
                 val sel = (i == 1) == on
                 val tint = if (sel) inv else fg.copy(alpha = 0.85f)
                 Row(Modifier.width(half).height(30.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (i == 1 && state == VideoMode.State.Looking) CircularProgressIndicator(color = tint, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                    if (i == 1 && state == VideoMode.State.Looking) com.mouara.music.ui.alive.Spinner(tint, 14.dp, 2.dp)
                     else Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1)
@@ -304,7 +304,7 @@ fun VideoFullscreenHost() {
         VideoPicture(Modifier.fit(ratio).graphicsLayer { val z = if (fill) zoomToFill(size.width, size.height) else 1f; scaleX = z; scaleY = z })
         if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.Bold), color = Color.White,
             modifier = Modifier.align(if (jump > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 60.dp))
-        if (buffering && !controls) CircularProgressIndicator(color = Color.White)
+        if (buffering && !controls) com.mouara.music.ui.alive.Spinner(Color.White, 48.dp, 4.dp)
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
                 .windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 20.dp, vertical = 14.dp)) {

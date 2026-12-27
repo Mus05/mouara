@@ -205,7 +205,7 @@ fun SpotifyLoginScreen() {
                         .clip(RoundedRectangle(20.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                    com.mouara.music.ui.alive.Spinner(Color.White, 28.dp, 2.5.dp)
                     if (finishing) {
                         Spacer(Modifier.height(10.dp))
                         Text(tr("Menyambung Spotify…", "Connecting Spotify…"), style = M.t.footnote, color = Color.White)
@@ -276,7 +276,7 @@ fun SpotifyScreen() {
             }
             l == null -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = c.text3, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                    com.mouara.music.ui.alive.Spinner(c.text3, 28.dp, 2.5.dp)
                 }
             }
             else -> items(l, key = { it.uri }) { p ->

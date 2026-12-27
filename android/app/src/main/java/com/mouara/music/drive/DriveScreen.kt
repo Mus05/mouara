@@ -371,7 +371,7 @@ private fun Controls(s: Song, play: Dp) {
         RoundButton(if (liked) R.drawable.io_heart else R.drawable.io_heart_outline, tr("Suka", "Like"), small, small * 0.46f, tint = if (liked) Color(accent) else White) { PlayerConn.toggleLike() }
         RoundButton(R.drawable.io_play_skip_back, tr("Sebelum", "Previous"), side, side * 0.46f, fill = 0.14f) { PlayerConn.prev() }
         Box(Modifier.pressable({ PlayerConn.toggle() }).size(play).clip(CircleShape).background(White), contentAlignment = Alignment.Center) {
-            if (buffering && !playing) CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(play * 0.36f))
+            if (buffering && !playing) com.mouara.music.ui.alive.Spinner(Color.Black, play * 0.36f, 3.dp)
             else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), tr("Main / jeda", "Play / pause"), tint = Color.Black, modifier = Modifier.size(play * 0.48f))
         }
         RoundButton(R.drawable.io_play_skip_forward, tr("Seterusnya", "Next"), side, side * 0.46f, fill = 0.14f) { PlayerConn.next() }

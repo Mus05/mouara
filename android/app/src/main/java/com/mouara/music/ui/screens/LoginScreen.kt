@@ -191,7 +191,7 @@ fun LoginScreen() {
                             .clip(RoundedRectangle(20.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                        com.mouara.music.ui.alive.Spinner(Color.White, 28.dp, 2.5.dp)
                         if (finishing) {
                             Spacer(Modifier.height(10.dp))
                             Text(tr("Menyambung akaun…", "Connecting your account…"), style = M.t.footnote, color = Color.White)

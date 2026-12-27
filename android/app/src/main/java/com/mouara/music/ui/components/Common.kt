@@ -1,11 +1,11 @@
 package com.mouara.music.ui.components
 
+import com.mouara.music.data.Library
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +56,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.core.tr
 import com.mouara.music.core.formatTime
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.ui.theme.M
@@ -79,7 +82,8 @@ fun Artwork(
     hdSize: Int = 544,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val hd by Prefs.hdArtwork.flow.collectAsState()
+    val hdOn by Prefs.hdArtwork.flow.collectAsState(); val saver = Fx.dataSaver.now()
+    val hd = hdOn && !(saver && remember(saver) { com.mouara.music.playback.Quality.metered() })
     val ctx = LocalContext.current
     val target = remember(url, hd, hdSize) { if (hd) hdArt(url, hdSize) else url }
     val waiting = placeholderBrush(M.c.dark)
@@ -106,6 +110,20 @@ private val darkPlaceholder = Brush.linearGradient(listOf(Color(0xFF2A2A30), Col
 private val lightPlaceholder = Brush.linearGradient(listOf(Color(0xFFE9E9EF), Color(0xFFDADAE2)))
 private fun placeholderBrush(dark: Boolean) = if (dark) darkPlaceholder else lightPlaceholder
 
+/** The picture of any item. A playlist of Mouara's own with four different covers shows all four. */
+@Composable
+fun ItemArt(item: YtItem, modifier: Modifier, shape: Shape, hdSize: Int) {
+    val four = if (item is Playlist && item.local) { val lib by Library.data.collectAsState(); remember(lib.playlists, item.id) { fourCovers(lib.playlists.firstOrNull { it.id == item.id }?.songs.orEmpty()) } } else null
+    if (four != null) Mosaic(four, modifier, shape, hdSize) else Artwork(item.thumbnail, modifier, shape, hdSize)
+}
+
+fun fourCovers(songs: List<Song>): List<String>? = songs.asSequence().mapNotNull { it.thumbnail }.distinct().take(4).toList().takeIf { it.size == 4 }
+
+@Composable
+fun Mosaic(covers: List<String>, modifier: Modifier, shape: Shape, hdSize: Int) {
+    Column(modifier.clip(shape)) { covers.chunked(2).forEach { two -> Row(Modifier.weight(1f)) { two.forEach { Artwork(it, Modifier.weight(1f).fillMaxSize(), RoundedRectangle(0.dp), hdSize / 2) } } } }
+}
+
 @Composable
 fun ArtPlaceholder() {
     val c = M.c
@@ -119,21 +137,22 @@ fun ArtPlaceholder() {
 @Composable
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
+    val press = rememberPress(src); val pressed = press.down
     val haptic = LocalHapticFeedback.current
     // Sinks quickly under the finger, springs back with a small bounce.
     val s by androidx.compose.animation.core.animateFloatAsState(
         if (pressed) 0.955f else 1f,
         if (pressed) androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 1400f)
-        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.45f, stiffness = 520f),
+        else androidx.compose.animation.core.spring(dampingRatio = if (!Fx.moves) 1f else 0.45f, stiffness = 520f),
         label = "press",
     )
     return this
         .graphicsLayer { scaleX = s; scaleY = s }
+        .touchLight(press)
         .combinedClickable(
             interactionSource = src,
             indication = null,
-            onClick = onClick,
+            onClick = { com.mouara.music.core.TouchSound.play(); onClick() },
             onLongClick = onLongClick?.let { l -> { if (Prefs.haptics.value) haptic.performHapticFeedback(HapticFeedbackType.LongPress); l() } },
         )
 }
@@ -147,15 +166,18 @@ fun SongRow(
     showArt: Boolean = index == null,
     subtitle: String? = null,
     onMore: (() -> Unit)? = null,
+    highlight: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = M.c
     val current by NowPlaying.song.collectAsState()
     val isCurrent = current?.id == song.id
-    Row(
-        modifier.fillMaxWidth().pressable(onClick, onMore).padding(horizontal = 16.dp, vertical = 7.dp),
+    val picking = Pick.open
+    SwipeNext(song, !picking && LocalRows.current.swipe, modifier) { Row(
+        Modifier.fillMaxWidth().pressable(if (picking) ({ Pick.toggle(song) }) else onClick, if (picking) null else onMore).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (picking) PickCircle(Pick.has(song.id))
         if (index != null) {
             Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
                 if (isCurrent) NowBars(c.accent, Modifier.size(16.dp, 14.dp))
@@ -173,10 +195,11 @@ fun SongRow(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                song.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (isCurrent) c.accent else c.text,
+                marked(song.title, highlight), style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (isCurrent) c.accent else c.text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                DownloadSign(song.id)
                 if (song.explicit) ExplicitBadge()
                 Text(
                     subtitle ?: listOfNotNull(song.artistText.ifBlank { null }, song.album?.title?.takeIf { index == null }).joinToString(" · "),
@@ -186,12 +209,12 @@ fun SongRow(
         }
         if (trailing != null) trailing()
         else if (index != null && song.durationSec != null) Text(formatTime(song.durationSec * 1000L), style = M.t.footnote, color = c.text3, modifier = Modifier.padding(start = 8.dp))
-        if (onMore != null) {
+        if (onMore != null && !picking) {
             Box(Modifier.size(36.dp).clip(CircleShape).pressable(onMore), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_ellipsis), null, tint = c.text2, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_ellipsis), tr("Pilihan lagu", "Song options"), tint = c.text2, modifier = Modifier.size(18.dp))
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -209,12 +232,7 @@ fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, w
     val round = item is Artist
     val video = item is Song && item.isVideo
     Column(modifier.width(width).pressable(onClick, onLongClick)) {
-        Artwork(
-            item.thumbnail,
-            Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f),
-            if (round) CircleShape else RoundedRectangle(10.dp),
-            hdSize = 544,
-        )
+        ItemArt(item, Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f), if (round) CircleShape else RoundedRectangle(10.dp), 544)
         Spacer(Modifier.height(7.dp))
         Text(
             item.title, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = if (round) 1 else 1,

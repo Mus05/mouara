@@ -48,7 +48,10 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.tr
+import com.mouara.music.ui.components.Overlay
+import androidx.compose.ui.graphics.graphicsLayer
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.ui.alive.Drift
 import com.mouara.music.ui.alive.DriftClocks
@@ -120,8 +123,12 @@ fun MainShell() {
         }
     }
     DriftClocks()
+    ErrorNotes()
+    // Another page: the songs chosen on the last one are let go.
+    LaunchedEffect(Nav.current, Nav.tab) { com.mouara.music.ui.components.Pick.close() }
+    BackHandler(enabled = com.mouara.music.ui.components.Pick.open) { com.mouara.music.ui.components.Pick.close() }
 
-    CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad) {
+    CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad, com.mouara.music.ui.components.LocalRows provides com.mouara.music.ui.components.rowStyle()) {
         Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
             // Behind the open player nothing of this is visible, so it is not drawn. The recording below keeps its last
             // picture for the glass of menus and sheets.
@@ -129,12 +136,15 @@ fun MainShell() {
                 // Everything the overlays (menus, sheets) may refract.
                 Box(Modifier.fillMaxSize().layerBackdrop(rootBackdrop)) {
                     // The screen content: recorded so the tab bar and mini player can bend it.
-                    Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { ScreenHost() }
-                    CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { BottomChrome(hasSong, wide) }
+                    val sunk = sinking()
+                    Box(Modifier.fillMaxSize().sinks(sunk)) {
+                        Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { ScreenHost() }
+                        CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { BottomChrome(hasSong, wide); PickBar(); OfflineNote() }
+                    }
                 }
             }
             CompositionLocalProvider(LocalBackdrop provides rootBackdrop, LocalDrift provides Drift.front) {
-                PlayerHost()
+                Box(Modifier.fillMaxSize().sinks(sinking())) { PlayerHost() }
                 com.mouara.music.ui.player.VideoFullscreenHost()
                 com.mouara.music.drive.DriveHost()
                 com.mouara.music.ui.desk.DeskHost()
@@ -160,7 +170,11 @@ private fun ScreenHost() {
         targetState = Triple(Nav.tab, Nav.current, Nav.depth),
         transitionSpec = {
             val sameTab = initialState.first == targetState.first
-            if (!sameTab) fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+            val way = Fx.pageMotion.value; val deeper = targetState.third >= initialState.third
+            if (sameTab && way == "fade") fadeIn(tween(240)) togetherWith fadeOut(tween(200))
+            else if (sameTab && way == "zoom") (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.86f, stiffness = 340f), if (deeper) 0.88f else 1.08f) + fadeIn(tween(200))) togetherWith
+                (androidx.compose.animation.scaleOut(tween(260), if (deeper) 1.08f else 0.88f) + fadeOut(tween(200)))
+            else if (!sameTab) fadeIn(tween(220)) togetherWith fadeOut(tween(160))
             else if (targetState.third >= initialState.third)
                 (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { it } + fadeIn(tween(120))) togetherWith
                     (slideOutHorizontally(tween(320)) { -it / 4 } + fadeOut(tween(260)))
@@ -188,6 +202,24 @@ private fun PlayerHost() {
         DisposableEffect(Unit) { onDispose { Cover.settled = false; Cover.held = false } }
         NowPlayingScreen(onClose = { Nav.playerOpen = false })
     }
+}
+
+/** Behind an open sheet or question the page steps back a little. */
+@Composable
+private fun sinking(): androidx.compose.runtime.State<Float> {
+    val down = Fx.on(Fx.pageSink) && Overlay.entries.any { it.kind != Overlay.Kind.Popover && it.state.targetState }
+    return androidx.compose.animation.core.animateFloatAsState(if (down) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "sink")
+}
+
+private fun Modifier.sinks(by: androidx.compose.runtime.State<Float>): Modifier = graphicsLayer {
+    val v = by.value
+    if (v > 0.001f) { val s = 1f - 0.055f * v; scaleX = s; scaleY = s; clip = true; shape = com.kyant.shapes.RoundedRectangle((30 * v).dp) }
+}
+
+/** What went wrong while playing. It was kept since 1.0 but never shown to anybody. */
+@Composable
+private fun ErrorNotes() {
+    LaunchedEffect(Unit) { NowPlaying.error.collect { e -> if (!e.isNullOrBlank()) { Overlay.toast(e, R.drawable.ic_octagon_exclamation_point); NowPlaying.error.value = null } } }
 }
 
 /** Whether the open player hides the page completely: arrived, and not being pulled down. */

@@ -31,6 +31,7 @@ import com.mouara.music.MainActivity
 import com.mouara.music.R
 import com.mouara.music.core.Net
 import com.mouara.music.core.CrashLog
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
@@ -197,6 +198,8 @@ class PlaybackService : MediaSessionService() {
             if (NowPlaying.sleepEndOfSong.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 player.pause(); NowPlaying.sleepEndOfSong.value = false; NowPlaying.sleepAt.value = 0
             }
+            if (NowPlaying.sleepSongs.value > 0 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && --NowPlaying.sleepSongs.value == 0) player.pause()
+            Loop.clear()
             preloadNext()
             maybeExtendRadio()
             saveQueue()
@@ -292,7 +295,33 @@ class PlaybackService : MediaSessionService() {
     private var level = 1f
     private var melt = 1f
     private var silent = false
-    private fun volume() { player.volume = if (silent) 0f else level * melt }
+    private var hush = 1f
+    private fun volume() { player.volume = if (silent) 0f else level * melt * hush }
+
+    private var hushing: Job? = null
+    /** On the way to a pause: pressing the button again plays on. */
+    internal var sinking = false
+        private set
+
+    /** The sound sinks for a moment, then the player pauses. The buttons show it at once. */
+    internal fun sinkAndPause() {
+        hushing?.cancel(); sinking = true
+        NowPlaying.playing.value = false
+        hushing = scope.launch {
+            try { while (hush > 0.03f) { hush *= 0.72f; volume(); delay(18) }; player.pause() } finally { sinking = false }
+            delay(60); hush = 1f; volume()
+        }
+    }
+
+    /** …and comes back softly. */
+    internal fun rise() {
+        val again = sinking
+        hushing?.cancel(); sinking = false
+        if (!again) hush = 0.05f
+        volume()
+        if (player.isPlaying) NowPlaying.playing.value = true
+        hushing = scope.launch { while (hush < 1f) { hush = (hush + 0.055f).coerceAtMost(1f); volume(); delay(18) } }
+    }
 
     /** YouTube's player has the sound: go on without it, and leave the phone's audio focus to that player. */
     internal fun setSilent(on: Boolean) {
@@ -355,7 +384,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private suspend fun loadArt(s: Song): Bitmap? {
-        val url = (if (Prefs.hdArtwork.value) hdArt(s.thumbnail, 900) else s.thumbnail) ?: return null
+        val url = (if (Prefs.hdArtwork.value && !(Fx.dataSaver.value && Quality.metered())) hdArt(s.thumbnail, 900) else s.thumbnail) ?: return null
         val r = images.execute(ImageRequest.Builder(this).data(url).size(900).allowHardware(false).build())
         val bmp = ((r as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
             ?: s.thumbnail?.let { t -> (images.execute(ImageRequest.Builder(this).data(t).allowHardware(false).build()) as? SuccessResult)?.drawable as? BitmapDrawable }?.bitmap
@@ -368,11 +397,13 @@ class PlaybackService : MediaSessionService() {
         ticker = scope.launch {
             var n = 0
             while (isActive && player.isPlaying) {
+                Loop.jump(player.currentPosition)?.let { player.seekTo(it) }
                 NowPlaying.position.value = player.currentPosition
                 if (player.duration > 0) NowPlaying.duration.value = player.duration
                 updateLine()
                 if (++n % 20 == 0) Widgets.updateProgress(this@PlaybackService)
                 if (n % 120 == 0) saveQueue()
+                if (n % 300 == 0) EarRest.minute(this@PlaybackService)
                 delay(200)
             }
             NowPlaying.position.value = player.currentPosition
@@ -394,7 +425,7 @@ class PlaybackService : MediaSessionService() {
             listened += System.currentTimeMillis() - listenStart
             listenStart = if (player.isPlaying) System.currentTimeMillis() else 0
         }
-        if (listened > 0) Library.logPlay(s, listened)
+        if (listened > 0 && !Fx.privateSession.value) Library.logPlay(s, listened)
         listened = 0
     }
 
@@ -496,6 +527,8 @@ class PlaybackService : MediaSessionService() {
                 .filterNot { it.id in have }
                 .filterNot { Prefs.hideExplicit.value && it.explicit }
                 .filterNot { Prefs.hideVideos.value && it.isVideo }
+                .filterNot { Library.isBlocked(it) }
+                .let { if (Fx.varyArtists.value) varied(it, player.getMediaItemAt(player.mediaItemCount - 1).toSong()) else it }
                 .take(20)
             if (more.isNotEmpty()) {
                 player.addMediaItems(more.map { it.toMediaItem() })
@@ -510,6 +543,7 @@ class PlaybackService : MediaSessionService() {
     fun setSleepTimer(minutes: Int, endOfSong: Boolean = false) {
         sleepJob?.cancel()
         NowPlaying.sleepEndOfSong.value = false
+        NowPlaying.sleepSongs.value = 0
         if (minutes <= 0 && !endOfSong) { NowPlaying.sleepAt.value = 0; return }
         if (endOfSong) {
             NowPlaying.sleepEndOfSong.value = true
@@ -529,13 +563,9 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    fun download(song: Song) {
-        if (song.isLocal || Library.isDownloaded(song.id)) return
-        scope.launch(Dispatchers.IO) {
-            val ok = MediaCache.download(song)
-            if (ok) Library.markDownloaded(song, true)
-        }
-    }
+    fun sleepAfterSongs(n: Int) { setSleepTimer(0); NowPlaying.sleepSongs.value = n }
+
+    fun download(song: Song) { scope.launch { Downloads.start(listOf(song)) } }
 
     private fun saveQueue() {
         if (!Prefs.persistQueue.value) return
@@ -612,6 +642,13 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        /** The same songs with no artist twice in a row, as far as that is possible. */
+        internal fun varied(songs: List<Song>, before: Song?): List<Song> {
+            val left = songs.toMutableList(); val out = ArrayList<Song>(); var last = before?.artists?.firstOrNull()?.name
+            while (left.isNotEmpty()) { val i = left.indexOfFirst { it.artists.firstOrNull()?.name != last }.coerceAtLeast(0); val s = left.removeAt(i); out += s; last = s.artists.firstOrNull()?.name }
+            return out
+        }
+
         const val ACTION_TOGGLE = "com.mouara.music.TOGGLE"
         const val ACTION_NEXT = "com.mouara.music.NEXT"
         const val ACTION_PREV = "com.mouara.music.PREV"

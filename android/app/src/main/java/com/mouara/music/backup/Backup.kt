@@ -82,6 +82,17 @@ object Backup {
         f
     }
 
+    /** Newest first. */
+    fun locals(): List<File> = File(App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir, "backups").listFiles()?.filter { it.name.endsWith(".json") }?.sortedByDescending { it.lastModified() }.orEmpty()
+
+    /** Once a week, by itself, if there is anything to keep. */
+    suspend fun weekly() {
+        if (!com.mouara.music.core.Fx.autoBackup.value || System.currentTimeMillis() - Prefs.lastBackup.value < 7 * 24 * 3600_000L) return
+        val d = Library.data.value
+        if (d.liked.isEmpty() && d.playlists.isEmpty() && d.history.size < 10) return
+        runCatching { backupNow() }
+    }
+
     fun latestLocal(): File? = File(App.ctx.getExternalFilesDir(null) ?: App.ctx.filesDir, "backups").listFiles()?.maxByOrNull { it.lastModified() }
 
     fun qr(text: String, size: Int = 720): Bitmap {

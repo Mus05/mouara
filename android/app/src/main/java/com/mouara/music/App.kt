@@ -23,6 +23,8 @@ class App : Application(), ImageLoaderFactory {
         CrashLog.install(this)
         Prefs.init(this)
         Library.init(this)
+        com.mouara.music.core.Pace.install()
+        com.mouara.music.core.Phone.watch(this)
         Quality.appContext = this
         com.mouara.music.ui.player.HdWeb.install()
         LyricsRepo.cacheDir = cacheDir

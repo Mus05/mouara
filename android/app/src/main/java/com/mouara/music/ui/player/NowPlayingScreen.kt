@@ -78,7 +78,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
+import com.mouara.music.core.Fx
+import com.mouara.music.core.Haptic
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.ui.alive.LightMotes
+import com.mouara.music.ui.alive.SlideIn
+import com.mouara.music.ui.alive.breathing
+import com.mouara.music.ui.alive.heartBurst
+import com.mouara.music.ui.alive.sheen
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.lyrics.LyricsRepo
@@ -136,20 +144,30 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val videoReady by VideoMode.ready.collectAsState()
     val video = videoState == VideoMode.State.On
     val playing by NowPlaying.playing.collectAsState()
-    val awake = ambient || (video && playing)
+    val awake = ambient || (video && playing) || Fx.playerAwake.now() || (mode == Mode.Lyrics && Fx.lyricsAwake.now())
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
     val visual by Prefs.visualizer.flow.collectAsState()
-    val levels = rememberLevels(visual != "off" && bgMode == "flow")
+    val floating = Fx.on(Fx.particles)
+    val levels = rememberLevels(visual != "off" || floating || Fx.on(Fx.playGlow))
+    val pulse = Fx.bgBeat.now() / 100f; val dim = Fx.bgDim.now() / 100f
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val swipe = remember { CoverSwipe(scope) }; val taps = remember { CoverTaps() }
+    var coverOpen by remember { mutableStateOf(false) }
+    val rest = rememberRest(Fx.focusMode.now() && playing && mode == Mode.Main && Overlay.entries.isEmpty() && !coverOpen)
+    val awakeness = animateFloatAsState(if (rest.asleep) 0.06f else 1f, tween(if (rest.asleep) 1200 else 220), label = "rest")
+    val swipeQueue = Fx.swipeQueue.now()
+    var upY by remember { mutableFloatStateOf(0f) }
     val tilt = rememberTilt()
     // The artwork makes room for the picture once it is really there.
     val artShown by animateFloatAsState(if (video && videoReady && mode == Mode.Main) 0f else 1f, tween(500), label = "art-video")
     var dragY by remember { mutableFloatStateOf(0f) }
     val backdrop = rememberLayerBackdrop()
-    val dismissDrag = Modifier.pointerInput(Unit) {
+    val dismissDrag = Modifier.pointerInput(swipeQueue) {
         detectVerticalDragGestures(
-            onDragEnd = { if (dragY > 220f) onClose(); dragY = 0f },
-            onDragCancel = { dragY = 0f },
-        ) { ch, d -> if (dragY + d >= 0) { dragY += d; com.mouara.music.ui.shell.Cover.held = true; ch.consume() } }
+            onDragStart = { upY = 0f },
+            onDragEnd = { if (dragY > 220f) onClose() else if (swipeQueue && upY < -150f && !Nav.queueOpen) { Haptic.tap(); Nav.lyricsOpen = false; Nav.queueOpen = true }; dragY = 0f; upY = 0f },
+            onDragCancel = { dragY = 0f; upY = 0f },
+        ) { ch, d -> if (dragY + d >= 0 && upY == 0f) { dragY += d; com.mouara.music.ui.shell.Cover.held = true; ch.consume() } else upY = (upY + d).coerceAtMost(0f) }
     }
     val settle by animateFloatAsState(dragY, spring(stiffness = 900f), label = "drag")
     // Back in its place: the page beneath need not be drawn any more.
@@ -158,7 +176,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     Box(
         Modifier.fillMaxSize().offset { IntOffset(0, settle.roundToInt()) }
             .graphicsLayer { val p = (settle / 1400f).coerceIn(0f, 0.12f); scaleX = 1f - p; scaleY = 1f - p }
-            .clip(RoundedRectangle(if (settle > 1f) 36.dp else 0.dp)),
+            .clip(RoundedRectangle(if (settle > 1f) 36.dp else 0.dp)).wakes(rest),
     ) {
         // Background + artwork: recorded so the glass buttons refract it.
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
@@ -169,16 +187,17 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
                 bgMode == "solid" -> Box(Modifier.fillMaxSize().background(Color(surface)))
                 else -> {
-                    FlowBackground(palette, Color(surface), animate = animatedBg && motion == "full") { levels.frame; levels.beat }
-                    if (!lightArt || !immersive) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                    FlowBackground(palette, Color(surface), animate = animatedBg && motion == "full" && Fx.moves()) { levels.frame; if (visual == "off") 0f else levels.beat * pulse }
+                    if (!lightArt || !immersive) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
                 }
             }
-            if (artShown > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown }) {
+            if (floating) LightMotes(fg, Modifier.fillMaxSize()) { levels.frame; levels.beat }
+            if (artShown > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown }.follows(swipe, card = false)) {
                 if (immersive && mode == Mode.Main) ImmersiveArt(s, tilt)
                 if (wide && immersiveStyle && mode == Mode.Main) ImmersiveArtWide(s, tilt)
             }
         }
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalLevels provides levels, LocalCover provides CoverTouch(swipe, taps, { awakeness.value }) { coverOpen = true }) {
             if (wide) WideLayout(s, fg, mode, dismissDrag, immersiveStyle)
             else AnimatedContent(mode, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "mode") { m ->
                 when (m) {
@@ -188,6 +207,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
             }
         }
+        CoverView(s, coverOpen) { coverOpen = false }
     }
 }
 
@@ -199,12 +219,11 @@ private fun ImmersiveArtWide(s: Song, tilt: androidx.compose.runtime.State<andro
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(Brush.horizontalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawRect(Brush.horizontalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, startX = 0f, endX = size.width), androidx.compose.ui.geometry.Offset(-4f, -4f), androidx.compose.ui.geometry.Size(size.width + 8f, size.height + 8f), blendMode = BlendMode.DstIn)
             },
     ) {
-            val bmp by NowPlaying.art.collectAsState()
-            if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.fillMaxSize().depth(tilt), contentScale = ContentScale.Crop)
-            else Artwork(s.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 1200)
+            PlayingCover(s, Modifier.fillMaxSize().breathing(Fx.on(Fx.artBreath) && NowPlaying.playing.collectAsState().value).depth(tilt), RoundedRectangle(0.dp))
+            Box(Modifier.fillMaxSize().sheen(s.id, Fx.on(Fx.artSheen)))
     }
 }
 
@@ -218,12 +237,11 @@ private fun ImmersiveArt(s: Song, tilt: androidx.compose.runtime.State<androidx.
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, startY = 0f, endY = size.height), androidx.compose.ui.geometry.Offset(-4f, -4f), androidx.compose.ui.geometry.Size(size.width + 8f, size.height + 8f), blendMode = BlendMode.DstIn)
                 },
         ) {
-                val bmp by NowPlaying.art.collectAsState()
-                if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.fillMaxSize().depth(tilt), contentScale = ContentScale.Crop)
-                else Artwork(s.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 1200)
+                PlayingCover(s, Modifier.fillMaxSize().breathing(Fx.on(Fx.artBreath) && NowPlaying.playing.collectAsState().value).depth(tilt), RoundedRectangle(0.dp))
+                Box(Modifier.fillMaxSize().sheen(s.id, Fx.on(Fx.artSheen)))
         }
     }
 }
@@ -254,17 +272,21 @@ private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
               SongVideoSwitch(s, Color.White)
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { swipeToSkip() }) {
-            Visualizer(fg.copy(alpha = 0.9f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).padding(horizontal = 24.dp).padding(bottom = 6.dp))
+        val cover = LocalCover.current
+        Box(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open)) {
+            Visualizer(fg.copy(alpha = 0.9f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).padding(horizontal = 24.dp).padding(bottom = 6.dp), ring = Modifier.align(Alignment.Center).fillMaxSize())
             if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp))
             VideoNote(Color.White, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+            NextHint(fg, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+            BigHearts(cover.taps)
         }
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.graphicsLayer { alpha = cover.awake() }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitleRow(s, fg)
             if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+            LiveChips(fg)
             Scrubber(fg)
             Controls(fg, Modifier.padding(vertical = 4.dp))
-            VolumeRow(fg)
+            if (Fx.showVolume.now()) VolumeRow(fg)
             BottomActions(fg, s, Mode.Main)
         }
     }
@@ -288,30 +310,27 @@ private fun CardLayout(s: Song, fg: Color, drag: Modifier) {
             )
             SongVideoSwitch(s, fg, Modifier.padding(top = 10.dp))
         }
-        Box(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { swipeToSkip() }, contentAlignment = Alignment.Center) {
+        val cover = LocalCover.current
+        Box(Modifier.weight(1f).fillMaxWidth().then(drag).pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open), contentAlignment = Alignment.Center) {
             val shown by animateFloatAsState(if (videoOn() && VideoMode.ready.collectAsState().value) 0f else 1f, tween(500), label = "art-card")
             if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(vertical = 10.dp))
-            else Visualizer(fg.copy(alpha = 0.75f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp))
+            else Visualizer(fg.copy(alpha = 0.75f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp), ring = null)
             if (shown > 0f) Box(
-                Modifier.graphicsLayer { alpha = shown }.padding(vertical = 40.dp).tiltCard(),
+                Modifier.graphicsLayer { alpha = shown }.follows(cover.swipe).padding(vertical = 40.dp).then(if (Fx.coverShape.now() == "square") Modifier.tiltCard() else Modifier),
                 contentAlignment = Alignment.Center,
-            ) { Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .shadow(if (ambient) 60.dp else 30.dp, RoundedRectangle(14.dp), ambientColor = if (ambient) Color(accent) else Color.Black, spotColor = if (ambient) Color(accent) else Color.Black)
-                    .clip(RoundedRectangle(14.dp)),
-            ) {
-                val bmp by NowPlaying.art.collectAsState()
-                if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedRectangle(14.dp)), contentScale = ContentScale.Crop)
-                else Artwork(s.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(14.dp), hdSize = 1200)
-            } }
+            ) { CardCover(s, 14.dp, { scale }, Modifier.fillMaxWidth().aspectRatio(1f)) }
+            if (!videoOn() && Prefs.visualizer.now() == "ring") Visualizer(Color.White.copy(alpha = 0.85f), Modifier.fillMaxSize().padding(vertical = 40.dp))
             VideoNote(Color.White, Modifier.align(Alignment.TopCenter))
+            NextHint(fg, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+            BigHearts(cover.taps)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.graphicsLayer { alpha = cover.awake() }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitleRow(s, fg)
             if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+            LiveChips(fg)
             Scrubber(fg)
             Controls(fg, showSideButtons = false, big = 70.dp)
-            VolumeRow(fg)
+            if (Fx.showVolume.now()) VolumeRow(fg)
             BottomActions(fg, s, Mode.Main, cardStyle = true)
             Text(deviceName(ctx), style = M.t.footnote, color = fg.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp))
         }
@@ -357,6 +376,7 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
     val accent by NowPlaying.accent.collectAsState()
     val ctx = LocalContext.current
     val cardStyle = !immersiveStyle
+    val cover = LocalCover.current
     val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art-wide")
     Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 8.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight().then(drag), contentAlignment = Alignment.Center) {
@@ -365,21 +385,16 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
                 Mode.Queue -> QueueView(fg)
                 // Immersive: the artwork is the background layer, this area only takes the gestures.
                 Mode.Main -> if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(vertical = 8.dp))
-                else if (immersiveStyle) Spacer(Modifier.fillMaxSize().pointerInput(s.id) { swipeToSkip() })
-                else Box(Modifier.fillMaxSize().pointerInput(s.id) { swipeToSkip() }, contentAlignment = Alignment.Center) {
-                        val bmp by NowPlaying.art.collectAsState()
-                        Box(
-                            Modifier.fillMaxHeight(0.86f).aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }
-                                .shadow(if (ambient) 60.dp else 30.dp, RoundedRectangle(16.dp), ambientColor = if (ambient) Color(accent) else Color.Black, spotColor = if (ambient) Color(accent) else Color.Black),
-                        ) {
-                            if (bmp != null) Image(bmp!!.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedRectangle(16.dp)), contentScale = ContentScale.Crop)
-                            else Artwork(s.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(16.dp), hdSize = 1200)
-                        }
+                else if (immersiveStyle) Spacer(Modifier.fillMaxSize().pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open))
+                else Box(Modifier.fillMaxSize().pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open), contentAlignment = Alignment.Center) {
+                        CardCover(s, 16.dp, { scale }, Modifier.follows(cover.swipe).fillMaxHeight(0.86f).aspectRatio(1f))
                 }
             }
             if (mode == Mode.Main) {
                 VideoNote(Color.White, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
-                if (!videoOn()) Visualizer(Color.White.copy(alpha = 0.85f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp))
+                if (!videoOn()) Visualizer(Color.White.copy(alpha = 0.85f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp), ring = Modifier.fillMaxSize())
+                NextHint(fg, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
+                BigHearts(cover.taps)
             }
         }
         Spacer(Modifier.width(28.dp))
@@ -396,14 +411,15 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
             }
             // Short screens: the controls scroll rather than get cut off.
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (mode == Mode.Main) cover.awake() else 1f }.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 TitleRow(s, fg)
                 if (mode != Mode.Lyrics && Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+                LiveChips(fg)
                 Scrubber(fg)
                 if (cardStyle && mode == Mode.Main) Controls(fg, showSideButtons = false, big = 66.dp) else Controls(fg, big = 60.dp)
-                VolumeRow(fg)
+                if (Fx.showVolume.now()) VolumeRow(fg)
                 BottomActions(fg, s, mode, cardStyle = cardStyle && mode == Mode.Main)
                 if (cardStyle && mode == Mode.Main) Text(
                     deviceName(ctx), style = M.t.footnote, color = fg.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp),
@@ -419,23 +435,19 @@ private fun Modifier.tiltCard(): Modifier = this.card3d(rememberTilt())
 @Composable
 private fun videoOn(): Boolean = VideoMode.state.collectAsState().value == VideoMode.State.On
 
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.swipeToSkip() {
-    var dx = 0f
-    detectHorizontalDragGestures(onDragEnd = {
-        if (dx < -140) PlayerConn.next() else if (dx > 140) PlayerConn.prev()
-        dx = 0f
-    }) { _, d -> dx += d }
-}
+/** What the layouts share about the cover, which lies in the layer behind them. */
+private class CoverTouch(val swipe: CoverSwipe, val taps: CoverTaps, val awake: () -> Float, val open: () -> Unit)
+private val LocalCover = androidx.compose.runtime.compositionLocalOf<CoverTouch> { error("no player") }
 
 @Composable
 private fun TitleRow(s: Song, fg: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        SlideIn(s, Fx.on(Fx.titleSlide), Modifier.weight(1f), { it.id }) { s -> Column(if (Fx.on(Fx.titleSlide)) Modifier.fillMaxWidth() else Modifier.weight(1f)) {
             Text(s.title, style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarqueeSafe())
             Text(s.artistText, style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = fg.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.pressable({ Nav.playerOpen = false; Actions.goArtist(s) }))
-        }
+        } }
         LikeButton(s, fg)
         Spacer(Modifier.width(10.dp))
         MoreButton(s, fg)
@@ -449,8 +461,9 @@ private fun LikeButton(s: Song, fg: Color) {
     val lib by Library.data.collectAsState()
     val liked = lib.likedAt.containsKey(s.id)
     GlassIconButton(
-        if (liked) R.drawable.io_heart else R.drawable.ic_heart, { Library.toggleLike(s) },
+        if (liked) R.drawable.io_heart else R.drawable.ic_heart, { if (liked) Haptic.tap() else Haptic.thump(); Library.toggleLike(s) },
         size = 46.dp, iconSize = 21.dp, tint = if (liked) Color(0xFFFF375F) else fg, surface = fg.copy(alpha = 0.10f),
+        modifier = Modifier.heartBurst(liked, s.id, Color(0xFFFF375F)), contentDescription = if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like"),
     )
 }
 
@@ -459,21 +472,21 @@ private fun MoreButton(s: Song, fg: Color) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
     GlassIconButton(
         R.drawable.ic_ellipsis_vertical, { playerMenu(s, bounds) }, size = 46.dp, iconSize = 21.dp, tint = fg, surface = fg.copy(alpha = 0.10f),
-        modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() },
+        modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }, contentDescription = tr("Lagi", "More"),
     )
 }
 
 @Composable
 private fun BottomActions(fg: Color, s: Song, mode: Mode, cardStyle: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-        SmallIcon(R.drawable.ic_message_square_quote, fg, active = mode == Mode.Lyrics, fg = fg) {
+        SmallIcon(R.drawable.ic_message_square_quote, fg, active = mode == Mode.Lyrics, fg = fg, label = tr("Lirik", "Lyrics")) {
             Nav.queueOpen = false; Nav.lyricsOpen = !Nav.lyricsOpen
         }
-        if (cardStyle) SmallIcon(R.drawable.ic_cast, fg, fg = fg) { openOutputSwitcherFromCompose() }
-        SmallIcon(R.drawable.ic_list_music, fg, active = mode == Mode.Queue, fg = fg) { Nav.lyricsOpen = false; Nav.queueOpen = !Nav.queueOpen }
+        if (cardStyle) SmallIcon(R.drawable.ic_cast, fg, fg = fg, label = tr("Peranti bunyi", "Sound device")) { openOutputSwitcherFromCompose() }
+        SmallIcon(R.drawable.ic_list_music, fg, active = mode == Mode.Queue, fg = fg, label = tr("Barisan", "Queue")) { Nav.lyricsOpen = false; Nav.queueOpen = !Nav.queueOpen }
         if (!cardStyle) {
-            SmallIcon(R.drawable.ic_share, fg, fg = fg) { Actions.shareSong(s) }
-            SmallIcon(R.drawable.ic_moon, fg, active = NowPlaying.sleepAt.collectAsState().value > 0, fg = fg) { Actions.sleepTimer() }
+            SmallIcon(R.drawable.ic_share, fg, fg = fg, label = tr("Kongsi", "Share")) { Actions.shareSong(s) }
+            SmallIcon(R.drawable.ic_moon, fg, active = NowPlaying.sleepAt.collectAsState().value > 0 || NowPlaying.sleepSongs.collectAsState().value > 0, fg = fg, label = tr("Pemasa tidur", "Sleep timer")) { Actions.sleepTimer() }
         }
     }
 }
@@ -509,6 +522,15 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
     MenuItem(tr("Mod memandu", "Driving mode"), R.drawable.ic_steering_wheel) { dismiss(); com.mouara.music.drive.Drive.start() }
     MenuItem(tr("Mod meja", "Desk mode"), R.drawable.ic_clock, value = tr("Jam, piring hitam, lirik", "Clock, record, lyrics")) { dismiss(); com.mouara.music.ui.desk.Desk.open = true }
     MenuItem(tr("Buat poster", "Make poster"), R.drawable.ic_image) { dismiss(); Actions.makePoster(song) }
+    val hidden = Fx.privateSession.now()
+    MenuItem(tr("Sesi peribadi", "Private session"), R.drawable.ic_eye_off, value = if (hidden) tr("Hidup", "On") else null) { Fx.privateSession.value = !hidden; Haptic.tap() }
+    MenuItem(tr("Maklumat lagu", "Song details"), R.drawable.ic_info) { dismiss(); songInfoSheet(song) }
+    MenuItem(tr("Penanda masa", "Moments"), R.drawable.ic_map_pin, value = lib.marks[song.id]?.size?.takeIf { it > 0 }?.toString()) { dismiss(); marksSheet(song) }
+    val a by com.mouara.music.playback.Loop.a.collectAsState(); val b by com.mouara.music.playback.Loop.b.collectAsState()
+    MenuItem(tr("Ulang bahagian A-B", "Repeat a part (A-B)"), R.drawable.ic_repeat, value = when { a == null -> tr("Tanda A", "Set A"); b == null -> tr("Tanda B", "Set B"); else -> tr("Matikan", "Turn off") }) {
+        com.mouara.music.playback.Loop.mark()
+    }
+    MenuItem(tr("Jangan main lagi", "Don't play again"), R.drawable.ic_ban) { dismiss(); Actions.blockSheet(song) }
     if (!song.isLocal) MenuItem(tr("Kongsi saat ini", "Share this moment"), R.drawable.ic_users) {
         dismiss(); Actions.share("${song.title} — ${song.artistText}\n${Actions.link(song)}&t=${NowPlaying.position.value / 1000}s")
     }
@@ -535,8 +557,8 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
 @Composable
 private fun VisualiserItem() {
     val kind by Prefs.visualizer.flow.collectAsState()
-    MenuItem(tr("Visualiser", "Visualiser"), R.drawable.ic_audio_waveform, value = when (kind) { "off" -> tr("Mati", "Off"); "wave" -> tr("Gelombang", "Wave"); else -> tr("Bar", "Bars") }) {
-        Prefs.visualizer.value = when (kind) { "off" -> "bars"; "bars" -> "wave"; else -> "off" }
+    MenuItem(tr("Visualiser", "Visualiser"), R.drawable.ic_audio_waveform, value = visualiserName(kind)) {
+        Prefs.visualizer.value = visualiserKinds[(visualiserKinds.indexOf(kind) + 1) % visualiserKinds.size]
     }
 }
 

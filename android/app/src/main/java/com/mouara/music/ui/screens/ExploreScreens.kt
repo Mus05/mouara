@@ -51,7 +51,7 @@ import com.mouara.music.yt.YouTube
 @Composable
 fun ExploreScreen() {
     val load = rememberLoad("explore") { YouTube.explore() }
-    LargeTitleScreen(tr("Teroka", "Explore")) {
+    LargeTitleScreen(tr("Teroka", "Explore"), onRefresh = { load.refresh() }) {
         when (val v = load.value) {
             is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { load.reload() } }
@@ -105,7 +105,7 @@ fun RadioScreen() {
             .filter { it.id.startsWith("RD") || it.title.contains("Mix", true) }.distinctBy { it.id }
     }
     val topArtists = remember(lib.stats) { lib.stats.artistMs.entries.sortedByDescending { it.value }.take(8).map { it.key } }
-    LargeTitleScreen("Radio") {
+    LargeTitleScreen("Radio", onRefresh = { home.refresh(); moods.refresh() }) {
         item(key = "stations") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"),
@@ -151,7 +151,7 @@ fun RadioScreen() {
 @Composable
 fun BrowseScreen(r: Route.Browse) {
     val load = rememberLoad("browse:${r.browseId}:${r.params}") { YouTube.browsePage(r.browseId, r.params) }
-    LargeTitleScreen(r.title, actions = {}) {
+    LargeTitleScreen(r.title, actions = {}, onRefresh = { load.refresh() }) {
         when (val v = load.value) {
             is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { load.reload() } }

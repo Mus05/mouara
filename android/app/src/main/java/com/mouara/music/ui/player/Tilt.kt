@@ -31,11 +31,11 @@ fun rememberTilt(): State<Offset> {
     val ctx = LocalContext.current
     val tilt = remember { mutableStateOf(Offset.Zero) }
     val on by Prefs.art3d.flow.collectAsState()
-    val motion by Prefs.motion.flow.collectAsState()
-    DisposableEffect(on, motion) {
+    val moves = com.mouara.music.core.Fx.moves()
+    DisposableEffect(on, moves) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val s = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (!on || motion == "reduced" || s == null) { tilt.value = Offset.Zero; return@DisposableEffect onDispose { } }
+        if (!on || !moves || s == null) { tilt.value = Offset.Zero; return@DisposableEffect onDispose { } }
         val l = object : SensorEventListener {
             private var sx = 0f; private var sy = 0f; private var rx = 0f; private var ry = 0f; private var first = true
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -44,7 +44,9 @@ fun rememberTilt(): State<Offset> {
                 if (first) { first = false; sx = x; sy = y; rx = x; ry = y }
                 sx += (x - sx) * 0.16f; sy += (y - sy) * 0.16f
                 rx += (sx - rx) * 0.008f; ry += (sy - ry) * 0.008f
-                tilt.value = Offset(((sx - rx) * 2.6f).coerceIn(-1f, 1f), ((sy - ry) * 2.6f).coerceIn(-1f, 1f))
+                val n = Offset(((sx - rx) * 2.6f).coerceIn(-1f, 1f), ((sy - ry) * 2.6f).coerceIn(-1f, 1f))
+                // A phone lying still trembles a little all the time: too little to see, but every step would draw the page again.
+                if ((n - tilt.value).getDistance() > 0.012f) tilt.value = n
             }
         }
         sm!!.registerListener(l, s, SensorManager.SENSOR_DELAY_GAME)
