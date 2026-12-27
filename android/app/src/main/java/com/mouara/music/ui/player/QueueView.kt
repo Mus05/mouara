@@ -3,6 +3,7 @@ package com.mouara.music.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -47,7 +48,6 @@ import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 import kotlin.math.roundToInt
 
 /** "Playing Next": reorder with a long-press drag, swipe a row away to remove it. */
@@ -61,13 +61,13 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
     val name by NowPlaying.queueName.collectAsState()
     val upcoming = queue.drop(index + 1)
     val state = rememberLazyListState()
-    val rowPx = with(LocalDensity.current) { 68.dp.toPx() }
+    val rowPx = with(LocalDensity.current) { 64.dp.toPx() }
     var dragKey by remember { mutableStateOf<Int?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 18.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Seterusnya", "Playing Next"), style = M.t.title2, color = fg)
+                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = fg)
                 if (name.isNotBlank()) Text(tr("Dari ", "From ") + name, style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             SmallIcon(R.drawable.ic_shuffle, fg, active = shuffle, fg = fg, size = 18.dp) { PlayerConn.toggleShuffle() }
@@ -87,14 +87,14 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
                 val dragging = dragKey == i
                 var swipe by remember(s.id, abs) { mutableFloatStateOf(0f) }
                 Row(
-                    Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 12.dp).zIndex(if (dragging) 1f else 0f)
+                    Modifier.fillMaxWidth().height(64.dp).zIndex(if (dragging) 1f else 0f)
                         .graphicsLayer {
                             translationY = if (dragging) dragY else 0f
                             translationX = swipe
                             alpha = 1f - (kotlin.math.abs(swipe) / 600f).coerceIn(0f, 0.7f)
-                            if (dragging) { scaleX = 1.03f; scaleY = 1.03f }
+                            if (dragging) { scaleX = 1.02f; scaleY = 1.02f }
                         }
-                        .clip(Round.m).background(if (dragging) M.c.card else Color.Transparent)
+                        .background(if (dragging) fg.copy(alpha = 0.10f) else Color.Transparent)
                         .pointerInput(s.id, abs) {
                             detectHorizontalDragGestures(onDragEnd = {
                                 if (kotlin.math.abs(swipe) > 220) PlayerConn.removeAt(abs)
@@ -102,14 +102,14 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
                             }) { _, d -> swipe += d }
                         }
                         .pressable({ PlayerConn.jumpTo(abs) })
-                        .padding(start = 12.dp, end = 6.dp),
+                        .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(s.thumbnail, Modifier.size(50.dp), Round.s, hdSize = 226)
+                    Artwork(s.thumbnail, Modifier.size(46.dp), RoundedRectangle(7.dp), hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(s.artistText, style = M.t.footnote, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.artistText, style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).pointerInput(abs) {

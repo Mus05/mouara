@@ -1,24 +1,10 @@
 package com.mouara.music.ui.screens
 
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.graphics.RectangleShape
-import com.mouara.music.ui.alive.loop
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,47 +12,35 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
-import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.AccentButton
-import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.EmptyState
 import com.mouara.music.ui.components.Loading
-import com.mouara.music.ui.components.PictureTile
-import com.mouara.music.ui.components.PlayDot
 import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
-import com.mouara.music.ui.theme.Gap
-import com.mouara.music.ui.theme.Gutter
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.Scene
-import com.mouara.music.ui.theme.ScenePicture
-import com.mouara.music.ui.theme.lift
 import com.mouara.music.yt.Mood
 import com.mouara.music.yt.Page
 import com.mouara.music.yt.Playlist
@@ -91,12 +65,25 @@ fun ExploreScreen() {
     }
 }
 
-/** The three doors of Explore (new, charts, moods), each with its own picture. */
 @Composable
 private fun ExploreButtons(s: Shelf) {
-    val scenes = listOf(Scene.Tea, Scene.Lamp, Scene.Silk)
-    Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m -> PictureTile(m.title, Modifier.weight(1f).height(88.dp), onClick = { open(m) }) { ScenePicture(scenes[i % 3], it, RectangleShape) } }
+    val icons = listOf(R.drawable.ic_sparkles, R.drawable.ic_trending_up, R.drawable.ic_sun_moon)
+    val grads = listOf(
+        listOf(Color(0xFFFF375F), Color(0xFFFF8A5B)),
+        listOf(Color(0xFF5B8CFF), Color(0xFF8E7CF0)),
+        listOf(Color(0xFF20BF6B), Color(0xFF0FB9B1)),
+    )
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m ->
+            Column(
+                Modifier.weight(1f).height(92.dp).clip(RoundedRectangle(18.dp)).background(Brush.linearGradient(grads[i % 3]))
+                    .pressable({ open(m) }).padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Icon(painterResource(icons[i % 3]), null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Text(m.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2)
+            }
+        }
     }
 }
 
@@ -118,64 +105,45 @@ fun RadioScreen() {
             .filter { it.id.startsWith("RD") || it.title.contains("Mix", true) }.distinctBy { it.id }
     }
     val topArtists = remember(lib.stats) { lib.stats.artistMs.entries.sortedByDescending { it.value }.take(8).map { it.key } }
-    val stations = remember(lib, topArtists) {
-        buildList {
-            add(Station(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"), null, Scene.Hills) {
-                val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
-                if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
-            })
-            add(Station(tr("Muzik disukai", "Liked Music"), tr("Dari lagu kegemaran", "From your likes"), null, Scene.Silk) {
-                val seed = lib.liked.randomOrNull()
-                if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
-                else com.mouara.music.ui.components.Overlay.toast(tr("Suka beberapa lagu dahulu", "Like a few songs first"))
-            })
-            topArtists.forEach { name ->
-                val seed = lib.history.firstOrNull { e -> e.song.artists.any { it.name == name } }?.song ?: return@forEach
-                add(Station(name, tr("Radio artis", "Artist radio"), seed.thumbnail, Scene.Record) { PlayerConn.playRadio(seed, "$name Radio") })
+    LargeTitleScreen("Radio") {
+        item(key = "stations") {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"),
+                    listOf(Color(0xFF2B2B33), Color(0xFF55556A)), Modifier.weight(1f)) {
+                    val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
+                    if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
+                }
+                StationTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"),
+                    listOf(Color(0xFFB06AB3), Color(0xFFFF375F)), Modifier.weight(1f)) {
+                    val seed = lib.liked.randomOrNull()
+                    if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
+                }
             }
         }
-    }
-    LargeTitleScreen("Radio") {
-        item(key = "stations") { StationDeck(stations) }
         if (mixes.isNotEmpty()) item(key = "mixes") { Carousel(Shelf(tr("Campuran anda", "Your Mixes"), mixes)) }
+        if (topArtists.isNotEmpty()) item(key = "artists") {
+            Column {
+                SectionHeader(tr("Stesen artis kegemaran", "Stations from your artists"))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(topArtists, key = { it }) { name ->
+                        val seed = lib.history.firstOrNull { e -> e.song.artists.any { it.name == name } }?.song
+                        Column(Modifier.width(136.dp).pressable({ seed?.let { PlayerConn.playRadio(it, "$name Radio") } })) {
+                            Box(Modifier.size(136.dp).clip(RoundedRectangle(18.dp))) {
+                                com.mouara.music.ui.components.Artwork(seed?.thumbnail, Modifier.size(136.dp), RoundedRectangle(18.dp), hdSize = 400)
+                                Box(Modifier.size(136.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
+                                Icon(painterResource(R.drawable.io_radio), null, tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text("$name Radio", style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         when (val v = moods.value) {
             is Load.Ok -> v.value.shelves.forEachIndexed { i, s -> shelf(s, "rm$i") }
             is Load.Loading -> item { com.mouara.music.ui.alive.SkeletonShelves(quickPicks = false) }
             is Load.Err -> item { ErrorRetry { moods.reload() } }
-        }
-    }
-}
-
-private class Station(val name: String, val sub: String, val art: String?, val scene: Scene, val play: () -> Unit)
-
-/** The house stations as two large pictures, then a round one for every artist you play often. */
-@Composable
-private fun StationDeck(stations: List<Station>) {
-    val c = M.c
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    val from by NowPlaying.queueName.collectAsState()
-    val playing by NowPlaying.playing.collectAsState()
-    val (artists, house) = stations.partition { it.scene == Scene.Record }
-    fun live(s: Station) = playing && from.startsWith(s.name)
-    Column {
-        Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            house.forEach { s ->
-                PictureTile(s.name, Modifier.weight(1f).height(if (wide) 150.dp else 172.dp), sub = s.sub, live = live(s), shape = Round.l, onClick = { if (live(s)) PlayerConn.toggle() else s.play() }) { ScenePicture(s.scene, it, RectangleShape) }
-            }
-        }
-        if (artists.isNotEmpty()) {
-            SectionHeader(tr("Radio artis", "Artist radio"))
-            LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(artists, key = { it.name }) { s ->
-                    Column(Modifier.width(96.dp).pressable({ if (live(s)) PlayerConn.toggle() else s.play() }), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box {
-                            Artwork(s.art, Modifier.size(96.dp), CircleShape, hdSize = 226)
-                            if (live(s)) Box(Modifier.size(96.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { com.mouara.music.ui.components.EqBars(true, androidx.compose.ui.graphics.Color.White, Modifier.size(22.dp, 19.dp)) }
-                        }
-                        Text(s.name, style = M.t.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
-                    }
-                }
-            }
         }
     }
 }
@@ -202,9 +170,9 @@ private fun GridShelf(s: Shelf) {
     val cols = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 4 else 2
     Column {
         if (s.title.isNotBlank()) SectionHeader(s.title)
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             s.items.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     row.forEach { item ->
                         Box(Modifier.weight(1f)) {
                             com.mouara.music.ui.components.ItemCard(item, { open(item, s.items, s.title) }, Modifier.fillMaxWidth(), width = 400.dp, onLongClick = { longPress(item) })

@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window and splash background, and the widgets; matches the Compose palette in ui/theme/Theme.kt. -->
-    <color name="window_bg">#FFF5F5F7</color>
-    <color name="mouara_accent">#FFD92A50</color>
-    <color name="widget_card">#FFFFFFFF</color>
-    <color name="widget_text">#FF111114</color>
-    <color name="widget_text2">#FF62646D</color>
-    <color name="widget_accent">#FF111114</color>
-    <color name="widget_on_accent">#FFFFFFFF</color>
-    <color name="widget_track">#FFE2E2E7</color>
-    <color name="widget_love">#FFD92A50</color>
+    <!-- Window and splash background; matches the Compose palette in ui/theme/Theme.kt. -->
+    <color name="window_bg">#FFF2F2F7</color>
+    <color name="mouara_rose">#FFFF375F</color>
+    <color name="mouara_violet">#FF7357FF</color>
 </resources>

@@ -101,26 +101,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- From 3.0 and 3.1, now with the original icon. Removing it would take Mouara out of the launcher for whoever had chosen it. -->
         <activity-alias
             android:name=".IconCocoa"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_cocoa"
+            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_cocoa"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- From 3.0 and 3.1, now with the original icon. Removing it would take Mouara out of the launcher for whoever had chosen it. -->
         <activity-alias
             android:name=".IconDrop"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_drop"
+            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_drop"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

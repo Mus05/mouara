@@ -170,12 +170,15 @@ enum class SearchFilter(val params: String?, val label: String) {
 }
 
 /** Upgrades YouTube artwork urls to a crisp square of [size] px (HD artwork, no client upscaling needed). */
+private val sizeWh = Regex("=w\\d+-h\\d+.*$")
+private val sizeS = Regex("=s\\d+.*$")
+
 fun hdArt(url: String?, size: Int = 1200): String? {
     if (url == null) return null
     return when {
         url.contains("googleusercontent.com") || url.contains("ggpht.com") ->
-            url.replace(Regex("=w\\d+-h\\d+.*$"), "=w$size-h$size-l90-rj")
-                .replace(Regex("=s\\d+.*$"), "=s$size")
+            url.replace(sizeWh, "=w$size-h$size-l90-rj")
+                .replace(sizeS, "=s$size")
                 .let { if (!it.contains('=')) "$it=w$size-h$size-l90-rj" else it }
         url.contains("i.ytimg.com/vi/") -> {
             val id = url.substringAfter("/vi/").substringBefore('/')

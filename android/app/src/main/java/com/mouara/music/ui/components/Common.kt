@@ -1,13 +1,5 @@
 package com.mouara.music.ui.components
 
-import com.mouara.music.ui.theme.wordsBelow
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -17,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,22 +20,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,19 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
-import coil.compose.SubcomposeAsyncImageContent
+import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.formatTime
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.card
-import com.mouara.music.ui.theme.figures
 import com.mouara.music.yt.Album
 import com.mouara.music.yt.Artist
 import com.mouara.music.yt.Mood
@@ -81,48 +75,46 @@ import kotlin.math.sin
 fun Artwork(
     url: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = Round.s,
+    shape: Shape = RoundedRectangle(8.dp),
     hdSize: Int = 544,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val hd by Prefs.hdArtwork.flow.collectAsState()
     val ctx = LocalContext.current
-    val target = if (hd) hdArt(url, hdSize) else url
+    val target = remember(url, hd, hdSize) { if (hd) hdArt(url, hdSize) else url }
+    val waiting = placeholderBrush(M.c.dark)
+    // First the picture asked for, then the smaller one, then none.
+    var attempt by remember(target) { mutableIntStateOf(0) }
+    val loaded = remember(target) { mutableStateOf(false) }
     Box(modifier.clip(shape).background(M.c.chip)) {
-        if (url != null) {
-            SubcomposeAsyncImage(
-                model = remember(target) { ImageRequest.Builder(ctx).data(target).crossfade(220).build() },
+        if (url != null && attempt < 2) {
+            val data = if (attempt == 0) target else ytThumbFallback(target) ?: url
+            // A plain image: the "subcompose" kind composes itself while the list is being laid out, once for every cover.
+            AsyncImage(
+                model = remember(data) { ImageRequest.Builder(ctx).data(data).crossfade(220).build() },
                 contentDescription = null,
                 contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
-                error = {
-                    val fb = ytThumbFallback(target) ?: url
-                    SubcomposeAsyncImage(model = fb, contentDescription = null, contentScale = contentScale, modifier = Modifier.fillMaxSize(),
-                        error = { ArtPlaceholder() })
-                },
-                loading = { ArtPlaceholder(loading = true) },
-                success = { SubcomposeAsyncImageContent() },
+                onSuccess = { loaded.value = true },
+                onError = { attempt = if (attempt == 0 && (ytThumbFallback(target) ?: url) != target) 1 else 2 },
+                modifier = Modifier.fillMaxSize().drawBehind { if (!loaded.value) drawRect(waiting) },
             )
         } else ArtPlaceholder()
     }
 }
 
+private val darkPlaceholder = Brush.linearGradient(listOf(Color(0xFF2A2A30), Color(0xFF1B1B20)))
+private val lightPlaceholder = Brush.linearGradient(listOf(Color(0xFFE9E9EF), Color(0xFFDADAE2)))
+private fun placeholderBrush(dark: Boolean) = if (dark) darkPlaceholder else lightPlaceholder
+
 @Composable
-fun ArtPlaceholder(loading: Boolean = false) {
+fun ArtPlaceholder() {
     val c = M.c
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.linearGradient(
-                listOf(c.chip, c.cardPressed),
-            ),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!loading) Icon(painterResource(R.drawable.io_musical_notes), null, tint = c.text3, modifier = Modifier.fillMaxSize(0.34f))
+    Box(Modifier.fillMaxSize().background(placeholderBrush(c.dark)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.io_musical_notes), null, tint = c.text3, modifier = Modifier.fillMaxSize(0.34f))
     }
 }
 
-/** Press feedback: the item sinks like a cushion and springs back. */
+/** Press feedback that scales the item a little, like iOS. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier {
@@ -133,7 +125,7 @@ fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): 
     val s by androidx.compose.animation.core.animateFloatAsState(
         if (pressed) 0.955f else 1f,
         if (pressed) androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 1400f)
-        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.55f, stiffness = 420f),
+        else androidx.compose.animation.core.spring(dampingRatio = if (Prefs.motion.value == "reduced") 1f else 0.45f, stiffness = 520f),
         label = "press",
     )
     return this
@@ -159,30 +151,29 @@ fun SongRow(
 ) {
     val c = M.c
     val current by NowPlaying.song.collectAsState()
-    val playing by NowPlaying.playing.collectAsState()
     val isCurrent = current?.id == song.id
     Row(
-        modifier.fillMaxWidth().pressable(onClick, onMore).padding(horizontal = 20.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().pressable(onClick, onMore).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
             Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
-                if (isCurrent) EqBars(playing, c.mark, Modifier.size(16.dp, 14.dp))
-                else Text("$index", style = M.t.subhead.figures(), color = c.text3)
+                if (isCurrent) NowBars(c.accent, Modifier.size(16.dp, 14.dp))
+                else Text("$index", style = M.t.callout, color = c.text3)
             }
         }
         if (showArt) {
             Box {
-                Artwork(song.thumbnail, Modifier.size(54.dp), Round.s, hdSize = 226)
-                if (isCurrent) Box(Modifier.size(54.dp).clip(Round.s).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                    EqBars(playing, Color.White, Modifier.size(18.dp, 16.dp))
+                Artwork(song.thumbnail, Modifier.size(50.dp), RoundedRectangle(7.dp), hdSize = 226)
+                if (isCurrent) Box(Modifier.size(50.dp).clip(RoundedRectangle(7.dp)).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                    NowBars(Color.White, Modifier.size(18.dp, 16.dp))
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
-                song.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = if (isCurrent) c.mark else c.text,
+                song.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (isCurrent) c.accent else c.text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -194,10 +185,10 @@ fun SongRow(
             }
         }
         if (trailing != null) trailing()
-        else if (index != null && song.durationSec != null) Text(formatTime(song.durationSec * 1000L), style = M.t.footnote.figures(), color = c.text3, modifier = Modifier.padding(start = 8.dp))
+        else if (index != null && song.durationSec != null) Text(formatTime(song.durationSec * 1000L), style = M.t.footnote, color = c.text3, modifier = Modifier.padding(start = 8.dp))
         if (onMore != null) {
             Box(Modifier.size(36.dp).clip(CircleShape).pressable(onMore), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_ellipsis), null, tint = c.text3, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_ellipsis), null, tint = c.text2, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -208,12 +199,12 @@ fun ExplicitBadge() {
     Box(
         Modifier.padding(end = 5.dp).size(14.dp).clip(RoundedRectangle(3.dp)).background(M.c.text3),
         contentAlignment = Alignment.Center,
-    ) { Text("E", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
+    ) { Text("E", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
 }
 
 /** Square / round card used in carousels and grids. */
 @Composable
-fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 158.dp, onLongClick: (() -> Unit)? = null) {
+fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 156.dp, onLongClick: (() -> Unit)? = null) {
     val c = M.c
     val round = item is Artist
     val video = item is Song && item.isVideo
@@ -221,12 +212,12 @@ fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, w
         Artwork(
             item.thumbnail,
             Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f),
-            if (round) CircleShape else Round.m,
+            if (round) CircleShape else RoundedRectangle(10.dp),
             hdSize = 544,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
-            item.title, style = M.t.callout, color = c.text, maxLines = 1,
+            item.title, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = if (round) 1 else 1,
             overflow = TextOverflow.Ellipsis, modifier = if (round) Modifier.align(Alignment.CenterHorizontally) else Modifier,
         )
         val sub = subtitleOf(item)
@@ -248,24 +239,31 @@ fun subtitleOf(item: YtItem): String = when (item) {
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, onMore: (() -> Unit)? = null) {
     val c = M.c
-    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 12.dp)) {
-        if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2)
+    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp)) {
+        if (subtitle != null) Text(subtitle.uppercase(), style = M.t.caption2, color = c.text2)
         Row(
             Modifier.fillMaxWidth().then(if (onMore != null) Modifier.pressable(onMore) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (onMore != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+            Text(title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (onMore != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 2.dp).size(22.dp))
         }
     }
 }
 
-/** Animated equaliser glyph shown next to the playing song. */
+/** [EqBars] of the current song; only this one row listens to play and pause. */
+@Composable
+private fun NowBars(color: Color, modifier: Modifier) {
+    val playing by NowPlaying.playing.collectAsState()
+    EqBars(playing, color, modifier)
+}
+
+/** Animated equaliser glyph shown next to the playing song. Paused, nothing runs. */
 @Composable
 fun EqBars(playing: Boolean, color: Color, modifier: Modifier = Modifier, bars: Int = 4) {
-    val t = rememberInfiniteTransition(label = "eq")
-    val ph by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "ph")
+    val phase = if (playing) com.mouara.music.ui.alive.drifting(0f, (2 * Math.PI).toFloat(), 1100) else null
     Canvas(modifier) {
+        val ph = phase?.value ?: 0f
         val w = size.width / (bars * 2 - 1)
         for (i in 0 until bars) {
             val f = if (playing) 0.25f + 0.75f * ((sin(ph * (1 + i * 0.17f) + i * 1.9f) + 1f) / 2f) else 0.25f
@@ -300,48 +298,15 @@ fun EmptyState(icon: Int, title: String, message: String? = null, modifier: Modi
 @Composable
 fun AccentButton(text: String, icon: Int?, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
     val c = M.c
-    val ink = if (filled) c.onAccent else c.text
     Row(
-        modifier.height(50.dp).clip(Capsule()).background(if (filled) c.accent else c.chip).pressable(onClick).padding(horizontal = 20.dp),
+        modifier.height(46.dp).clip(RoundedRectangle(14.dp))
+            .background(if (filled) c.accent else c.chip)
+            .pressable(onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(9.dp)) }
-        Text(text, style = M.t.callout, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (icon != null) { Icon(painterResource(icon), null, tint = if (filled) c.onAccent else c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (filled) c.onAccent else c.accent)
     }
 }
 
-/** A choice in a row of filters: a quiet pill at rest, filled when chosen. */
-@Composable
-fun ChoiceChip(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    val c = M.c
-    val fill by animateColorAsState(if (selected) c.accent else c.chip, tween(220), label = "chip")
-    val ink by animateColorAsState(if (selected) c.onAccent else c.text, tween(220), label = "chip-ink")
-    Box(Modifier.height(40.dp).clip(Capsule()).background(fill).pressable(onClick, onLongClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-        Text(label, style = M.t.callout, color = ink, maxLines = 1)
-    }
-}
-
-/** The round play button used on covers and headers. */
-@Composable
-fun PlayDot(size: Dp, modifier: Modifier = Modifier, fill: Color = M.c.accent, ink: Color = M.c.onAccent, icon: Int = R.drawable.io_play, onClick: (() -> Unit)? = null) {
-    Box(
-        modifier.size(size).clip(CircleShape).background(fill).then(if (onClick != null) Modifier.pressable(onClick) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), null, tint = ink, modifier = Modifier.size(size * 0.40f).graphicsLayer { if (icon == R.drawable.io_play) translationX = this.size.width * 0.06f })
-    }
-}
-
-/** A picture with its name on it: moods, stations, vibes. While [live] it shows the moving bars of the playing song. */
-@Composable
-fun PictureTile(label: String, modifier: Modifier = Modifier, sub: String? = null, live: Boolean = false, shape: Shape = Round.m, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
-    Box(modifier.pressable(onClick).clip(shape).background(Color(0xFF17171B))) {
-        picture(Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().wordsBelow(0.25f, 0.66f))
-        if (live) EqBars(true, Color.White, Modifier.align(Alignment.TopEnd).padding(14.dp).size(16.dp, 14.dp))
-        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(label, style = M.t.callout.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (sub != null) Text(sub, style = M.t.footnote, color = Color.White.copy(alpha = 0.84f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
+val ScreenPadding = PaddingValues(horizontal = 16.dp)

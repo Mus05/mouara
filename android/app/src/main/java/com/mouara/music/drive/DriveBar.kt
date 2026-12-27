@@ -43,7 +43,6 @@ import com.mouara.music.island.prepareArt
 import com.mouara.music.island.roundImage
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlaybackService
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,6 +50,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * The driving bar: big previous / play / next buttons that float over Google Maps while driving mode is on and Mouara
@@ -247,7 +247,7 @@ internal class DriveBarView(ctx: Context, private val owner: OverlayOwner) : Fra
     fun enter() {
         if (Prefs.motion.value == "reduced") return
         glass.alpha = 0f; glass.scaleX = 0.8f; glass.scaleY = 0.8f
-        glass.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360).setInterpolator(android.view.animation.OvershootInterpolator(0.6f)).start()
+        glass.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360).setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
     }
 
     fun bindArt(a: OverlayArt?) {

@@ -2,9 +2,12 @@ package com.mouara.music.ui.settings
 
 import android.content.Intent
 import android.os.Build
+import android.view.Display
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,16 +31,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.BuildConfig
 import com.mouara.music.R
 import com.mouara.music.backup.Backup
+import com.mouara.music.backup.WifiShare
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Lang
 import com.mouara.music.core.Prefs
@@ -59,10 +70,10 @@ import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.accentChoices
 import com.mouara.music.ui.theme.fontChoices
 import com.mouara.music.ui.theme.fontFamily
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 private fun fmtDate(ms: Long) = if (ms <= 0) tr("Belum pernah", "Never") else SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
 
@@ -89,9 +100,9 @@ fun SettingsScreen() {
                     Modifier.fillMaxWidth().pressable({ Nav.push(if (cookie.isBlank()) Route.Login else Route.SettingsPage("account")) }).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(54.dp).clip(CircleShape).background(c.chip), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))), contentAlignment = Alignment.Center) {
                         if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.size(54.dp).clip(CircleShape))
-                        else Text((name.ifBlank { "M" }).take(1).uppercase(), style = M.t.title2, color = c.text)
+                        else Text((name.ifBlank { "M" }).take(1).uppercase(), style = M.t.title2, color = Color.White)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
@@ -346,8 +357,8 @@ private fun AppearanceSettings() {
             }
             SLabel(tr("Pemain", "Player"))
             SGroup {
-                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("immersive" to tr("Imersif (artwork penuh)", "Immersive (full artwork)"), "card" to tr("Kad lembut", "Soft card")))
-                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Bilik ikut warna lagu", "A room in the song's colour"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
+                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("immersive" to tr("Imersif (artwork penuh)", "Immersive (full artwork)"), "card" to tr("Kad (klasik)", "Card (classic)")))
+                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Aliran warna", "Colour flow"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
                 SToggle(R.drawable.ic_badge_check, tr("Tunjuk lencana codec", "Show codec badge"), Prefs.showCodec)
                 SToggle(R.drawable.ic_image, tr("Artwork HD", "HD artwork"), Prefs.hdArtwork, tr("Ambil resolusi asal dari pelayan", "Fetch the original resolution"))
                 SToggle(R.drawable.ic_wand_sparkles, tr("Tingkatkan artwork", "Enhance artwork"), Prefs.enhanceArtwork, tr("Upscale + tajamkan cover kecil", "Upscale + sharpen small covers"), divider = false)
@@ -355,15 +366,16 @@ private fun AppearanceSettings() {
             SLabel(tr("Navigasi & ikon", "Navigation & icon"))
             SGroup {
                 SToggle(R.drawable.ic_panel_top, tr("Label tab", "Tab labels"), Prefs.navLabels)
-                val icon by Prefs.appIcon.flow.collectAsState()
-                SRow(R.drawable.ic_app_window, tr("Ikon app", "App icon"), com.mouara.music.core.IconSwitcher.labelOf(icon), divider = false) { iconSheet { com.mouara.music.core.IconSwitcher.apply(ctx, it) } }
+                SChoice(R.drawable.ic_app_window, tr("Ikon app", "App icon"), Prefs.appIcon, com.mouara.music.core.IconSwitcher.icons.map { it.key to it.label }, divider = false) {
+                    com.mouara.music.core.IconSwitcher.apply(ctx, it)
+                }
             }
         }
     }
 }
 
 private fun accentLabel(k: String) = when (k) {
-    "pearl" -> tr("Asal", "Original"); "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
+    "artwork" -> tr("Ikut artwork", "From artwork"); "rose" -> "Rose"; "coral" -> "Coral"; "sunset" -> "Sunset"
     "mint" -> "Mint"; "ocean" -> "Ocean"; "lavender" -> "Lavender"; else -> "Mono"
 }
 
@@ -639,25 +651,4 @@ object Licenses {
         Lib("Lyrics: LRCLIB, KuGou, BetterLyrics, LyricsPlus (KPoe), BiniLyrics, Paxsenix, SimpMusic Lyrics", "Their respective providers", "Service terms", "lrclib.net · better-lyrics · youlyplus · simpmusic.org", "GPL-3.0.txt"),
         Lib("Real-ESRGAN (artwork enhancement inspiration)", "Xintao Wang", "BSD-3-Clause", "github.com/xinntao/Real-ESRGAN", "Backdrop-Apache-2.0.txt"),
     )
-}
-
-/** The launcher icons as they really look, to choose from. */
-private fun iconSheet(onPick: (String) -> Unit) = Overlay.sheet { dismiss ->
-    val now by Prefs.appIcon.flow.collectAsState()
-    com.mouara.music.ui.components.SheetTitle(tr("Ikon app", "App icon"))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-        com.mouara.music.core.IconSwitcher.icons.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { i ->
-                    Column(Modifier.weight(1f).pressable({ onPick(i.key); dismiss() }).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        com.mouara.music.ui.components.AppIconArt(size = 62.dp, key = i.key)
-                        Text(i.label, style = M.t.caption, color = if (i.key == now) M.c.accent else M.c.text2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                        Box(Modifier.padding(top = 5.dp).size(5.dp).clip(CircleShape).background(if (i.key == now) M.c.accent else androidx.compose.ui.graphics.Color.Transparent))
-                    }
-                }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-    Spacer(Modifier.height(10.dp))
 }

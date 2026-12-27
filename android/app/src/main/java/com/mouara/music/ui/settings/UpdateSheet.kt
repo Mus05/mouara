@@ -75,7 +75,7 @@ fun updateSheet() = Overlay.sheet { dismiss ->
     if (r.news.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         r.news.forEach { n ->
             Row {
-                Box(Modifier.padding(top = 8.dp).size(4.dp).clip(CircleShape).background(M.c.text2))
+                Box(Modifier.padding(top = 8.dp).size(6.dp).clip(CircleShape).background(M.c.accent))
                 Spacer(Modifier.width(12.dp))
                 Text(n, style = M.t.body, color = M.c.text, modifier = Modifier.weight(1f))
             }
@@ -112,7 +112,7 @@ private fun Header(r: Release) = Row(Modifier.fillMaxWidth().padding(horizontal 
     AppIconArt(size = 56.dp)
     Spacer(Modifier.width(16.dp))
     Column(Modifier.weight(1f)) {
-        Text("Mouara ${r.version}", style = M.t.title2, color = M.c.text)
+        Text("Mouara ${r.version}", style = M.t.title3, color = M.c.text)
         val mb = "%.0f MB".format(r.size / 1_000_000f)
         Text(tr("$mb · sekarang ${BuildConfig.VERSION_NAME}", "$mb · you have ${BuildConfig.VERSION_NAME}"), style = M.t.subhead, color = M.c.text2)
     }
@@ -125,7 +125,7 @@ private fun Note(text: String, color: androidx.compose.ui.graphics.Color) =
 @Composable
 private fun Progress(p: Float) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
     val w by animateFloatAsState(p, label = "update")
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(M.c.chip)) {
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(M.c.chip)) {
         Box(Modifier.fillMaxWidth(w.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(M.c.accent))
     }
     Spacer(Modifier.height(6.dp))

@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        Library.saveNow()
+        Library.saveSoon()
         super.onStop()
     }
 

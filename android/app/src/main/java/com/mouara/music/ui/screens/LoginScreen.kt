@@ -9,6 +9,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,12 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.core.Net
@@ -54,7 +55,6 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.shell.LocalChromePadding
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 import com.mouara.music.yt.YouTube
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -143,7 +143,7 @@ fun LoginScreen() {
             )
             Box(
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = (LocalChromePadding.current - 40.dp).coerceAtLeast(12.dp))
-                    .clip(Round.l).background(Color.White),
+                    .clip(RoundedRectangle(24.dp)).background(Color.White),
             ) {
                 AndroidView(
                     factory = { ctx ->
@@ -188,7 +188,7 @@ fun LoginScreen() {
                 if (busyAlpha > 0.01f) {
                     Column(
                         Modifier.align(Alignment.Center).graphicsLayer { alpha = busyAlpha }
-                            .clip(Round.l).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
+                            .clip(RoundedRectangle(20.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
@@ -209,12 +209,12 @@ fun LoginScreen() {
                     Text(msg, style = M.t.footnote, color = c.danger, modifier = Modifier.weight(1f))
                     Text(
                         tr("Cuba lagi", "Retry"), style = M.t.footnote, color = c.accent, textAlign = TextAlign.End,
-                        modifier = Modifier.padding(start = 8.dp).clip(Round.s).background(c.chip)
+                        modifier = Modifier.padding(start = 8.dp).clip(RoundedRectangle(8.dp)).background(c.chip)
                             .pressable({ error = null; web?.loadUrl(LOGIN_URL) }).padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }
         }
-        TopBlurBar(rememberLayerBackdrop(), 1f, tr("Log masuk", "Sign in"), showBack = true)
+        TopBlurBar(rememberLayerBackdrop(), { 1f }, tr("Log masuk", "Sign in"), showBack = true)
     }
 }

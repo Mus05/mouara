@@ -1,0 +1,10 @@
+# Compiled ahead of time on the phone, so the first scroll and the first opening of the player are smooth too.
+# (Compose and other libraries bring rules of their own; these are for Mouara's code, the glass and the picture loader.)
+HSPLcom/mouara/music/**->**(**)**
+Lcom/mouara/music/**;
+HSPLcom/kyant/**->**(**)**
+Lcom/kyant/**;
+HSPLcoil/**->**(**)**
+Lcoil/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;

@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.backup.Backup
 import com.mouara.music.backup.WifiShare
@@ -44,7 +46,6 @@ import com.mouara.music.core.tr
 import com.mouara.music.ui.components.AccentButton
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 import kotlinx.coroutines.launch
 
 /**
@@ -99,9 +100,9 @@ fun SyncPcScreen() {
         item(key = "hero") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
-                    Modifier.size(84.dp).clip(CircleShape).background(c.accent),
+                    Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))),
                     contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(R.drawable.ic_monitor_smartphone), null, tint = c.onAccent, modifier = Modifier.size(34.dp)) }
+                ) { Icon(painterResource(R.drawable.ic_monitor_smartphone), null, tint = Color.White, modifier = Modifier.size(40.dp)) }
                 Spacer(Modifier.height(14.dp))
                 Text(
                     tr("Lagu disukai, playlist, sejarah dan tetapan dihantar terus antara peranti dalam Wi-Fi yang sama. Tiada awan, tiada akaun.",
@@ -112,7 +113,7 @@ fun SyncPcScreen() {
         }
         item(key = "share") {
             Column(
-                Modifier.padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedRectangle(28.dp)).background(c.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Hantar dari telefon ini", "Send from this phone"), style = M.t.headline, color = c.text)
@@ -124,12 +125,12 @@ fun SyncPcScreen() {
                 )
                 if (qr != null) {
                     Spacer(Modifier.height(16.dp))
-                    Box(Modifier.clip(Round.l).background(Color.White).padding(12.dp)) {
+                    Box(Modifier.clip(RoundedRectangle(22.dp)).background(Color.White).padding(12.dp)) {
                         Image(qr, tr("Kod QR", "QR code"), Modifier.size(232.dp))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (served > 0) c.good else c.accent))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (served > 0) Color(0xFF30D158) else c.accent))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (served > 0) tr("Dihantar $served kali", "Sent $served times") else tr("Menunggu peranti lain…", "Waiting for the other device…"),
@@ -152,7 +153,7 @@ fun SyncPcScreen() {
         }
         item(key = "receive") {
             Column(
-                Modifier.padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth().clip(Round.xl).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedRectangle(28.dp)).background(c.card).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Imbas kod dari peranti lain", "Scan the other device's code"), style = M.t.headline, color = c.text)

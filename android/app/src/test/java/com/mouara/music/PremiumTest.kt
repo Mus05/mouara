@@ -38,7 +38,7 @@ class PremiumTest {
         val known = Song("DjMu_4O_EYk", "penjaga hati", listOf(ArtistRef("Nadhif Basalamah")))
         val ev = (0..7).map { PlayEvent(if (it == 0) known else song(it, 1), now - it * hour, 100_000) }
         val d = LibraryData(history = ev, liked = listOf(known), likedAt = mapOf(known.id to 1L))
-        val mix = com.mouara.music.data.Mix("new", "", "", 0, emptyList(), listOf(known), onlyNew = true)
+        val mix = com.mouara.music.data.Mix("new", "", "", 0, 0, 0, emptyList(), listOf(known), onlyNew = true)
         val s = Mixes.songs(mix, d)
         println("discovery: ${s.size} songs, first ${s.take(4).map { it.title + " - " + it.artistText }}")
         assertTrue(s.size >= 10); assertTrue(s.none { it.id == known.id }); assertEquals(s.size, s.distinctBy { it.id }.size)

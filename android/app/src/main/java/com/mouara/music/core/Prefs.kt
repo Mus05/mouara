@@ -105,10 +105,10 @@ object Prefs {
 
     // ---- Appearance
     val theme = str("theme", "system")                     // system | light | dark
-    val pureBlack = bool("pure_black", false)            // off = the near-black of the night theme
+    val pureBlack = bool("pure_black", true)
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
-    val accent = str("accent", "pearl")                    // pearl | artwork | rose | ocean | mint | sunset | lavender | mono
+    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono
     val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
     val visualizer = str("visualizer", "bars")             // off | bars | ring
@@ -176,8 +176,8 @@ object Prefs {
     val installedAt = long("installed_at", 0L)
     val updateAuto = bool("update_auto", true)             // look for a new version once a day
     val updateChecked = long("update_checked", 0L)
-    val lookVersion = int("look_version", 0)               // the look these settings were last fitted to
     val updateSeen = int("update_seen", 0)                 // versionCode already offered by itself
+    val lookVersion = int("look_version", 0)               // set by 2.3 - 3.1, the versions with other looks
 
     /** Preferences carried by a backup / QR transfer. Account secrets are deliberately left out. */
     val exportable: List<Pref<*>> by lazy {
@@ -207,12 +207,19 @@ object Prefs {
     lateinit var sp: SharedPreferences
         private set
 
+    /** 3.2 is the original look again: settings that only the looks in between knew go back to the original ones. */
+    private fun fitLook() {
+        if (accent.value == "pearl") accent.reset()
+        if (appIcon.value == "Cocoa" || appIcon.value == "Drop") appIcon.value = "Default" // both show the original icon now
+        if (lookVersion.value in 1..3) playerStyle.reset() // 3.0 had chosen the card for everybody
+        if (lookVersion.value in 1..4) lookVersion.value = 5
+    }
+
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("mouara", Context.MODE_PRIVATE)
         (exportable + secrets).forEach { it.bind(sp) }
         if (installedAt.value == 0L) installedAt.value = System.currentTimeMillis()
-        // 3.1 goes back to the original look: the full artwork player. Whoever prefers the card can choose it again.
-        if (lookVersion.value < 4) { playerStyle.reset(); lookVersion.value = 4 }
+        fitLook()
         Lang.load()
     }
 

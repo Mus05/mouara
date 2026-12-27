@@ -32,15 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
 import com.mouara.music.nfc.NfcTags
@@ -52,7 +56,6 @@ import com.mouara.music.ui.settings.SGroup
 import com.mouara.music.ui.settings.SLabel
 import com.mouara.music.ui.settings.SRow
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 
 /** NFC tool: write a song / playlist / album link on a tag, read what a tag holds, and play it. */
 @Composable
@@ -108,10 +111,10 @@ fun NfcScreen() {
         }
         last?.let { ev ->
             item(key = "result") {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).padding(18.dp)) {
                     when (ev) {
                         is NfcTags.Event.Written -> {
-                            Text(tr("Ditulis ✓", "Written ✓"), style = M.t.headline, color = c.good)
+                            Text(tr("Ditulis ✓", "Written ✓"), style = M.t.headline, color = Color(0xFF30C48D))
                             Text("${ev.title} · ${ev.bytes} B" + if (ev.locked) tr(" · dikunci", " · locked") else "", style = M.t.subhead, color = c.text2)
                         }
                         is NfcTags.Event.Failed -> Text(ev.message, style = M.t.subhead, color = c.danger)
@@ -133,10 +136,10 @@ fun NfcScreen() {
             SLabel(tr("Tulis ke tag", "Write to a tag"))
             val j = job
             if (j != null) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(Round.l).background(c.card).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(Round.s).background(c.accent), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_tag), null, tint = c.onAccent, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(44.dp).clip(RoundedRectangle(12.dp)).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_tag), null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -192,8 +195,8 @@ private fun NfcPulse(active: Boolean) {
             }
         }
         Box(
-            Modifier.size(92.dp).clip(CircleShape).background(c.accent).pressable({}),
+            Modifier.size(92.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))).pressable({}),
             contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_nfc), null, tint = c.onAccent, modifier = Modifier.size(38.dp)) }
+        ) { Icon(painterResource(R.drawable.ic_nfc), null, tint = Color.White, modifier = Modifier.size(44.dp)) }
     }
 }

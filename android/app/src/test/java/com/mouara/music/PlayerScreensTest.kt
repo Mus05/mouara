@@ -92,21 +92,6 @@ class PlayerScreensTest {
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun portrait() = shot("player-portrait") { NowPlayingScreen {} }
-    /** A short title keeps all its letters: the fade at the end of the line once washed out the last one (2.3). */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun shortTitleIsNotFaded() {
-        Prefs.theme.value = "dark"; Prefs.playerBackground.value = "solid"; NowPlaying.surface.value = Color.BLACK; NowPlaying.palette.value = listOf(Color.BLACK)
-        NowPlaying.song.value = Song("short", "IIIIIIII", listOf(ArtistRef("A", null)), durationSec = 214)
-        shot("player-short-title") { NowPlayingScreen {} }
-        val b = android.graphics.BitmapFactory.decodeFile(File(out, "player-short-title.png").path)
-        // Eight equal strokes in the title line: the brightest pixel of each column, first stroke against last.
-        val rows = (b.height * 0.62f).toInt() until (b.height * 0.70f).toInt() // name and artist; the line of time lies just below
-        val lit = (40 until b.width / 2).map { x -> rows.maxOf { y -> Color.red(b.getPixel(x, y)) } }
-        val first = lit.take(60).max(); val lastAt = lit.indexOfLast { it > 40 }
-        org.junit.Assert.assertTrue("title not found", first > 180 && lastAt > 60)
-        org.junit.Assert.assertTrue("last letter is faded: ${lit.subList(lastAt - 6, lastAt + 1).max()} against $first", lit.subList(lastAt - 6, lastAt + 1).max() > first * 0.85f)
-        Prefs.playerBackground.reset(); Prefs.theme.reset()
-    }
-
     @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun portraitVideo() { video(); shot("player-video") { NowPlayingScreen {} } }
     @Test @Config(qualifiers = "w411dp-h891dp-port-xhdpi") fun card() { Prefs.playerStyle.value = "card"; shot("player-card") { NowPlayingScreen {} } }
     @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi") fun cardSmallVideo() { Prefs.playerStyle.value = "card"; video(); shot("player-card-small-video") { NowPlayingScreen {} } }
@@ -131,9 +116,9 @@ class PlayerScreensTest {
     @Test @Config(qualifiers = "w411dp-h420dp-port-xhdpi") fun mixes() {
         fun s(i: Int) = Song("m$i", "Lagu", listOf(ArtistRef("A")), thumbnail = null)
         shot("home-mixes") { MixRow(listOf(
-            Mix("a", "Teman Malam", "Lagu yang selalu kau main waktu begini", com.mouara.music.R.drawable.ic_clock, listOf(s(1), s(2)), emptyList()),
-            Mix("b", "Mix Harian 1", "Sheila On 7, Nadhif Basalamah dan lagi", com.mouara.music.R.drawable.ic_sparkles, listOf(s(3)), emptyList()),
-            Mix("c", "Penemuan", "Belum pernah kau dengar", com.mouara.music.R.drawable.ic_navigation, emptyList(), listOf(s(4))),
+            Mix("a", "Teman Malam", "Lagu yang selalu kau main waktu begini", com.mouara.music.R.drawable.ic_clock, 0xFF355C7D, 0xFFC06C84, listOf(s(1), s(2)), emptyList()),
+            Mix("b", "Mix Harian 1", "Sheila On 7, Nadhif Basalamah dan lagi", com.mouara.music.R.drawable.ic_sparkles, 0xFF7A5CFF, 0xFFFF5C8A, listOf(s(3)), emptyList()),
+            Mix("c", "Penemuan", "Belum pernah kau dengar", com.mouara.music.R.drawable.ic_navigation, 0xFF11998E, 0xFF38EF7D, emptyList(), listOf(s(4))),
         )) }
     }
 

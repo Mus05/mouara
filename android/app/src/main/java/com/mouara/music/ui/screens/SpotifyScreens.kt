@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
@@ -65,7 +66,6 @@ import com.mouara.music.ui.settings.SLabel
 import com.mouara.music.ui.settings.SRow
 import com.mouara.music.ui.shell.LocalChromePadding
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 import kotlinx.coroutines.launch
 
 private const val SPOTIFY_LOGIN = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
@@ -122,7 +122,7 @@ fun SpotifyLoginScreen() {
                 )
                 Text(
                     tr("Tampal kod sp_dc", "Paste sp_dc code"), style = M.t.caption, color = c.accent,
-                    modifier = Modifier.clip(Round.s).pressable({
+                    modifier = Modifier.clip(RoundedRectangle(8.dp)).pressable({
                         Overlay.prompt(tr("Kod sesi Spotify (sp_dc)", "Spotify session code (sp_dc)"), "AQ…", confirm = tr("Sambung", "Connect")) { v ->
                             finishing = true
                             scope.launch {
@@ -136,7 +136,7 @@ fun SpotifyLoginScreen() {
             }
             Box(
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = (LocalChromePadding.current - 40.dp).coerceAtLeast(12.dp))
-                    .clip(Round.l).background(Color(0xFF121212)),
+                    .clip(RoundedRectangle(24.dp)).background(Color(0xFF121212)),
             ) {
                 AndroidView(
                     factory = { ctx ->
@@ -187,22 +187,22 @@ fun SpotifyLoginScreen() {
                 // Errors sit inside the page box, where the mini player can't cover them.
                 error?.let { msg ->
                     Column(
-                        Modifier.align(Alignment.Center).padding(20.dp).clip(Round.l).background(c.card).padding(18.dp),
+                        Modifier.align(Alignment.Center).padding(20.dp).clip(RoundedRectangle(20.dp)).background(c.card).padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(msg, style = M.t.subhead, color = c.danger)
                         Spacer(Modifier.height(12.dp))
                         Text(
                             tr("Cuba lagi", "Retry"), style = M.t.callout, color = c.accent,
-                            modifier = Modifier.clip(Round.s).background(c.chip)
-                                .pressable({ error = null; web?.loadUrl(SPOTIFY_LOGIN) }).padding(horizontal = 20.dp, vertical = 8.dp),
+                            modifier = Modifier.clip(RoundedRectangle(10.dp)).background(c.chip)
+                                .pressable({ error = null; web?.loadUrl(SPOTIFY_LOGIN) }).padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
                 }
                 val busy by animateFloatAsState(if (loading || finishing) 1f else 0f, label = "busy")
                 if (busy > 0.01f) Column(
                     Modifier.align(Alignment.Center).graphicsLayer { alpha = busy }
-                        .clip(Round.l).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
+                        .clip(RoundedRectangle(20.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
@@ -213,7 +213,7 @@ fun SpotifyLoginScreen() {
                 }
             }
         }
-        TopBlurBar(rememberLayerBackdrop(), 1f, tr("Log masuk Spotify", "Sign in to Spotify"), showBack = true)
+        TopBlurBar(rememberLayerBackdrop(), { 1f }, tr("Log masuk Spotify", "Sign in to Spotify"), showBack = true)
     }
 }
 
@@ -282,17 +282,17 @@ fun SpotifyScreen() {
             else -> items(l, key = { it.uri }) { p ->
                 val done = imported[p.uri]
                 Row(
-                    Modifier.fillMaxWidth().pressable({ importOne(p) }).padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().pressable({ importOne(p) }).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (p.uri == SpotifyAccount.LIKED_URI) Box(
-                        Modifier.size(54.dp).clip(Round.s).background(c.accent),
+                        Modifier.size(54.dp).clip(RoundedRectangle(8.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4A2FBD), Color(0xFF9BB8C9)))),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(painterResource(R.drawable.io_heart), null, tint = c.onAccent, modifier = Modifier.size(24.dp)) }
-                    else Artwork(p.image, Modifier.size(54.dp), Round.s, hdSize = 226)
+                    ) { Icon(painterResource(R.drawable.io_heart), null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                    else Artwork(p.image, Modifier.size(54.dp), RoundedRectangle(8.dp), hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.name, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(p.owner, if (p.count > 0) tr("${p.count} lagu", "${p.count} songs") else null,
                                 done?.let { tr("Diimport · ${it.songs.size} lagu", "Imported · ${it.songs.size} songs") }).joinToString(" · "),

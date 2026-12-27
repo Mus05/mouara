@@ -2,6 +2,7 @@ package com.mouara.music.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,12 +20,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -42,9 +45,7 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
 import com.mouara.music.yt.YouTube
-import kotlinx.serialization.json.add
 
 object QualityText {
     val keys = listOf("max", "best", "balanced", "auto", "saver")
@@ -95,7 +96,7 @@ fun qualitySheet() = Overlay.sheet { dismiss ->
     val superb = cur in listOf("max", "best") && hifi && style == "Superb" && fxOn
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-        Text(tr("Kualiti", "Quality"), style = M.t.title2, color = c.text)
+        Text(tr("Kualiti", "Quality"), style = M.t.title3, color = c.text)
         val now = buildList {
             stream?.let { s ->
                 add(s.badge)
@@ -108,19 +109,19 @@ fun qualitySheet() = Overlay.sheet { dismiss ->
     }
 
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(Round.l)
-            .background(if (superb) c.accent else c.chip)
-            .pressable({ setSuperb(!superb) }).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedRectangle(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF7A5CFF).copy(alpha = if (superb) 0.95f else 0.30f), Color(0xFFFF5C8A).copy(alpha = if (superb) 0.95f else 0.26f), Color(0xFFFFB25C).copy(alpha = if (superb) 0.95f else 0.22f))))
+            .pressable({ setSuperb(!superb) }).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (superb) c.onAccent else c.text
-        Icon(painterResource(R.drawable.ic_gem), null, tint = fg, modifier = Modifier.size(21.dp))
+        val fg = if (superb) Color.White else c.text
+        Icon(painterResource(R.drawable.ic_gem), null, tint = fg, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg)
+            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.ExtraBold), color = fg)
             Text(tr("Kualiti tertinggi, output 32-bit dan bunyi yang lebih terbuka", "Highest quality, 32-bit output and a more open sound"), style = M.t.footnote, color = fg.copy(alpha = 0.85f))
         }
-        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = fg)
+        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.Bold), color = fg)
     }
 
     Text(
@@ -155,10 +156,10 @@ internal fun Choice(name: String, detail: String, on: Boolean, onClick: () -> Un
     val c = M.c
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = c.text)
+            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = c.text)
             Text(detail, style = M.t.footnote, color = c.text2)
         }
-        Box(Modifier.size(22.dp).clip(Capsule()).background(if (on) c.accent else Color.Transparent).border(1.dp, if (on) c.accent else c.text3, Capsule()), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(22.dp).clip(Capsule()).background(if (on) c.accent else Color.Transparent).border(1.5.dp, if (on) c.accent else c.text3, Capsule()), contentAlignment = Alignment.Center) {
             if (on) Icon(painterResource(R.drawable.ic_check), null, tint = c.onAccent, modifier = Modifier.size(14.dp))
         }
     }

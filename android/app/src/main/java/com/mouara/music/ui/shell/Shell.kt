@@ -2,28 +2,32 @@ package com.mouara.music.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,9 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -41,41 +44,30 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mouara.music.R
 import com.mouara.music.core.tr
-import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
+import com.mouara.music.ui.alive.Drift
+import com.mouara.music.ui.alive.DriftClocks
+import com.mouara.music.ui.alive.LocalDrift
 import com.mouara.music.ui.alive.TapFxHost
 import com.mouara.music.ui.alive.watchFinger
 import com.mouara.music.ui.components.OverlayHost
 import com.mouara.music.ui.glass.LocalBackdrop
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Tab
-import com.mouara.music.ui.player.LocalGrow
 import com.mouara.music.ui.player.NowPlayingScreen
-import com.mouara.music.ui.player.PlayerMorph
 import com.mouara.music.ui.screens.RouteContent
 import com.mouara.music.ui.theme.M
-import kotlinx.coroutines.launch
 
 /** Space screens must leave at the bottom for the floating chrome. */
 val LocalChromePadding = compositionLocalOf { 160.dp }
 
 /** True in landscape / wide windows, where the floating chrome sits in a single row. */
 val LocalWide = compositionLocalOf { false }
-
-object Chrome {
-    /** Settled state (compact chrome). Setting it springs [progress] there. */
-    var collapsed by mutableStateOf(false)
-    /** 0 = full chrome … 1 = compact. Follows the scroll continuously, then springs to the nearest end. */
-    val progress = androidx.compose.animation.core.Animatable(0f)
-    /** Short-lived squash/stretch driven by scroll speed, so the floating bar feels liquid while you scroll. */
-    val kick = androidx.compose.animation.core.Animatable(0f)
-}
 
 fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.Home -> if (selected) R.drawable.io_home else R.drawable.io_home_outline
@@ -103,63 +95,47 @@ fun MainShell() {
     val rootBackdrop = rememberLayerBackdrop()
     val contentBackdrop = rememberLayerBackdrop()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val chromePad = when {
-        wide -> navBottom + 92.dp
-        Chrome.collapsed && hasSong -> navBottom + 92.dp
-        else -> navBottom + if (hasSong) 164.dp else 92.dp
-    }
+    // The same whether the bar is open or folded: changing it would lay out every page anew at the end of a scroll.
+    val chromePad = navBottom + if (wide) 84.dp else if (hasSong) 156.dp else 92.dp
 
     BackHandler(enabled = Nav.depth > 1 || Nav.playerOpen || Nav.tab != Tab.Home) { Nav.pop() }
 
     val chromeScope = rememberCoroutineScope()
     val travel = with(LocalDensity.current) { 110.dp.toPx() }
-    // Settled state changes (scroll end, buttons) spring the chrome there.
-    LaunchedEffect(Chrome.collapsed) {
-        Chrome.progress.animateTo(if (Chrome.collapsed) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 320f))
-    }
+    // Settled state changes (scroll end, buttons) spring the bar there.
+    LaunchedEffect(Chrome.collapsed) { Chrome.settle(chromeScope) }
     val scrollWatcher = remember(travel) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed.y == 0f) return Offset.Zero
-                if (NowPlaying.song.value == null) return Offset.Zero
-                // The chrome follows the content: shrinking as you scroll down, growing back as you scroll up.
-                val next = (Chrome.progress.value - consumed.y / travel).coerceIn(0f, 1f)
-                if (next != Chrome.progress.value) chromeScope.launch { Chrome.progress.snapTo(next) }
-                val k = (Chrome.kick.value + consumed.y / (travel * 18f)).coerceIn(-0.035f, 0.035f)
-                chromeScope.launch {
-                    Chrome.kick.snapTo(k)
-                    Chrome.kick.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 190f))
-                }
+                Drift.hold()
+                // The bar follows the content: folding as you scroll down, opening as you scroll up.
+                if (consumed.y != 0f && NowPlaying.song.value != null) Chrome.follow(consumed.y, travel, chromeScope)
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val target = Chrome.progress.value > 0.5f
-                if (target == Chrome.collapsed) Chrome.progress.animateTo(if (target) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 320f))
-                else Chrome.collapsed = target
+                Chrome.release(chromeScope)
                 return Velocity.Zero
             }
         }
     }
+    DriftClocks()
 
     CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad) {
         Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
-            // Everything the overlays (menus, sheets) may refract.
-            Box(Modifier.fillMaxSize().stepBack().layerBackdrop(rootBackdrop)) {
-                Row(Modifier.fillMaxSize()) {
+            // Behind the open player nothing of this is visible, so it is not drawn. The recording below keeps its last
+            // picture for the glass of menus and sheets.
+            Box(Modifier.fillMaxSize().drawWithContent { if (!Cover.hidesPage) drawContent() }) {
+                // Everything the overlays (menus, sheets) may refract.
+                Box(Modifier.fillMaxSize().layerBackdrop(rootBackdrop)) {
                     // The screen content: recorded so the tab bar and mini player can bend it.
-                    Box(Modifier.weight(1f).fillMaxHeight().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) {
-                        ScreenHost()
-                    }
-                }
-                CompositionLocalProvider(LocalBackdrop provides contentBackdrop) {
-                    BottomBar(hasSong, wide)
+                    Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { ScreenHost() }
+                    CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { BottomChrome(hasSong, wide) }
                 }
             }
-            CompositionLocalProvider(LocalBackdrop provides rootBackdrop) {
+            CompositionLocalProvider(LocalBackdrop provides rootBackdrop, LocalDrift provides Drift.front) {
                 PlayerHost()
                 com.mouara.music.ui.player.VideoFullscreenHost()
-                com.mouara.music.ui.alive.RecapHost()
                 com.mouara.music.drive.DriveHost()
                 com.mouara.music.ui.desk.DeskHost()
                 OverlayHost()
@@ -199,17 +175,27 @@ private fun ScreenHost() {
     }
 }
 
-/** The page behind the player steps back a little as the player grows over it. */
-private fun Modifier.stepBack(): Modifier = graphicsLayer { val z = PlayerMorph.step; if (z < 1f) { scaleX = z; scaleY = z } }
-
-/** The big player lives as long as any part of it has grown out of the bottom bar. */
 @Composable
 private fun PlayerHost() {
-    val open = Nav.playerOpen
-    LaunchedEffect(open) { PlayerMorph.settle(open) }
-    val there by remember { derivedStateOf { Nav.playerOpen || PlayerMorph.p.value > 0.002f } }
-    if (there) Box(Modifier.fillMaxSize().drawBehind { val f = PlayerMorph.f; if (f < 1f) drawRect(androidx.compose.ui.graphics.Color.Black, alpha = 0.42f * f) })
-    if (there) CompositionLocalProvider(LocalGrow provides { PlayerMorph.f }) { NowPlayingScreen(onClose = { Nav.playerOpen = false }) }
+    AnimatedVisibility(
+        Nav.playerOpen,
+        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(120)),
+        exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeOut(tween(260)),
+    ) {
+        val there = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+        // A moment later than that, so the page has been drawn at least once when the app opens straight into the player.
+        LaunchedEffect(there) { if (there) kotlinx.coroutines.delay(300); Cover.settled = there }
+        DisposableEffect(Unit) { onDispose { Cover.settled = false; Cover.held = false } }
+        NowPlayingScreen(onClose = { Nav.playerOpen = false })
+    }
+}
+
+/** Whether the open player hides the page completely: arrived, and not being pulled down. */
+object Cover {
+    internal var settled by mutableStateOf(false)
+    /** The player is under the finger, or on its way back. */
+    var held by mutableStateOf(false)
+    val hidesPage: Boolean get() = Nav.playerOpen && settled && !held
 }
 
 /** Bottom padding every scrolling screen should add. */

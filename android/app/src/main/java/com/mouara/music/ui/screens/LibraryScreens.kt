@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,12 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.formatMinutes
@@ -50,35 +51,28 @@ import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
-import com.mouara.music.ui.settings.IconChip
-import com.mouara.music.ui.settings.SDivider
-import com.mouara.music.ui.theme.Gap
-import com.mouara.music.ui.theme.Gutter
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.Round
-import com.mouara.music.ui.theme.card
-import com.mouara.music.ui.theme.figures
 import com.mouara.music.yt.Shelf
 import com.mouara.music.yt.ShelfStyle
 import com.mouara.music.yt.YtItem
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen() {
     val c = M.c
     val lib by Library.data.collectAsState()
+    val name by Prefs.ytName.flow.collectAsState()
     LargeTitleScreen(tr("Pustaka", "Library"), actions = {
-        GlassIconButton(R.drawable.ic_clock, { Nav.push(Route.LibraryList("history")) }, size = 42.dp, iconSize = 20.dp, surface = c.card.copy(alpha = 0.92f), contentDescription = tr("Sejarah", "History"))
+        GlassIconButton(R.drawable.ic_clock, { Nav.push(Route.LibraryList("history")) }, size = 36.dp, iconSize = 18.dp)
         ProfileButton()
     }) {
-        item(key = "stats") { ListeningCard() }
+        item(key = "stats") { ListeningCard(name) }
         item(key = "rows") {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Group {
-                if (com.mouara.music.ui.alive.recapSeason()) LibRow(R.drawable.ic_sparkles, tr("Kilas Muzik ${com.mouara.music.ui.alive.recapYear()}", "Music Recap ${com.mouara.music.ui.alive.recapYear()}")) { com.mouara.music.ui.alive.Recap.open = true }
                 LibRow(R.drawable.ic_list_music, tr("Playlist", "Playlists"), "${lib.playlists.size + lib.savedPlaylists.size}") { Nav.push(Route.LibraryList("playlists")) }
                 LibRow(R.drawable.ic_mic_vocal, tr("Artis", "Artists"), "${lib.artists.size}") { Nav.push(Route.LibraryList("artists")) }
                 LibRow(R.drawable.ic_disc_album, tr("Album", "Albums"), "${lib.albums.size}") { Nav.push(Route.LibraryList("albums")) }
@@ -95,27 +89,33 @@ fun LibraryScreen() {
     }
 }
 
-/** Minutes listened: one large number, and two quiet facts beside it. */
+/** "Your listening experience" card from the reference video. */
 @Composable
-fun ListeningCard() {
-    val c = M.c
+fun ListeningCard(name: String) {
     val lib by Library.data.collectAsState()
     val st = lib.stats
     val since = remember(Prefs.installedAt.value) { SimpleDateFormat("MM/yy", Locale.US).format(Date(Prefs.installedAt.value)) }
-    Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().card().pressable({ Nav.push(Route.Stats) }).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+    Box(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(170.dp).clip(RoundedRectangle(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF8E2DE2), Color(0xFFFF375F), Color(0xFFFF8A5B))))
+            .pressable({ Nav.push(Route.Stats) }),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("%,d".format(st.totalMs / 60_000), style = M.t.largeTitle.copy(fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-1.8).sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
-            Text(tr("minit sejak $since", "minutes since $since"), style = M.t.footnote.figures(), color = c.text2, maxLines = 1)
+        Column(Modifier.padding(18.dp)) {
+            Text(tr("PENGALAMAN MENDENGAR ANDA", "YOUR LISTENING EXPERIENCE"), style = M.t.caption2, color = Color.White.copy(alpha = 0.85f))
+            Spacer(Modifier.height(14.dp))
+            Text("${st.totalMs / 60_000}", style = M.t.largeTitle.copy(fontSize = 42.sp), color = Color.White)
+            Text(tr("MINIT DIDENGAR", "MINUTES LISTENED"), style = M.t.caption2, color = Color.White.copy(alpha = 0.85f))
         }
-        @Composable fun Fact(value: String, label: String) = Column(horizontalAlignment = Alignment.End) {
-            Text(value, style = M.t.headline.figures(), color = c.text, maxLines = 1)
-            Text(label, style = M.t.footnote, color = c.text2, maxLines = 1)
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text((name.ifBlank { "Mouara" }).uppercase(), style = M.t.callout.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                Text(tr("${st.plays} main · ${st.days.size} hari aktif", "${st.plays} plays · ${st.days.size} active days"), style = M.t.footnote, color = Color.White.copy(alpha = 0.85f))
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(tr("AHLI SEJAK", "MEMBER SINCE"), style = M.t.caption2.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f))
+                Text(since, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            }
         }
-        Fact("%,d".format(st.plays), tr("lagu dimain", "plays"))
-        Fact("${st.days.size}", tr("hari aktif", "active days"))
     }
 }
 
@@ -123,14 +123,14 @@ fun ListeningCard() {
 fun LibRow(icon: Int, title: String, value: String? = null, last: Boolean = false, onClick: () -> Unit) {
     val c = M.c
     Column(Modifier.fillMaxWidth().pressable(onClick)) {
-        Row(Modifier.fillMaxWidth().height(55.dp).padding(start = 18.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, tint = c.text, modifier = Modifier.size(21.dp))
-            Spacer(Modifier.width(16.dp))
-            Text(title, style = M.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (value != null) Text(value, style = M.t.subhead.figures(), color = c.text2)
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 6.dp).size(17.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = c.accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(title, style = M.t.body, color = c.text, modifier = Modifier.weight(1f))
+            if (value != null) Text(value, style = M.t.subhead, color = c.text3)
+            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 6.dp).size(18.dp))
         }
-        if (!last) SDivider()
+        if (!last) Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(0.6.dp).background(c.line))
     }
 }
 
@@ -175,7 +175,7 @@ fun LibraryListScreen(kind: String) {
                     else -> lib.history.map { it.song }
                 }
                 if (kind == "local") item(key = "local-actions") {
-                    Row(Modifier.padding(horizontal = Gutter, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AccentButton(tr("Imbas telefon", "Scan phone"), R.drawable.ic_scan, {
                             askAudio.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE)
                         }, Modifier.weight(1f))
@@ -189,12 +189,12 @@ fun LibraryListScreen(kind: String) {
                         val s = songs[i]
                         SongRow(s, { PlayerConn.play(songs, i, from = title) }, onMore = { Actions.songMenu(s) })
                     }
-                    if (kind == "history") item { Box(Modifier.padding(Gutter)) { AccentButton(tr("Kosongkan sejarah", "Clear history"), R.drawable.ic_trash, { Library.clearHistory() }, filled = false) } }
+                    if (kind == "history") item { Box(Modifier.padding(16.dp)) { AccentButton(tr("Kosongkan sejarah", "Clear history"), R.drawable.ic_trash, { Library.clearHistory() }, filled = false) } }
                 }
             }
             "playlists" -> {
                 item(key = "new") {
-                    Row(Modifier.padding(horizontal = Gutter, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         AccentButton(tr("Playlist baharu", "New playlist"), R.drawable.ic_plus, {
                             Overlay.prompt(tr("Playlist baharu", "New playlist"), tr("Nama", "Name")) { Library.createPlaylist(it) }
                         }, Modifier.weight(1f))
@@ -211,8 +211,8 @@ fun LibraryListScreen(kind: String) {
                 if (lib.identified.isEmpty()) item { EmptyState(R.drawable.ic_audio_lines, tr("Belum ada", "Nothing yet"), tr("Tekan butang mikrofon di Utama.", "Tap the mic button on Home.")) }
                 items(lib.identified.size, key = { "id$it" }) { i ->
                     val it = lib.identified[i]
-                    Row(Modifier.fillMaxWidth().pressable({ Nav.push(Route.Search); SearchState.query = "${it.title} ${it.artist}"; SearchState.submit() }).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        com.mouara.music.ui.components.Artwork(it.art, Modifier.size(54.dp), Round.s)
+                    Row(Modifier.fillMaxWidth().pressable({ Nav.push(Route.Search); SearchState.query = "${it.title} ${it.artist}"; SearchState.submit() }).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.mouara.music.ui.components.Artwork(it.art, Modifier.size(50.dp), RoundedRectangle(8.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(it.title, style = M.t.body, color = c.text, maxLines = 1)
@@ -227,8 +227,8 @@ fun LibraryListScreen(kind: String) {
 
 @Composable
 fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AccentButton(tr("Main", "Play"), R.drawable.io_play, onPlay, Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AccentButton(tr("Main", "Play"), R.drawable.io_play, onPlay, Modifier.weight(1f), filled = false)
         AccentButton(tr("Rawak", "Shuffle"), R.drawable.ic_shuffle, onShuffle, Modifier.weight(1f), filled = false)
     }
 }
@@ -244,10 +244,9 @@ fun StatsScreen() {
         lib.history.firstOrNull { it.song.id == e.key }?.song?.let { it to e.value }
     }
     LargeTitleScreen("Mouara Replay", actions = {}) {
-        item { com.mouara.music.ui.alive.RecapBanner { com.mouara.music.ui.alive.Recap.open = true } }
-        item { Spacer(Modifier.height(12.dp)); ListeningCard() }
+        item { ListeningCard(Prefs.ytName.value) }
         item {
-            Row(Modifier.padding(horizontal = Gutter, vertical = Gap), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatBox(formatMinutes(st.totalMs), tr("Masa mendengar", "Time listening"), Modifier.weight(1f))
                 StatBox("${st.days.size}", tr("Hari aktif", "Active days"), Modifier.weight(1f))
                 StatBox("${st.songPlays.size}", tr("Lagu berbeza", "Different songs"), Modifier.weight(1f))
@@ -257,8 +256,8 @@ fun StatsScreen() {
             item { SectionHeader(tr("Artis teratas", "Top artists")) }
             items(topArtists.size, key = { "ta$it" }) { i ->
                 val e = topArtists[i]
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", style = M.t.title1.figures(), color = c.text3, modifier = Modifier.width(40.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", style = M.t.title3, color = c.accent, modifier = Modifier.width(34.dp))
                     Text(e.key, style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(formatMinutes(e.value), style = M.t.subhead, color = c.text2)
                 }
@@ -276,8 +275,8 @@ fun StatsScreen() {
 
 @Composable
 fun StatBox(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.heightIn(min = 104.dp).card(Round.m).padding(16.dp)) {
-        Text(value, style = M.t.title2, color = M.c.text, maxLines = 1)
+    Column(modifier.clip(RoundedRectangle(18.dp)).background(M.c.card).padding(14.dp)) {
+        Text(value, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = M.c.text, maxLines = 1)
         Text(label, style = M.t.footnote, color = M.c.text2, maxLines = 2)
     }
 }

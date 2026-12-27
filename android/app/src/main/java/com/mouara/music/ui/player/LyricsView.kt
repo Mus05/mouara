@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,7 +57,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,8 +67,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mouara.music.R
@@ -84,11 +80,11 @@ import com.mouara.music.playback.rememberPlaybackClock
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.fontFamily
-import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Lines switch a touch early so the eye lands on them as they are sung. */
 private const val LEAD_MS = 140L
@@ -204,7 +200,7 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
                 }
                 item(key = "src") {
                     Text(
-                        tr("Lirik oleh ", "Lyrics by ") + l.source, style = M.t.caption, color = fg.copy(alpha = 0.66f),
+                        tr("Lirik oleh ", "Lyrics by ") + l.source, style = M.t.caption, color = fg.copy(alpha = 0.45f),
                         modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
                     )
                 }
@@ -212,7 +208,7 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
         }
         // "Back to the current line" while the user is looking elsewhere.
         if (l != null && l.synced && paused && active >= 0) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).clip(CircleShape).background(M.c.card)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).clip(CircleShape).background(fg.copy(alpha = 0.16f))
                 .pressable({ userScrollAt = 0L; paused = false; scope.launch { runCatching { follow(active) } } })
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -266,8 +262,8 @@ private fun LyricLineView(
     val isActive = synced && i == active
     val past = synced && active >= 0 && i < active
     val dist = if (!synced || active < 0) 0 else abs(i - active)
-    val alpha by animateFloatAsState(if (!synced || isActive) 1f else if (ln.background) 0.34f else if (past) 0.40f else 0.50f, tween(420), label = "a")
-    val lift by animateFloatAsState(if (isActive) 1.04f else 1f, spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow), label = "s")
+    val alpha by animateFloatAsState(if (!synced || isActive) 1f else if (ln.background) 0.26f else if (past) 0.3f else 0.36f, tween(420), label = "a")
+    val lift by animateFloatAsState(if (isActive) 1.04f else 1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "s")
     val blur by animateFloatAsState(if (blurOn && synced && !isActive) dist.coerceAtMost(4) * 1.5f else 0f, tween(420), label = "b")
     val end = ln.agent == "v2" || ln.agent?.endsWith("2") == true
     val textAlign = when { end -> TextAlign.End; align == "center" -> TextAlign.Center; else -> TextAlign.Start }
@@ -288,8 +284,8 @@ private fun LyricLineView(
         horizontalAlignment = when (textAlign) { TextAlign.End -> Alignment.End; TextAlign.Center -> Alignment.CenterHorizontally; else -> Alignment.Start },
     ) {
         val style = M.t.title1.copy(
-            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight.Medium else FontWeight.SemiBold,
-            shadow = if (glow && isActive && fg.luminance() > 0.5f) Shadow(fg.copy(alpha = 0.30f), blurRadius = 22f) else null,
+            fontFamily = family, fontSize = fontSize, lineHeight = fontSize * 1.18f, fontWeight = if (ln.background) FontWeight.SemiBold else FontWeight.ExtraBold,
+            shadow = if (glow && isActive) Shadow(fg.copy(alpha = 0.45f), blurRadius = 24f) else null,
         )
         if (isActive && wordSync) {
             WordFillText(ln.text, spans, style, textAlign, fg, clock, offsetMs)
@@ -315,7 +311,7 @@ private fun WordFillText(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val feather = with(LocalDensity.current) { 18.dp.toPx() }
     Box {
-        Text(text, style = style.copy(shadow = null), color = fg.copy(alpha = 0.46f), textAlign = textAlign)
+        Text(text, style = style.copy(shadow = null), color = fg.copy(alpha = 0.34f), textAlign = textAlign)
         Text(
             text, style = style, color = fg, textAlign = textAlign,
             onTextLayout = { layout = it },

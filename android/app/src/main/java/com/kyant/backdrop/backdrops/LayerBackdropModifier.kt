@@ -2,6 +2,7 @@ package com.kyant.backdrop.backdrops
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -53,8 +54,16 @@ private class LayerBackdropNode(
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     override fun ContentDrawScope.draw() {
-        drawContent()
-        recordLayer(backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
+        val layer = backdrop.graphicsLayer
+        if (backdrop.recordsContent) {
+            // Mouara: record once and show the recording. Drawing and then recording ran the content twice, and
+            // backdrops lie inside one another (page, bar, menus), so a page was drawn eight times over.
+            recordLayer(layer) { this@draw.drawContent() }
+            drawLayer(layer)
+        } else {
+            drawContent()
+            recordLayer(layer) { backdrop.onDraw(this@draw) }
+        }
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

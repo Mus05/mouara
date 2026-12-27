@@ -10,7 +10,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
@@ -58,9 +63,10 @@ object Widgets {
             val art = NowPlaying.art.value
             if (art !== artFor || !builtOnce) {
                 artFor = art; builtOnce = true
+                val accent = NowPlaying.accent.value
                 val style = Prefs.widgetStyle.value
-                plateWide = Plate.make(art, 900, 400, style)
-                platePill = Plate.make(art, 760, 160, style)
+                plateWide = Plate.make(art, accent, 900, 400, style)
+                platePill = Plate.make(art, accent, 760, 160, style)
                 artSquare = art?.let { Plate.rounded(it, 300, 54f) }
                 artSmall = art?.let { Plate.rounded(it, 120, 26f) }
                 artRound = art?.let { Plate.rounded(it, 160, 80f) }
@@ -188,7 +194,7 @@ object Widgets {
     }
 }
 
-/** Paints the breath of the cover's colour that lies on a widget's card. */
+/** Paints the liquid-glass plates behind the widgets (blurred cover, frost, curved light, rim glow). */
 object Plate {
     private fun blur(src: Bitmap, w: Int, h: Int): Bitmap {
         val tiny = Bitmap.createScaledBitmap(src, 14, (14f * src.height / src.width).toInt().coerceAtLeast(1), true)
@@ -201,17 +207,43 @@ object Plate {
         return Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
     }
 
-    /**
-     * The cover far out of focus, thin enough for the card under it to keep its day or night colour (that one is a
-     * resource, so it changes together with the words). "solid" leaves the card alone, "minimal" lets more through.
-     */
-    fun make(art: Bitmap?, w: Int, h: Int, style: String): Bitmap {
+    fun make(art: Bitmap?, accent: Int, w: Int, h: Int, style: String): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        if (art == null || style == "solid") return out
-        val side = maxOf(w, h)
-        val img = blur(square(art), side, side)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = if (style == "minimal") 62 else 38 }
-        Canvas(out).drawBitmap(img, -(side - w) / 2f, -(side - h) / 2f, p)
+        val c = Canvas(out)
+        val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (style == "solid" || art == null) {
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF1C1C22.toInt(), accent, 0xFF2B1B3D.toInt()), null, Shader.TileMode.CLAMP)
+            if (style == "solid" && art != null) p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF151519.toInt(), 0xFF26262C.toInt()), null, Shader.TileMode.CLAMP)
+            c.drawRect(r, p)
+        } else {
+            val sq = square(art)
+            val side = maxOf(w, h)
+            val img = blur(sq, side, side)
+            p.shader = BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setTranslate(-(side - w) / 2f, -(side - h) / 2f) })
+            }
+            p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.35f) })
+            c.drawRect(r, p)
+            p.colorFilter = null
+        }
+        if (style == "minimal") {
+            p.shader = null; p.color = 0x99000000.toInt(); c.drawRect(r, p)
+            return out
+        }
+        // Liquid glass (1.7): frost, artwork-coloured wash, a soft diagonal specular band, caustic glow and a vignette
+        // that keeps the text readable. The rim and top sheen are separate drawables so they never get cropped.
+        p.shader = null; p.color = 0x1FFFFFFF; c.drawRect(r, p)
+        p.color = 0x47000000; c.drawRect(r, p)
+        val wash = (accent and 0x00FFFFFF) or 0x4D000000
+        p.shader = RadialGradient(0f, 0f, maxOf(w, h) * 0.9f, intArrayOf(wash, 0x00000000), null, Shader.TileMode.CLAMP)
+        c.drawRect(r, p)
+        p.shader = LinearGradient(w * 0.05f, 0f, w * 0.55f, h.toFloat(), intArrayOf(0x00FFFFFF, 0x2EFFFFFF, 0x00FFFFFF), floatArrayOf(0.3f, 0.5f, 0.7f), Shader.TileMode.CLAMP)
+        c.drawRect(r, p)
+        p.shader = RadialGradient(w * 0.85f, h * 1.25f, maxOf(w, h) * 0.6f, intArrayOf(0x24FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+        c.drawRect(r, p)
+        p.shader = RadialGradient(w / 2f, h / 2f, maxOf(w, h) * 0.75f, intArrayOf(0x00000000, 0x00000000, 0x40000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(r, p)
         return out
     }
 

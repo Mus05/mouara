@@ -1,0 +1,76 @@
+package com.mouara.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import com.mouara.music.core.IconSwitcher
+import com.mouara.music.core.Net
+import com.mouara.music.core.Prefs
+import com.mouara.music.data.Library
+import com.mouara.music.data.LibraryData
+import com.mouara.music.yt.ArtistRef
+import com.mouara.music.yt.Song
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** Installed over 2.2.3, 3.0 or 3.1: the original look comes back, and nothing of the user's is lost. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30])
+class UpgradeTest {
+    private val ctx: Context get() = RuntimeEnvironment.getApplication()
+    private fun from(vararg v: Pair<String, Any>) {
+        val e = ctx.getSharedPreferences("mouara", Context.MODE_PRIVATE).edit().clear()
+        v.forEach { (k, x) -> if (x is Int) e.putInt(k, x) else if (x is Boolean) e.putBoolean(k, x) else e.putString(k, x as String) }
+        e.commit(); Prefs.init(ctx)
+    }
+
+    @Test fun fromThreeOne() {
+        from("look_version" to 4, "accent" to "pearl", "app_icon" to "Drop", "player_style" to "card", "theme" to "dark", "language" to "ms")
+        assertEquals("artwork", Prefs.accent.value); assertEquals("Default", Prefs.appIcon.value)
+        assertEquals("card chosen in 3.1 stays", "card", Prefs.playerStyle.value)
+        assertEquals("dark", Prefs.theme.value); assertEquals("ms", Prefs.language.value)
+        assertEquals(R.drawable.icon_fg_drop, IconSwitcher.current().fg); assertEquals(R.drawable.icon_bg_mouara, IconSwitcher.current().bg)
+    }
+
+    @Test fun fromThreeOhAndFromTheOriginal() {
+        from("look_version" to 3, "player_style" to "card"); assertEquals("immersive", Prefs.playerStyle.value)
+        from("player_style" to "card", "accent" to "ocean", "app_icon" to "Ocean")
+        assertEquals("card", Prefs.playerStyle.value); assertEquals("ocean", Prefs.accent.value); assertEquals("Ocean", Prefs.appIcon.value)
+    }
+
+    /** Android remembers which entry was switched on, also across an update. Whichever it was must still open Mouara. */
+    @Test fun everyIconEverOfferedStillOpensTheApp() {
+        val pm = ctx.packageManager
+        listOf("Default", "Cocoa", "Drop", "Midnight", "Pearl", "Sunset", "Ocean", "Aurora").forEach { k ->
+            val info = pm.getActivityInfo(ComponentName(ctx.packageName, "com.mouara.music.Icon$k"), PackageManager.MATCH_DISABLED_COMPONENTS)
+            assertEquals("com.mouara.music.MainActivity", info.targetActivity)
+        }
+        // Coming from "Drop", then choosing another: exactly one entry is left.
+        pm.setComponentEnabledSetting(ComponentName(ctx.packageName, "com.mouara.music.IconDrop"), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, 0)
+        IconSwitcher.apply(ctx, "Ocean")
+        val on = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ctx.packageName), 0).map { it.activityInfo.name.substringAfterLast('.') }
+        assertEquals(listOf("IconOcean"), on)
+    }
+
+    /** The library is read on another thread now. A like in the very first moment must join it, not replace it. */
+    @Test fun nothingIsLostWhileTheLibraryLoads() {
+        val songs = (1..3000).map { Song("s$it", "Lagu $it", listOf(ArtistRef("Artis"))) }
+        val f = File(ctx.filesDir, "library.json")
+        f.writeText(Net.json.encodeToString(LibraryData.serializer(), LibraryData(liked = songs, likedAt = songs.associate { it.id to 1L })))
+        Library.init(ctx)
+        Library.setLiked(Song("baru", "Baru", listOf(ArtistRef("Artis"))), true)
+        assertEquals(3001, Library.data.value.liked.size)
+        // Several savers at once leave one whole file.
+        (1..6).map { Thread { Library.saveNow() }.apply { start() } }.forEach { it.join() }
+        val back = Net.json.decodeFromString(LibraryData.serializer(), f.readText())
+        assertEquals(3001, back.liked.size); assertTrue(back.likedAt.containsKey("baru"))
+        val t = f.lastModified(); f.setLastModified(1000L); Library.saveNow(); assertEquals("nothing changed, nothing written", 1000L, f.lastModified()); assertTrue(t > 0)
+    }
+}

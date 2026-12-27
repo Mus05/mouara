@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.core.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +61,6 @@ import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.shell.LocalChromePadding
 import com.mouara.music.ui.theme.M
-import com.mouara.music.ui.theme.card
 
 /**
  * iOS-style page: a large title that scrolls away, then a compact title floats in over a
@@ -71,15 +69,9 @@ import com.mouara.music.ui.theme.card
 @Composable
 fun LargeTitleScreen(
     title: String,
-    /** What the small bar says once the large title has scrolled away. */
-    barTitle: String = title,
     state: LazyListState = rememberLazyListState(),
     showBack: Boolean = Nav.depth > 1,
-    /** A quiet line above the title. */
-    kicker: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = { ProfileButton() },
-    /** What of the actions the small bar keeps. */
-    barActions: @Composable RowScope.() -> Unit = actions,
     header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
@@ -87,7 +79,7 @@ fun LargeTitleScreen(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val backdrop = rememberLayerBackdrop()
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 } }
-    val fade by animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
+    val fade = animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
     val reselect = Nav.reselect
     // Up only when the tab is tapped again while this page is on screen. (It used to run whenever a page came back
     // after any such tap, which threw away the place you were at.)
@@ -97,37 +89,34 @@ fun LargeTitleScreen(
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + if (showBack) 60.dp else 18.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(top = top + if (showBack) 52.dp else 8.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             item(key = "large-title") {
                 if (header != null) header()
                 else Row(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        kicker?.invoke()
-                        // Long names shrink a little before they are cut.
-                        Text(title, style = if (title.length > 16) M.t.title1 else M.t.largeTitle, color = c.text, maxLines = if (title.length > 16) 2 else 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+                    Text(title, style = M.t.largeTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
                 }
             }
             content()
         }
-        TopBlurBar(backdrop, fade, barTitle, showBack, barActions)
+        TopBlurBar(backdrop, { fade.value }, title, showBack, actions)
     }
 }
 
 @Composable
-fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: Float, title: String, showBack: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () -> Float, title: String, showBack: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
     val c = M.c
     val level = glassLevel()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.fillMaxWidth().height(top + 64.dp)) {
         Box(
             Modifier.fillMaxSize()
-                .graphicsLayer { alpha = fade; compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent { if (fade() > 0f) drawContent() }
+                .graphicsLayer { alpha = fade(); compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
                     drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
@@ -140,16 +129,16 @@ fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: Float
                 ),
         )
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(58.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 44.dp, iconSize = 21.dp, surface = c.card.copy(alpha = 0.92f))
-            else Spacer(Modifier.width(44.dp))
+            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp)
+            else Spacer(Modifier.width(40.dp))
             Text(
-                title, style = M.t.headline, color = c.text.copy(alpha = fade), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                title, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = fade() }.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Row(Modifier.widthIn(min = 44.dp).graphicsLayer { alpha = if (showBack) 1f else fade }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade() }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }
@@ -161,25 +150,25 @@ fun ProfileButton() {
     val avatar by Prefs.ytAvatar.flow.collectAsState()
     val name by Prefs.ytName.flow.collectAsState()
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(c.accent).pressable({ Nav.push(Route.Settings) }),
+        Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = 0.6f)))).pressable({ Nav.push(Route.Settings) }),
         contentAlignment = Alignment.Center,
     ) {
         if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = c.onAccent)
-        else Icon(painterResource(R.drawable.ic_user_round), tr("Profil dan tetapan", "Profile and settings"), tint = c.onAccent, modifier = Modifier.size(20.dp))
+        else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = Color.White)
+        else Icon(painterResource(R.drawable.ic_user_round), null, tint = Color.White, modifier = Modifier.size(19.dp))
     }
 }
 
 @Composable
-fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 44.dp, iconSize = 21.dp, surface = M.c.card.copy(alpha = 0.92f))
+fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp)
 
 /** Simple padded column used by settings-like pages inside LazyColumn items. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 20.dp).fillMaxWidth().card()) { content() }
+    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(com.kyant.shapes.RoundedRectangle(22.dp)).background(M.c.card)) { content() }
 }
 
 @Composable
 fun GroupLabel(text: String) {
-    Text(text, style = M.t.callout, color = M.c.text2, modifier = Modifier.padding(start = 38.dp, end = 24.dp, top = 24.dp, bottom = 8.dp))
+    Text(text, style = M.t.footnote, color = M.c.text2, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 8.dp))
 }
