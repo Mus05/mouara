@@ -1,28 +1,30 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "3.2",
-    "versionCode": 23,
+    "version": "3.3",
+    "versionCode": 24,
     "date": "2026-12-28",
-    "size": 17761323,
-    "url": "https://github.com/Mus05/mouara/releases/download/v3.2/Mouara-3.2.apk",
-    "sha256": "d771f7d802ee0270bbf4a6d2f1d2217cdd507e45add1997f57162da2d949cd4c",
+    "size": 18090139,
+    "url": "https://github.com/Mus05/mouara/releases/download/v3.3/Mouara-3.3.apk",
+    "sha256": "16be4fffc229212620f72c96f06f06b02aff34d1c9e8a0cf4e0b406ac4324ad1",
     "notes": {
       "ms": [
-        "Design lama kembali sepenuhnya, siang dan malam",
-        "Bar bawah kaca cecair yang boleh ditekan dan diseret",
-        "Bila skrol, pemain mini meluncur turun ke sebelah bar dan naik semula",
-        "Ikon titisan asal kembali, juga dalam pembukaan",
-        "Kilas Muzik dibuang",
-        "Lebih lancar semasa skrol, dibuka dan ditutup"
+        "200 perubahan di atas rupa asal yang sama",
+        "Kesan & animasi dengan tiga tahap: Asal 3.2, Premium, Maksimum",
+        "Leret cover ikut jari, ketuk dua kali untuk suka, ulang A-B dan penanda masa",
+        "Cari, susun dan pilih banyak lagu; barisan dengan butang Batal",
+        "Muat turun boleh dilihat, dihentikan dan dipadam",
+        "Statistik dengan graf, mod meja baharu, pintasan pada ikon app",
+        "Dibaiki: ralat main balik kini dipaparkan, dan menekan semula tab membawa balik ke atas"
       ],
       "en": [
-        "The original design is fully back, by day and by night",
-        "The liquid glass bottom bar you can tap and drag",
-        "As you scroll, the small player glides down beside the bar and lifts up again",
-        "The original drop icon is back, in the opening too",
-        "The music recap is gone",
-        "Smoother while scrolling, opening and leaving the app"
+        "200 changes on top of the same original look",
+        "Effects & animation in three levels: Original 3.2, Premium, Maximum",
+        "Covers follow your finger, double-tap to like, A-B repeat and marked moments",
+        "Search, sort and select many songs; a queue with Undo",
+        "See, stop and delete downloads",
+        "Statistics with charts, a new desk clock, shortcuts on the app icon",
+        "Fixed: playback errors are now shown, and tapping the open tab goes back to the top"
       ]
     }
   },
