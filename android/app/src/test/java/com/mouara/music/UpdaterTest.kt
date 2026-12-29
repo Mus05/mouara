@@ -143,6 +143,13 @@ class UpdaterTest {
         assertNull("once a day", Updater.autoCheck()); assertEquals(State.Idle, Updater.state.value)
     }
 
+    /** The live site, seen from a phone that still has the version before: it has to be offered, and be a file the app will take. */
+    @Test fun whoeverHasTheOneBeforeIsOfferedIt() {
+        val r = Updater.parse(com.mouara.music.core.Net.get("${Updater.SITE}/version.json") ?: return println("UpdaterTest: the site could not be reached"))!!
+        val s = Updater.decide(r, r.versionCode - 1); println("live: ${r.version} (${r.versionCode}) for ${r.versionCode - 1} and for 24: $s / ${Updater.decide(r, 24)}")
+        assertTrue(s is State.Available); assertEquals(State.Latest, Updater.decide(r, r.versionCode))
+    }
+
     private fun shot(name: String, s: State) {
         Updater.preview(s)
         rule.setContent { CompositionLocalProvider(LocalInspectionMode provides true) { MouaraTheme { Box(Modifier.fillMaxSize().background(M.c.bg)) { OverlayHost() } } } }
