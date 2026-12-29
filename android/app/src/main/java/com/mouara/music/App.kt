@@ -32,7 +32,8 @@ class App : Application(), ImageLoaderFactory {
         Streams.log = { tag, msg -> if (BuildConfig.DEBUG) android.util.Log.d("Mouara/$tag", msg) }
         applyLocale()
         restoreAccount()
-        com.mouara.music.account.Account.start(this)
+        // Accounts and gangs are extras: whatever goes wrong there, the music opens.
+        runCatching { com.mouara.music.account.Account.start(this) }.onFailure { CrashLog.note("account", it) }
     }
 
     fun applyLocale() {
@@ -71,8 +72,10 @@ class App : Application(), ImageLoaderFactory {
             private set
         val ctx: Context get() = instance
 
-        /** For work that must outlive the screen that started it (sync after sign-in, auto-sync). */
-        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+        /** For work that must outlive the screen that started it (sync after sign-in, auto-sync). A failure is noted and does not close the app. */
+        val scope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> CrashLog.note("background", e) },
+        )
 
         fun startActivity(i: Intent) = instance.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
