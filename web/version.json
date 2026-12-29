@@ -1,14 +1,15 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "4.0",
-    "versionCode": 26,
+    "version": "4.0.1",
+    "versionCode": 27,
     "date": "2026-12-30",
-    "size": 21672310,
-    "url": "https://github.com/Mus05/mouara/releases/download/v4.0/Mouara-4.0.apk",
-    "sha256": "b94b94dc50c6ea1f943a3f6257d15af57c62f25b12034555030a4bf91bb857a0",
+    "size": 21672314,
+    "url": "https://github.com/Mus05/mouara/releases/download/v4.0.1/Mouara-4.0.1.apk",
+    "sha256": "9e1902b8da3813b52ab78cf6e1ca5fb72aba098d627015d77d6b9bfa8e103d2c",
     "notes": {
       "ms": [
+        "Dibaiki: Mouara 4.0 tertutup sendiri setiap kali dibuka",
         "Akaun Mouara percuma: lagu, playlist, sejarah dan tetapan disimpan, dan ikut kau ke telefon baharu",
         "Geng: berbual dan dengar lagu bersama kawan pada saat yang sama",
         "Mod jimat bateri, automatik bila bateri rendah",
@@ -17,6 +18,7 @@
         "Tanpa akaun, semuanya berfungsi seperti biasa. Rupa asal kekal"
       ],
       "en": [
+        "Fixed: Mouara 4.0 closed by itself every time it was opened",
         "A free Mouara account: songs, playlists, history and settings are kept, and follow you to a new phone",
         "Gangs: talk and listen with your friends at the very same moment",
         "Battery saving, automatic when the battery is low",
