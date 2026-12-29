@@ -207,6 +207,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
             }
         }
+        com.mouara.music.ui.geng.CheerRain()
         CoverView(s, coverOpen) { coverOpen = false }
     }
 }
@@ -283,6 +284,7 @@ private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
         Column(Modifier.graphicsLayer { alpha = cover.awake() }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitleRow(s, fg)
             if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+            com.mouara.music.ui.geng.JamStrip(fg)
             LiveChips(fg)
             Scrubber(fg)
             Controls(fg, Modifier.padding(vertical = 4.dp))
@@ -327,6 +329,7 @@ private fun CardLayout(s: Song, fg: Color, drag: Modifier) {
         Column(Modifier.graphicsLayer { alpha = cover.awake() }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitleRow(s, fg)
             if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+            com.mouara.music.ui.geng.JamStrip(fg)
             LiveChips(fg)
             Scrubber(fg)
             Controls(fg, showSideButtons = false, big = 70.dp)
@@ -416,7 +419,8 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
             ) {
                 TitleRow(s, fg)
                 if (mode != Mode.Lyrics && Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
-                LiveChips(fg)
+                com.mouara.music.ui.geng.JamStrip(fg)
+            LiveChips(fg)
                 Scrubber(fg)
                 if (cardStyle && mode == Mode.Main) Controls(fg, showSideButtons = false, big = 66.dp) else Controls(fg, big = 60.dp)
                 if (Fx.showVolume.now()) VolumeRow(fg)
@@ -519,6 +523,7 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
         MenuItem(tr("Salin pautan", "Copy link"), R.drawable.ic_link) { dismiss(); Actions.copy(Actions.link(song)) }
         MenuItem(tr("Tulis ke tag NFC", "Write to NFC tag"), R.drawable.ic_nfc) { dismiss(); Actions.writeNfc(com.mouara.music.nfc.NfcTags.WriteJob(song.title, song.artistText, com.mouara.music.nfc.NfcTags.songLink(song.id))) }
     }
+    MenuItem(tr("Hantar ke geng", "Send to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendSheet(listOf(song)) }
     MenuItem(tr("Mod memandu", "Driving mode"), R.drawable.ic_steering_wheel) { dismiss(); com.mouara.music.drive.Drive.start() }
     MenuItem(tr("Mod meja", "Desk mode"), R.drawable.ic_clock, value = tr("Jam, piring hitam, lirik", "Clock, record, lyrics")) { dismiss(); com.mouara.music.ui.desk.Desk.open = true }
     MenuItem(tr("Buat poster", "Make poster"), R.drawable.ic_image) { dismiss(); Actions.makePoster(song) }

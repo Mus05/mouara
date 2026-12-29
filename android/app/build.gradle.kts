@@ -13,6 +13,13 @@ val ks = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Which Firebase project accounts, saved libraries and gangs live in. Kept out of the public repository; without it the
+// app builds, plays music as before, and says that accounts are not available in this build.
+val fire = Properties().apply {
+    val f = rootProject.file("firebase.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.mouara.music"
     compileSdk = 35
@@ -21,9 +28,13 @@ android {
         applicationId = "com.mouara.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "3.3"
+        versionCode = 26
+        versionName = "4.0"
         vectorDrawables.useSupportLibrary = true
+        // webClient: only for the Google button; without it only e-mail is offered.
+        listOf("apiKey" to "FIRE_KEY", "appId" to "FIRE_APP", "projectId" to "FIRE_PROJECT", "databaseUrl" to "FIRE_DB", "webClient" to "FIRE_WEB").forEach { (k, name) ->
+            buildConfigField("String", name, "\"" + fire.getProperty(k, "").trim() + "\"")
+        }
     }
 
     signingConfigs {
@@ -145,4 +156,13 @@ dependencies {
 
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
+
+    // Accounts, saved libraries and gangs (free Spark plan: no Storage, no Functions).
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-database")
+    // "Continue with Google"
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

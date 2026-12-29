@@ -64,6 +64,12 @@ object MediaCache {
         .setCacheWriteDataSinkFactory(null)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
+    /** Fetches a whole song into the playback cache. Blocking: call from a worker thread. Stops when [wanted] says no. */
+    fun fill(id: String, wanted: () -> Boolean): Boolean = runCatching {
+        val spec = DataSpec.Builder().setUri("$SCHEME://$HOST_AUDIO/$id").build()
+        CacheWriter(upstream().createDataSource(), spec, null) { _, _, _ -> if (!wanted()) throw java.io.InterruptedIOException() }.cache()
+    }.isSuccess
+
     /** Writes a whole song into the permanent downloads cache. Blocking: call from a worker thread. */
     fun download(song: Song, onProgress: (Float) -> Unit = {}): Boolean {
         val from = CacheDataSource.Factory()

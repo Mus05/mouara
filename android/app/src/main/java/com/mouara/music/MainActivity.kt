@@ -48,9 +48,10 @@ class MainActivity : ComponentActivity() {
         if (fresh) Nav.startAt(startTab())
         PlayerConn.connect(this)
         askForNotifications()
+        val talk = fresh && com.mouara.music.geng.Bell.open(intent)
 
         // Skip the opening when the app is opened to show the player (widget, notification).
-        val showSplash = fresh && Prefs.introAnim.value && !intent.getBooleanExtra("open_player", false) && !intent.getBooleanExtra("open_drive", false) && !intent.hasExtra(com.mouara.music.core.Shortcuts.GO) && intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND
+        val showSplash = fresh && !talk && Prefs.introAnim.value && !intent.getBooleanExtra("open_player", false) && !intent.getBooleanExtra("open_drive", false) && !intent.hasExtra(com.mouara.music.core.Shortcuts.GO) && intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND
         setContent {
             MouaraTheme {
                 var splash by rememberSaveable { mutableStateOf(showSplash) }
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (com.mouara.music.geng.Bell.open(intent)) return
         handle(intent)
     }
 
@@ -163,6 +165,7 @@ class MainActivity : ComponentActivity() {
         "explore" -> Tab.Explore
         "radio" -> Tab.Radio
         "library" -> Tab.Library
+        "geng" -> Tab.Geng
         else -> Tab.Home
     }
 
@@ -203,7 +206,7 @@ class MainActivity : ComponentActivity() {
     /** High refresh rate when the screen supports it. */
     private fun watchDisplayPrefs() {
         lifecycleScope.launch {
-            Prefs.highRefresh.flow.collect { applyRefreshRate(it) }
+            combine(Prefs.highRefresh.flow, com.mouara.music.core.Eco.resting(com.mouara.music.core.Eco.screen)) { h, eco -> h to eco }.collect { (h, eco) -> applyRefreshRate(h, eco) }
         }
     }
 
@@ -211,12 +214,16 @@ class MainActivity : ComponentActivity() {
     private fun currentDisplay(): android.view.Display? =
         if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
 
-    private fun applyRefreshRate(high: Boolean) {
+    /** [calm]: about 60 pictures a second, whatever the screen could do. */
+    private fun applyRefreshRate(high: Boolean, calm: Boolean) {
         val d = currentDisplay() ?: return
         val cur = d.mode
-        val best = if (high) d.supportedModes
-            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
-            .maxByOrNull { it.refreshRate } else null
+        val modes = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+        val best = when {
+            calm -> modes.filter { it.refreshRate > 55f }.minByOrNull { it.refreshRate }
+            high -> modes.maxByOrNull { it.refreshRate }
+            else -> null
+        }
         window.attributes = window.attributes.apply { preferredDisplayModeId = best?.modeId ?: 0 }
     }
 }

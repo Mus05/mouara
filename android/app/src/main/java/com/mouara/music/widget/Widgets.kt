@@ -276,7 +276,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("resume", true))
             return
         }
-        val p = s.player
+        val p = s.remote
         when (intent.action) {
             PlaybackService.ACTION_TOGGLE -> if (p.isPlaying) p.pause() else { p.prepare(); p.play() }
             PlaybackService.ACTION_NEXT -> p.seekToNext()

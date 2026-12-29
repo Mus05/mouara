@@ -205,6 +205,11 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".geng.BellJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Quick settings tiles (core/Shortcuts.kt). -->
         <service
             android:name=".core.IdentifyTile"

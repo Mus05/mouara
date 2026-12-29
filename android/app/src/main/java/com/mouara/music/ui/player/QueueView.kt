@@ -79,6 +79,7 @@ internal fun makeRoom(i: Int, from: Int, to: Int): Int = when { i == from -> 0; 
 fun QueueView(fg: Color, modifier: Modifier = Modifier) {
     val queue by PlayerConn.queue.collectAsState()
     val index by PlayerConn.index.collectAsState()
+    val jam by com.mouara.music.geng.Jams.session.collectAsState()
     val shuffle by PlayerConn.shuffle.collectAsState()
     val repeat by PlayerConn.repeat.collectAsState()
     val auto by Prefs.autoRadio.flow.collectAsState()
@@ -121,7 +122,7 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
                 val room = drag?.let { makeRoom(i, it, goal()) * rowPx } ?: 0f
                 val aside by animateFloatAsState(room, if (moving && drag != null) spring(0.8f, 500f) else snap(), label = "aside")
                 QueueRow(
-                    s, abs, fg, hints, moving,
+                    s, abs, fg, hints, moving, jam?.let { com.mouara.music.ui.geng.addedBy(it, abs) },
                     Modifier.then(if (drag == null) rowMotion() else Modifier).zIndex(if (held) 1f else 0f).graphicsLayer {
                         translationY = if (held) dragY else aside
                         if (held) { scaleX = 1.03f; scaleY = 1.03f }
@@ -170,7 +171,7 @@ private fun NowRow(fg: Color) {
 }
 
 @Composable
-private fun QueueRow(s: Song, abs: Int, fg: Color, hints: Boolean, moving: Boolean, modifier: Modifier, grip: @Composable () -> Unit) {
+private fun QueueRow(s: Song, abs: Int, fg: Color, hints: Boolean, moving: Boolean, by: String?, modifier: Modifier, grip: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val x = remember(s.id) { Animatable(0f) }
     var far by remember { mutableStateOf(false) }
@@ -202,7 +203,7 @@ private fun QueueRow(s: Song, abs: Int, fg: Color, hints: Boolean, moving: Boole
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artistText, style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (by.isNullOrBlank()) s.artistText else "$by · ${s.artistText}", style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             grip()
         }

@@ -23,6 +23,9 @@ cd pc && ./gradlew createDistributable
 
 Kunci tandatangan release tidak disertakan.
 
+Akaun, simpanan awan dan Geng dalam `android/` perlukan projek Firebase kau sendiri: ikut `android/firebase.properties.example` dan terbitkan
+peraturan dalam `android/firebase/`. Tanpanya app tetap dibina dan memainkan muzik, cuma tanpa akaun.
+
 ## Lesen
 
 GPL-3.0, lihat [LICENSE](LICENSE). Komponen pihak ketiga dan lesennya ada dalam folder `licenses/` setiap app. Mouara menggunakan

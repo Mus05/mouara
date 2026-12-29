@@ -155,7 +155,10 @@ object Streams {
         }
     }
 
-    suspend fun resolve(videoId: String, quality: StreamQuality = StreamQuality.Best): ResolvedStream = cached("$videoId|${quality.name}") {
+    /** Tests answer here instead of YouTube, whose answer to made-up songs comes sooner or later. */
+    internal var stub: (suspend (String) -> ResolvedStream)? = null
+
+    suspend fun resolve(videoId: String, quality: StreamQuality = StreamQuality.Best): ResolvedStream = stub?.invoke(videoId) ?: cached("$videoId|${quality.name}") {
         val cut = cuts[videoId] ?: 0
         // Only YouTube can tell whether the account is Premium, and what it hands to others stops after the first part.
         val premium = if (quality == StreamQuality.Max && YouTube.signedIn && !premiumRefused && cut == 0)

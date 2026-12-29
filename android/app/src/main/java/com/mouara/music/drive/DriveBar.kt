@@ -178,9 +178,9 @@ object DriveBar : OverlayOwner {
         DrivePrefs.barY.value = p.y * 1000 / (size.y - v.barH).coerceAtLeast(1)
     }
 
-    internal fun toggle(): Unit = safe { service?.player?.let { if (it.isPlaying) it.pause() else { it.prepare(); it.play() } } }
-    internal fun next(): Unit = safe { service?.player?.seekToNext() }
-    internal fun prev(): Unit = safe { service?.player?.seekToPrevious() }
+    internal fun toggle(): Unit = safe { service?.remote?.let { if (it.isPlaying) it.pause() else { it.prepare(); it.play() } } }
+    internal fun next(): Unit = safe { service?.remote?.seekToNext() }
+    internal fun prev(): Unit = safe { service?.remote?.seekToPrevious() }
     internal fun back(): Unit = safe {
         val s = service ?: return@safe
         s.startActivity(Intent(s, MainActivity::class.java).putExtra("open_drive", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

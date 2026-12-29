@@ -101,7 +101,7 @@ fun EffectsScreen() {
                 SChoice(R.drawable.ic_move, tr("Animasi", "Animations"), Prefs.motion, listOf("full" to tr("Penuh", "Full"), "reduced" to tr("Dikurangkan", "Reduced")))
                 SIntSlider(R.drawable.ic_gauge, tr("Kelajuan animasi", "Animation speed"), Fx.motionSpeed, 50..200, "%")
                 SChoice(R.drawable.ic_panel_top, tr("Tukar halaman", "Changing pages"), Fx.pageMotion, listOf("slide" to tr("Gelongsor", "Slide"), "fade" to tr("Pudar", "Fade"), "zoom" to tr("Zum", "Zoom"))) { Fx.touched() }
-                SToggle(R.drawable.ic_zap, tr("Kurangkan bila bateri rendah", "Fewer effects on low battery"), Fx.ecoBattery, tr("Di bawah 15%, kesan berehat sampai telefon dicas", "Below 15% the effects rest until the phone is charged"), divider = false)
+                SRow(R.drawable.ic_leaf, tr("Mod jimat bateri", "Battery saving"), batteryLine()) { com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.SettingsPage("battery")) }
             }
         }
         item(key = "vis") {

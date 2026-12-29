@@ -52,16 +52,16 @@ object MotionGestures {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             override fun onSensorChanged(e: SensorEvent) {
                 when (reader.feed(e.values[0], e.values[1], e.values[2], e.timestamp / 1_000_000)) {
-                    MotionReader.Act.FaceDown -> if (s.player.isPlaying) { ours = true; s.player.pause() }
-                    MotionReader.Act.PickedUp -> if (ours) { ours = false; s.player.play() }
-                    MotionReader.Act.Shaken -> if (s.player.isPlaying) s.player.seekToNext()
+                    MotionReader.Act.FaceDown -> if (s.player.isPlaying) { ours = true; com.mouara.music.geng.Jams.session.value?.hold() ?: s.player.pause() }
+                    MotionReader.Act.PickedUp -> if (ours) { ours = false; s.remote.play() }
+                    MotionReader.Act.Shaken -> if (s.player.isPlaying) s.remote.seekToNext()
                     MotionReader.Act.None -> {}
                 }
             }
         }
         scope.launch {
             try {
-                combine(NowPlaying.playing, Prefs.flipPause.flow, Prefs.shakeSkip.flow) { p, f, k -> reader.flip = f; reader.shake = k; if (p) ours = false; (f || k) && (p || ours) }
+                combine(NowPlaying.playing, Prefs.flipPause.flow, Prefs.shakeSkip.flow, com.mouara.music.core.Eco.resting(com.mouara.music.core.Eco.sensors)) { p, f, k, eco -> reader.flip = f; reader.shake = k; if (p) ours = false; (f || k) && !eco && (p || ours) }
                     .distinctUntilChanged().collect { on ->
                         sm.unregisterListener(l)
                         if (on) sm.registerListener(l, acc, SensorManager.SENSOR_DELAY_UI)

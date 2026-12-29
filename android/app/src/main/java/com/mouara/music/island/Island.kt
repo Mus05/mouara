@@ -120,6 +120,7 @@ object Island : OverlayOwner {
             combine(NowPlaying.accent, NowPlaying.surface) { a, s2 -> a to s2 }.collect { (a, s2) -> safe { each { bindColours(a, s2) } } }
         }
         sc.launch { NowPlaying.playing.collect { p -> safe { each { bindPlaying(p) }; refresh() } } }
+        sc.launch { com.mouara.music.core.Eco.resting(com.mouara.music.core.Eco.island).collect { safe { refresh() } } }
         refresh()
     }
 
@@ -174,7 +175,7 @@ object Island : OverlayOwner {
         val alive = playing || now - pausedAt < LINGER_MS
         main.removeCallbacks(later)
         if (alive && !playing) main.postDelayed(later, LINGER_MS - (now - pausedAt) + 50)
-        val want = canDraw(s) && song != null && (now < testUntil || (IslandPrefs.on.value && hiddenFor == null &&
+        val want = canDraw(s) && song != null && (now < testUntil || (IslandPrefs.on.value && hiddenFor == null && !com.mouara.music.core.Eco.rests(com.mouara.music.core.Eco.island) &&
             !com.mouara.music.drive.DriveBar.showing && (!appVisible || IslandPrefs.showInApp.value) && (alive || expanded)))
         updateStatus(want)
         if (want) {
@@ -350,10 +351,10 @@ object Island : OverlayOwner {
         )
     }
 
-    internal fun toggle(): Unit = safe { service?.player?.let { if (it.isPlaying) it.pause() else { it.prepare(); it.play() } } }
-    internal fun next(): Unit = safe { service?.player?.seekToNext() }
-    internal fun prev(): Unit = safe { service?.player?.seekToPrevious() }
-    internal fun seekTo(f: Float): Unit = safe { service?.player?.let { p -> if (p.duration > 0) p.seekTo((p.duration * f).toLong()) } }
+    internal fun toggle(): Unit = safe { service?.remote?.let { if (it.isPlaying) it.pause() else { it.prepare(); it.play() } } }
+    internal fun next(): Unit = safe { service?.remote?.seekToNext() }
+    internal fun prev(): Unit = safe { service?.remote?.seekToPrevious() }
+    internal fun seekTo(f: Float): Unit = safe { service?.remote?.let { p -> if (p.duration > 0) p.seekTo((p.duration * f).toLong()) } }
     internal fun positionFraction(): Pair<Long, Long> =
         service?.player?.let { p -> p.currentPosition.coerceAtLeast(0) to p.duration.coerceAtLeast(0) } ?: (0L to 0L)
     internal fun isExpanded() = expanded

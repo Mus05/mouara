@@ -87,11 +87,11 @@ class BarTest {
     @Test fun searchOpensFromTheFoldedBar() { up(); touch { click(Offset(411f - 14f - 32f, row)) }; assertEquals(Tab.Search, Nav.tab); assertFalse(Chrome.collapsed) }
 
     @Test fun tabsAreTappedAndDragged() {
-        val slot = (411f - 28f - 74f - 8f) / 4f
+        val slot = (411f - 28f - 74f - 8f) / 5f
         fun x(i: Int) = 14f + 4f + slot * (i + 0.5f)
         touch { click(Offset(x(1), row)) }; assertEquals(Tab.Explore, Nav.tab)
         // The bead is taken from Explore to Radio, then all the way to Home.
-        touch { swipe(Offset(x(1), row), Offset(x(2), row), 300) }; assertEquals(Tab.Radio, Nav.tab)
+        touch { swipe(Offset(x(1), row), Offset(x(2), row), 300) }; assertEquals(Tab.Geng, Nav.tab)
         touch { swipe(Offset(x(2), row), Offset(x(0), row), 400) }; assertEquals(Tab.Home, Nav.tab)
     }
 

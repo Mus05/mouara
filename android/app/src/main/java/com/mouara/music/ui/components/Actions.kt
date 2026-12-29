@@ -132,6 +132,7 @@ object Actions {
             MenuDivider()
             MenuItem(tr("Main seterusnya", "Play next"), R.drawable.ic_list_ordered) { dismiss(); PlayerConn.playNext(song); Overlay.toast(tr("Dimain seterusnya", "Playing next")) }
             MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(song); Overlay.toast(tr("Ditambah ke barisan", "Added to queue"), R.drawable.ic_list_music) }
+            MenuItem(tr("Hantar ke geng", "Send to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendSheet(listOf(song)) }
             MenuItem(tr("Pilih beberapa lagu", "Choose several songs"), R.drawable.ic_circle_dot) { dismiss(); Pick.start(song, playlistId?.takeIf { it.startsWith("mp_") }) }
             MenuItem(tr("Maklumat lagu", "Song details"), R.drawable.ic_info) { dismiss(); com.mouara.music.ui.player.songInfoSheet(song) }
             if (!song.isLocal) {

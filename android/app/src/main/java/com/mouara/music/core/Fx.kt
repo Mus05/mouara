@@ -233,7 +233,7 @@ object Fx {
 
     // ---- does anything move at all?
 
-    /** Low battery (with "Fewer effects on low battery") or the phone's own "remove animations". */
+    /** Saving battery ([Eco], when effects rest with it) or the phone's own "remove animations". */
     val calm = MutableStateFlow(false)
     val moves: Boolean get() = Prefs.motion.value != "reduced" && !calm.value
 

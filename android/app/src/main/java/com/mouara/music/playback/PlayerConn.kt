@@ -68,8 +68,13 @@ object PlayerConn {
     }
 
     private fun run(block: (Player) -> Unit) {
+        // Listening together the answer comes from the session. The controller would show its own guess meanwhile, and
+        // keep it when the wish is not granted.
+        val shared = PlaybackService.instance?.takeIf { com.mouara.music.geng.Jams.on }?.remote
+        if (shared != null) { block(shared); later.removeCallbacksAndMessages(null); later.postDelayed({ line?.let(::sync) }, 900); return }
         line?.let(block) ?: pending.add(block)
     }
+    private val later by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     private fun filtered(songs: List<Song>, keep: String?) = songs.filterNot { (Prefs.hideExplicit.value && it.explicit) || (it.id != keep && Library.isBlocked(it)) }
 
@@ -81,10 +86,11 @@ object PlayerConn {
         if (list.isEmpty()) return@run
         val startIdx = list.indexOfFirst { it.id == startSong?.id }.coerceAtLeast(0)
         PlaybackService.instance?.startRadio(if (radio) list.getOrNull(startIdx) else null, from ?: "")
-        NowPlaying.queueName.value = from ?: ""
-        c.shuffleModeEnabled = shuffle
+        if (!com.mouara.music.geng.Jams.on) NowPlaying.queueName.value = from ?: ""
+        if (!com.mouara.music.geng.Jams.on) c.shuffleModeEnabled = shuffle
         val first = if (shuffle) (list.indices).random() else startIdx
         runCatching { onStart?.invoke(list[first]) }
+        com.mouara.music.geng.Jams.session.value?.let { j -> com.mouara.music.ui.components.Overlay.toast(if (j.mayControl) com.mouara.music.core.tr("Dimainkan untuk semua", "Playing for everybody") else com.mouara.music.core.tr("Ditambah ke barisan bersama", "Added to the shared queue"), com.mouara.music.R.drawable.ic_users) }
         c.setMediaItems(list.map { it.toMediaItem() }, first, 0)
         c.prepare()
         c.play()
@@ -107,7 +113,7 @@ object PlayerConn {
     fun enqueue(list: List<Song>) = run { c -> if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { it.toMediaItem() }) }
 
     fun toggle() = run { c ->
-        val soft = if (Fx.softPause.value) PlaybackService.instance else null
+        val soft = if (Fx.softPause.value && !com.mouara.music.geng.Jams.on) PlaybackService.instance else null
         if (c.isPlaying && soft?.sinking != true) { if (soft != null) soft.sinkAndPause() else c.pause() }
         else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -144,6 +150,7 @@ object PlayerConn {
 
     /** What is still to come, in another order. */
     fun mixUpcoming() = run { c ->
+        com.mouara.music.geng.Jams.session.value?.let { it.mix(); return@run }
         val i = c.currentMediaItemIndex; val rest = queue.value.drop(i + 1)
         if (rest.size > 1) { c.removeMediaItems(i + 1, c.mediaItemCount); c.addMediaItems(rest.shuffled().map { it.toMediaItem() }) }
     }

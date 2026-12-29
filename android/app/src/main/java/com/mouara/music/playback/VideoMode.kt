@@ -51,6 +51,10 @@ object VideoMode {
 
     fun set(on: Boolean) {
         val s = PlaybackService.instance ?: return
+        if (on && com.mouara.music.geng.Jams.on) {
+            NowPlaying.error.value = tr("Video tak tersedia semasa dengar bersama", "Video is not available while listening together")
+            return
+        }
         if (on && !allowed()) {
             NowPlaying.error.value = tr("Video dimatikan untuk data mudah alih (Tetapan → Main balik)", "Video is off on mobile data (Settings → Playback)")
             return

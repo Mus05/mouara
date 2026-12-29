@@ -102,7 +102,7 @@ class Fx33Test {
     }
 
     @Test fun everySettingCanBeFound() {
-        val pages = setOf("general", "playback", "appearance", "effects", "performance", "lyrics", "widgets", "island", "drive", "data", "about", "licenses", "account", "blocked", "desk")
+        val pages = setOf("general", "playback", "appearance", "effects", "performance", "lyrics", "widgets", "island", "drive", "data", "about", "licenses", "account", "blocked", "desk", "battery", "mouara")
         SettingsIndex.all().forEach { assertTrue("${it.name} leads to ${it.page}", it.page in pages) }
         assertTrue(SettingsIndex.find("vinyl").isNotEmpty()); assertTrue(SettingsIndex.find("x").isEmpty())
     }

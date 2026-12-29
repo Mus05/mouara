@@ -193,7 +193,13 @@ object Prefs {
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes, updateAuto,
-        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared
+        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared + Eco.prefs
+    }
+
+    /** What an account carries from phone to phone: all of the above, except what depends on the phone itself. */
+    val kept: List<Pref<*>> by lazy {
+        val here = setOf<Pref<*>>(appIcon, glassLevel, highRefresh, cacheMb, animatedBackground) + com.mouara.music.island.IslandPrefs.all + Eco.prefs
+        exportable.filterNot { it in here }
     }
 
     private val secrets: List<Pref<*>> by lazy {
@@ -201,7 +207,7 @@ object Prefs {
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
             lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen, lookVersion,
-        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone
+        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone + com.mouara.music.geng.GengPrefs.all + com.mouara.music.account.Saver.prefs + EcoMeter.prefs
     }
 
     lateinit var sp: SharedPreferences

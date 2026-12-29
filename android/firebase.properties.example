@@ -1,0 +1,11 @@
+# Accounts, saved libraries and gangs need a Firebase project of your own (the free Spark plan is enough).
+# Copy this file to firebase.properties and fill it in. Without it Mouara builds and plays music, only without accounts.
+# 1. Authentication: turn on Email/Password (and Google, if you want its button).
+# 2. Realtime Database: create it in locked mode, then publish firebase/database.rules.json. Never use test mode.
+# 3. Project settings: add an Android app with your package name.
+apiKey=
+appId=
+projectId=
+databaseUrl=
+# Web client ID of the Google provider; empty = no Google button.
+webClient=

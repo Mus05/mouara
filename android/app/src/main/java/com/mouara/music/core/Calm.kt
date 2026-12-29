@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.MotionDurationScale
@@ -24,10 +25,14 @@ object Pace : MotionDurationScale {
     fun install() = WindowRecomposerPolicy.setFactory { root -> root.createLifecycleAwareWindowRecomposer(Pace) }
 }
 
-/** The phone's battery and its "remove animations", for [Fx.calm] and desk mode. */
+/** The phone's battery, screen and "remove animations", for [Fx.calm], [Eco] and desk mode. */
 object Phone {
     val battery = MutableStateFlow(-1)
     val charging = MutableStateFlow(false)
+    /** Android's own battery saver. */
+    val saver = MutableStateFlow(false)
+    /** Somebody may be looking. */
+    val screen = MutableStateFlow(true)
     private val still = MutableStateFlow(false)
 
     fun watch(ctx: Context) {
@@ -35,8 +40,24 @@ object Phone {
         val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { i?.let(::battery) } }
         // A sticky broadcast: the present state comes back at once.
         runCatching { ctx.registerReceiver(r, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()?.let(::battery)
+        val power = ctx.getSystemService(PowerManager::class.java)
+        saver.value = power?.isPowerSaveMode == true; screen.value = power?.isInteractive != false
+        val q = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                when (i?.action) {
+                    Intent.ACTION_SCREEN_ON -> screen.value = true
+                    Intent.ACTION_SCREEN_OFF -> screen.value = false
+                    PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> saver.value = power?.isPowerSaveMode == true
+                }
+            }
+        }
+        runCatching { ctx.registerReceiver(q, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }) }
         App.scope.launch {
-            combine(battery, charging, Fx.ecoBattery.flow, still) { b, c, eco, s -> s || (eco && !c && b in 0..LOW) }.collect { Fx.calm.value = it }
+            combine(Eco.mode.flow, Eco.below.flow, battery, charging, saver) { m, l, b, c, s -> Eco.decide(m, l, b, c, s) }.collect { Eco.on.value = it }
+        }
+        App.scope.launch { combine(Eco.resting(Fx.ecoBattery), still) { e, s -> e || s }.collect { Fx.calm.value = it } }
+        App.scope.launch {
+            combine(battery, charging, com.mouara.music.playback.NowPlaying.playing, Eco.on) { b, c, p, e -> EcoMeter.feed(b, c, p, e, android.os.SystemClock.elapsedRealtime()) }.collect { }
         }
     }
 
@@ -51,6 +72,4 @@ object Phone {
         if (level >= 0 && scale > 0) battery.value = level * 100 / scale
         charging.value = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
     }
-
-    private const val LOW = 15
 }

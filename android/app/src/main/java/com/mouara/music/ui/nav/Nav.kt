@@ -14,6 +14,16 @@ sealed interface Route {
     data object Explore : Route
     data object Radio : Route
     data object Library : Route
+    data object Geng : Route
+    data object GengMe : Route
+    data class GengChat(val place: com.mouara.music.geng.Place, val title: String) : Route
+    data class GengFriend(val gang: String, val id: String) : Route
+    /** A playlist of a friend, or of the whole gang when [user] is empty. */
+    data class GengList(val gang: String, val user: String, val id: String, val name: String) : Route
+    data class GengChart(val gang: String) : Route
+    data object Account : Route
+    data object SignIn : Route
+    data object Privacy : Route
     data object Search : Route
     data class AlbumPage(val id: String, val seed: Album? = null) : Route
     data class ArtistPage(val id: String, val seed: Artist? = null) : Route
@@ -39,7 +49,7 @@ sealed interface Route {
     data class RemoteControl(val link: String) : Route
 }
 
-enum class Tab(val root: Route) { Home(Route.Home), Explore(Route.Explore), Radio(Route.Radio), Library(Route.Library), Search(Route.Search) }
+enum class Tab(val root: Route) { Home(Route.Home), Explore(Route.Explore), Geng(Route.Geng), Radio(Route.Radio), Library(Route.Library), Search(Route.Search) }
 
 /** Per-tab back stacks, like Apple Music: each tab remembers where you were. */
 object Nav {

@@ -77,6 +77,9 @@ data class LibraryData(
     val blockedArtists: List<String> = emptyList(),
     /** Keys ("album:…", "playlist:…", "artist:…") kept at the top of the library. */
     val pins: List<String> = emptyList(),
+    // 4.0
+    /** Downloaded on another phone of the same account, so they can be fetched here too. */
+    val elsewhere: List<Song> = emptyList(),
 )
 
 /** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
@@ -135,6 +138,8 @@ object Library {
     fun saveSoon() { saveJob?.cancel(); saveJob = scope.launch { saveNow() } }
 
     fun replaceAll(d: LibraryData) = change { d }
+    /** Brings in what an account knows. [block] may run more than once, when something changes at the same moment. */
+    fun adopt(block: (LibraryData) -> LibraryData) = change(block)
 
     // ---------------------------------------------------------------- likes
     fun isLiked(id: String) = data.value.likedAt.containsKey(id)
@@ -285,8 +290,9 @@ object Library {
 
     fun clearIdentified() = change { it.copy(identified = emptyList()) }
     fun markDownloaded(song: Song, done: Boolean) = change { d ->
-        if (done) d.copy(downloads = (listOf(song) + d.downloads).distinctBy { it.id })
-        else d.copy(downloads = d.downloads.filterNot { it.id == song.id })
+        val other = d.elsewhere.filterNot { it.id == song.id }
+        if (done) d.copy(downloads = (listOf(song) + d.downloads).distinctBy { it.id }, elsewhere = other)
+        else d.copy(downloads = d.downloads.filterNot { it.id == song.id }, elsewhere = other)
     }
     fun isDownloaded(id: String) = data.value.downloads.any { it.id == id }
 }

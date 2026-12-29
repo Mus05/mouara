@@ -171,7 +171,7 @@ private val BarGap = 10.dp
 /** How far the small player comes down, which is also how much lower things may rest on the folded bar. */
 private val Drop = 66.dp
 
-private val tabs = listOf(Tab.Home, Tab.Explore, Tab.Radio, Tab.Library)
+private val tabs = listOf(Tab.Home, Tab.Explore, Tab.Geng, Tab.Radio, Tab.Library)
 
 /** For buttons floating just above the bar: they come down and go up together with the small player. */
 @Composable

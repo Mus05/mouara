@@ -7,6 +7,9 @@ object Loop {
     val a = MutableStateFlow<Long?>(null)
     val b = MutableStateFlow<Long?>(null)
 
+    /** Both marks are set. */
+    val on: Boolean get() = a.value != null && b.value != null
+
     /** Sets A, then B, then clears. */
     fun mark(at: Long = NowPlaying.position.value) {
         val from = a.value

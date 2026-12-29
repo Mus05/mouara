@@ -32,6 +32,7 @@ class App : Application(), ImageLoaderFactory {
         Streams.log = { tag, msg -> if (BuildConfig.DEBUG) android.util.Log.d("Mouara/$tag", msg) }
         applyLocale()
         restoreAccount()
+        com.mouara.music.account.Account.start(this)
     }
 
     fun applyLocale() {

@@ -68,13 +68,13 @@ abstract class LookTest {
     }
     private fun file(i: Int): String {
         val f = File(shots, "look-covers/c${i % 8}.png")
-        if (!f.exists()) { f.parentFile!!.mkdirs(); val t = File.createTempFile("c", ".png", f.parentFile); t.outputStream().use { cover(i % 8).compress(Bitmap.CompressFormat.PNG, 100, it) }; t.renameTo(f) }
+        if (!f.exists()) { f.parentFile!!.mkdirs(); val t = File.createTempFile("cover", ".png", f.parentFile); t.outputStream().use { cover(i % 8).compress(Bitmap.CompressFormat.PNG, 100, it) }; t.renameTo(f) }
         return f.toURI().toString()
     }
     private val names = listOf("Langit Malam di Lebuh Raya", "Penjaga Hati", "Seribu Tahun Lagi", "Hujan di Tepi Jendela", "Rindu", "Sampai Pagi", "Bulan Separuh", "Ombak Terakhir")
     private val bands = listOf("Mouara Band", "Nadia Rahman", "Kota Senja", "Akar & Angin")
     private fun song(i: Int) = Song("d$i", names[i % 8], listOf(ArtistRef(bands[i % 4])), thumbnail = file(i), durationSec = 190 + i * 7)
-    private val songs = (0..15).map { song(it) }
+    protected val songs = (0..15).map { song(it) }
 
     @Before fun state() {
         rule.mainClock.autoAdvance = false

@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
 
 /** Shared layout for album / playlist pages: centred artwork, titles, play & shuffle, tracks. */
 @Composable
-private fun CollectionScreen(
+internal fun CollectionScreen(
     title: String,
     art: String?,
     line1: String?,

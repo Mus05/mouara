@@ -76,6 +76,7 @@ fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.Home -> if (selected) R.drawable.io_home else R.drawable.io_home_outline
     Tab.Explore -> if (selected) R.drawable.io_grid else R.drawable.io_grid_outline
     Tab.Radio -> if (selected) R.drawable.io_radio else R.drawable.io_radio_outline
+    Tab.Geng -> if (selected) R.drawable.io_people else R.drawable.io_people_outline
     Tab.Library -> if (selected) R.drawable.io_library else R.drawable.io_library_outline
     Tab.Search -> R.drawable.io_search
 }
@@ -84,6 +85,7 @@ fun tabLabel(t: Tab) = when (t) {
     Tab.Home -> tr("Utama", "Home")
     Tab.Explore -> tr("Teroka", "Explore")
     Tab.Radio -> "Radio"
+    Tab.Geng -> "Geng"
     Tab.Library -> tr("Pustaka", "Library")
     Tab.Search -> tr("Cari", "Search")
 }

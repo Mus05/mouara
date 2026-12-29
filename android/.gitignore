@@ -4,3 +4,5 @@ build/
 local.properties
 keystore/
 *.apk
+firebase.properties
+google-services.json

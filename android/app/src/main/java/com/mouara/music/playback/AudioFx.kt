@@ -207,6 +207,7 @@ object AudioFx {
             space = Prefs.fxSpace.value, spaceAmount = pct(Prefs.fxSpaceAmount.value), orbit = pct(Prefs.fxOrbit.value), night = pct(Prefs.fxNight.value),
             headphones = when (Prefs.fxOutput.value) { "head" -> true; "speaker" -> false; else -> headphones.value },
         )
+        ChipSound.recheck()
     }
 
     fun setEnabled(on: Boolean) { load(); Prefs.eqEnabled.value = on; apply() }

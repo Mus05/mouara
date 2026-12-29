@@ -99,6 +99,15 @@ fun SettingsScreen() {
     LargeTitleScreen(tr("Tetapan", "Settings"), actions = {}) {
         item(key = "find") { SettingsSearch(query) { query = it } }
         if (query.trim().length >= 2) { item(key = "hits") { SettingsHits(query) }; return@LargeTitleScreen }
+        item(key = "mouara") {
+            val st by com.mouara.music.account.Account.state.collectAsState(); val me by com.mouara.music.geng.GengPrefs.name.flow.collectAsState()
+            val inside = st == com.mouara.music.account.Account.State.In
+            SGroup {
+                SRow(R.drawable.ic_circle_user, if (inside) me.ifBlank { tr("Akaun Mouara", "Mouara account") } else tr("Akaun Mouara", "Mouara account"), if (inside) com.mouara.music.ui.account.savedLine() else tr("Log masuk untuk simpan semua lagu dan tetapan", "Sign in to keep all your songs and settings"), divider = false) {
+                    Nav.push(if (st == com.mouara.music.account.Account.State.SignedOut) Route.SignIn else Route.Account)
+                }
+            }
+        }
         item(key = "account") {
             SGroup {
                 Row(
@@ -176,6 +185,7 @@ fun SettingsScreen() {
                 SRow(R.drawable.ic_palette, tr("Rupa", "Appearance"), tr("Tema, warna, ikon, pemain", "Theme, colours, icons, player")) { Nav.push(Route.SettingsPage("appearance")) }
                 SRow(R.drawable.ic_sparkles, tr("Kesan & animasi", "Effects & animation"), tr("Tahap kesan, visualiser, getaran, pembukaan", "Effect level, visualiser, vibration, opening")) { Nav.push(Route.SettingsPage("effects")) }
                 SRow(R.drawable.ic_gauge, tr("Prestasi", "Performance"), tr("Kesan, gerakan, ujian telefon", "Effects, motion, phone test")) { Nav.push(Route.SettingsPage("performance")) }
+                SRow(R.drawable.ic_leaf, tr("Bateri", "Battery"), batteryLine()) { Nav.push(Route.SettingsPage("battery")) }
                 SRow(R.drawable.ic_message_square_text, tr("Lirik", "Lyrics"), tr("Sumber, rupa, terjemahan", "Sources, look, translation")) { Nav.push(Route.SettingsPage("lyrics")) }
                 SRow(R.drawable.ic_smartphone, "Dynamic Island", tr("Pil muzik di atas skrin, kembang jadi kad", "A music pill at the top of the screen that opens into a card")) { Nav.push(Route.SettingsPage("island")) }
                 SRow(R.drawable.ic_steering_wheel, tr("Mod memandu", "Driving mode"), tr("Skrin kereta, Google Maps, butang terapung", "Car screen, Google Maps, floating buttons")) { Nav.push(Route.SettingsPage("drive")) }
@@ -211,6 +221,8 @@ fun SettingsPage(page: String) {
         "blocked" -> BlockedScreen()
         "desk" -> DeskSettings()
         "performance" -> PerformanceSettings()
+        "battery" -> BatteryScreen()
+        "mouara" -> com.mouara.music.ui.account.AccountScreen()
         "lyrics" -> LyricsSettings()
         "widgets" -> WidgetSettings()
         "island" -> com.mouara.music.island.IslandSettingsScreen()
@@ -259,7 +271,7 @@ private fun GeneralSettings() {
                 }
                 SChoice(R.drawable.ic_globe, tr("Rantau kandungan", "Content region"), Prefs.region, regions) { App.instance.applyLocale(); PageCache.clear() }
                 SChoice(R.drawable.ic_house, tr("Tab mula", "Start tab"), Prefs.startTab,
-                    listOf("home" to tr("Utama", "Home"), "explore" to tr("Teroka", "Explore"), "radio" to "Radio", "library" to tr("Pustaka", "Library")), divider = false)
+                    listOf("home" to tr("Utama", "Home"), "explore" to tr("Teroka", "Explore"), "geng" to "Geng", "radio" to "Radio", "library" to tr("Pustaka", "Library")), divider = false)
             }
             SLabel(tr("Penapis kandungan", "Content filters"))
             SGroup {
@@ -639,6 +651,7 @@ private fun AboutSettings() {
                 SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
                 SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
                 SRow(R.drawable.ic_sparkles, tr("Apa yang baharu", "What's new"), tr("Versi ", "Version ") + BuildConfig.VERSION_NAME) { newsSheet() }
+                SRow(R.drawable.ic_shield, tr("Privasi", "Privacy")) { Nav.push(Route.Privacy) }
                 SRow(R.drawable.ic_scroll_text, tr("Lesen sumber terbuka", "Open-source licences")) { Nav.push(Route.SettingsPage("licenses")) }
                 SRow(R.drawable.ic_octagon_exclamation_point, tr("Kongsi log ranap", "Share crash log"), if (CrashLog.read().isBlank()) tr("Tiada", "None") else null, divider = false) {
                     val log = CrashLog.read()
@@ -721,6 +734,7 @@ object Licenses {
         Lib("Ionicons", "Ionic", "MIT", "ionic.io/ionicons", "Ionicons-MIT.txt"),
         Lib("Plus Jakarta Sans, Inter, Nunito, Arimo, Albert Sans, Nunito Sans, Jost, Figtree, Newsreader, Bricolage Grotesque, Gelasio, Playfair Display, Space Grotesk, Rubik, DM Sans, JetBrains Mono, Caveat", "Google Fonts designers", "SIL OFL 1.1", "fonts.google.com", "OFL-1.1.txt"),
         Lib("Jetpack Compose, Media3, AndroidX", "Google", "Apache-2.0", "developer.android.com/jetpack", "Backdrop-Apache-2.0.txt"),
+        Lib("Firebase Android SDK", "Google", "Apache-2.0", "github.com/firebase/firebase-android-sdk", "Backdrop-Apache-2.0.txt"),
         Lib("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "Apache-2.0", "kotlinlang.org", "Backdrop-Apache-2.0.txt"),
         Lib("Ktor", "JetBrains", "Apache-2.0", "ktor.io", "Backdrop-Apache-2.0.txt"),
         Lib("OkHttp", "Square", "Apache-2.0", "square.github.io/okhttp", "Backdrop-Apache-2.0.txt"),

@@ -85,6 +85,8 @@ object SettingsIndex {
         Entry(tr("Tahap kesan", "Effect level"), "effects", "premium asal original"), Entry("Visualiser", "effects", "cincin ring bar"), Entry(tr("Kelajuan animasi", "Animation speed"), "effects"), Entry(tr("Garis masa beralun", "Wavy time line"), "effects"), Entry(tr("Zarah cahaya", "Floating light"), "effects"), Entry(tr("Latar Utama", "Home background"), "effects", "aurora bintang stars"),
         Entry(tr("Bunyi sentuhan", "Touch sounds"), "effects"), Entry(tr("Pembukaan", "Opening"), "effects", "splash intro"), Entry(tr("Kaca cecair", "Liquid glass"), "performance", "kekuatan"), Entry(tr("Kadar segar semula tinggi", "High refresh rate"), "performance", "120hz"), Entry(tr("Uji telefon ini", "Test this phone"), "performance"),
         Entry(tr("Sumber lirik", "Lyrics sources"), "lyrics"), Entry(tr("Saiz teks lirik", "Lyrics text size"), "lyrics"), Entry(tr("Terjemah lirik", "Translate lyrics"), "lyrics"), Entry(tr("Anjakan masa lirik", "Lyrics timing"), "lyrics"), Entry(tr("Warna dan gerakan lirik", "Lyrics colour and motion"), "lyrics"),
+        Entry(tr("Bateri", "Battery"), "battery", "jimat saver power kuasa 60 hz"), Entry(tr("Had bateri telefon", "Your phone's battery limits"), "battery", "latar background"),
+        Entry(tr("Akaun Mouara", "Mouara account"), "mouara", "login log masuk awan cloud simpan save sync segerak kata laluan password"),
         Entry("Dynamic Island", "island"), Entry(tr("Mod memandu", "Driving mode"), "drive", "maps kereta"), Entry("Widget", "widgets"), Entry(tr("Mod meja", "Desk mode"), "desk", "jam clock"),
         Entry(tr("Jimat data", "Data saver"), "data"), Entry(tr("Muat turun", "Downloads"), "data", "wifi offline"), Entry(tr("Cache lagu", "Song cache"), "data", "storan storage"), Entry(tr("Sandaran", "Backup"), "data", "pulih restore export import"), Entry(tr("Set semula tetapan", "Reset settings"), "data"),
         Entry(tr("Akaun YouTube Music dan Spotify", "YouTube Music and Spotify accounts"), "account", "login log masuk"), Entry(tr("Kemas kini", "Updates"), "about", "versi version"), Entry(tr("Apa yang baharu", "What's new"), "about"), Entry(tr("Lesen", "Licences"), "licenses"),
@@ -93,7 +95,7 @@ object SettingsIndex {
     fun find(q: String): List<Entry> { val t = q.trim(); return if (t.length < 2) emptyList() else all().filter { e -> t.split(' ').all { w -> e.name.contains(w, true) || e.more.contains(w, true) } } }
     fun pageName(p: String) = when (p) {
         "general" -> tr("Umum", "General"); "playback" -> tr("Main balik", "Playback"); "appearance" -> tr("Rupa", "Appearance"); "effects" -> tr("Kesan & animasi", "Effects & animation"); "performance" -> tr("Prestasi", "Performance"); "lyrics" -> tr("Lirik", "Lyrics")
-        "data" -> "Data"; "about" -> tr("Tentang", "About"); "desk" -> tr("Mod meja", "Desk mode"); "drive" -> tr("Mod memandu", "Driving mode"); "account" -> tr("Akaun", "Account"); "island" -> "Dynamic Island"; "blocked" -> tr("Umum", "General"); else -> "Widget"
+        "battery" -> tr("Bateri", "Battery"); "mouara" -> tr("Akaun Mouara", "Mouara account"); "data" -> "Data"; "about" -> tr("Tentang", "About"); "desk" -> tr("Mod meja", "Desk mode"); "drive" -> tr("Mod memandu", "Driving mode"); "account" -> tr("Akaun", "Account"); "island" -> "Dynamic Island"; "blocked" -> tr("Umum", "General"); else -> "Widget"
     }
 }
 
@@ -219,21 +221,18 @@ fun homePartsSheet() = Overlay.sheet { _ ->
 
 /** Shown once after an update, and from About. */
 fun newsSheet() = Overlay.sheet { dismiss ->
-    SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("200 perubahan. Rupa asal kekal.", "200 changes. The original look stays."))
+    val inside = com.mouara.music.account.Account.state.value != com.mouara.music.account.Account.State.SignedOut
+    SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("Rupa asal kekal.", "The original look stays."))
     listOf(
-        Triple(R.drawable.ic_sparkles, tr("Kesan & animasi", "Effects & animation"), tr("Tiga tahap: Asal 3.2, Premium, Maksimum", "Three levels: Original 3.2, Premium, Maximum")),
-        Triple(R.drawable.ic_hand, tr("Pemain ikut jari", "The player follows you"), tr("Leret cover, ketuk dua kali untuk suka, tahan untuk cover penuh", "Swipe the cover, double-tap to like, hold for the whole cover")),
-        Triple(R.drawable.ic_repeat, tr("Ulang A-B dan penanda masa", "A-B repeat and moments"), tr("Dalam menu tiga titik pemain", "In the player's three-dot menu")),
-        Triple(R.drawable.ic_list_music, tr("Barisan yang boleh dibatalkan", "A queue with undo"), tr("Simpan jadi playlist, kocok baki, buang yang berulang", "Save it, shuffle the rest, remove repeats")),
-        Triple(R.drawable.ic_search, tr("Cari dan susun di mana-mana", "Search and sort anywhere"), tr("Dalam senarai, pustaka dan Tetapan, juga dengan suara", "In lists, the library and Settings, by voice too")),
-        Triple(R.drawable.ic_download, tr("Muat turun yang jelas", "Clear downloads"), tr("Lihat kemajuan, batal, padam, atau tunggu Wi-Fi", "See progress, stop, delete, or wait for Wi-Fi")),
-        Triple(R.drawable.ic_chart_column, tr("Statistik dengan graf", "Statistics with charts"), tr("Seminggu, waktu kegemaran dan album teratas", "Your week, your hours and top albums")),
+        Triple(R.drawable.ic_cloud_upload, tr("Akaun Mouara", "Mouara account"), tr("Lagu, playlist, sejarah dan tetapan disimpan, dan ikut kau ke telefon baharu", "Songs, playlists, history and settings are kept, and follow you to a new phone")),
+        Triple(R.drawable.ic_users, "Geng", tr("Berbual dan dengar lagu bersama kawan pada saat yang sama", "Talk and listen with your friends at the very same moment")),
+        Triple(R.drawable.ic_leaf, tr("Mod jimat bateri", "Battery saving"), tr("Automatik bila bateri rendah. Pilih apa yang berehat dalam Tetapan, Bateri", "Automatic when the battery is low. Choose what rests in Settings, Battery")),
     ).forEach { (icon, a, b) -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(M.c.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = M.c.accent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(a, style = M.t.headline, color = M.c.text); Text(b, style = M.t.subhead, color = M.c.text2) }
     } }
     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentButton(tr("Lihat kesan", "See the effects"), null, { dismiss(); Nav.playerOpen = false; Nav.push(Route.SettingsPage("effects")) }, Modifier.weight(1f), filled = false)
-        AccentButton(tr("Okey", "OK"), null, { dismiss() }, Modifier.weight(1f))
+        AccentButton(tr("Okey", "OK"), null, { dismiss() }, Modifier.weight(1f), filled = inside)
+        if (!inside) AccentButton(tr("Log masuk", "Sign in"), null, { dismiss(); Nav.playerOpen = false; Nav.push(Route.SignIn) }, Modifier.weight(1f))
     }
 }
