@@ -1,55 +1,55 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "3.3",
-    "versionCode": 24,
-    "date": "2026-12-28",
-    "size": 18090139,
-    "url": "https://github.com/Mus05/mouara/releases/download/v3.3/Mouara-3.3.apk",
-    "sha256": "16be4fffc229212620f72c96f06f06b02aff34d1c9e8a0cf4e0b406ac4324ad1",
+    "version": "4.0",
+    "versionCode": 26,
+    "date": "2026-12-30",
+    "size": 21672310,
+    "url": "https://github.com/Mus05/mouara/releases/download/v4.0/Mouara-4.0.apk",
+    "sha256": "b94b94dc50c6ea1f943a3f6257d15af57c62f25b12034555030a4bf91bb857a0",
     "notes": {
       "ms": [
-        "200 perubahan di atas rupa asal yang sama",
-        "Kesan & animasi dengan tiga tahap: Asal 3.2, Premium, Maksimum",
-        "Leret cover ikut jari, ketuk dua kali untuk suka, ulang A-B dan penanda masa",
-        "Cari, susun dan pilih banyak lagu; barisan dengan butang Batal",
-        "Muat turun boleh dilihat, dihentikan dan dipadam",
-        "Statistik dengan graf, mod meja baharu, pintasan pada ikon app",
-        "Dibaiki: ralat main balik kini dipaparkan, dan menekan semula tab membawa balik ke atas"
+        "Akaun Mouara percuma: lagu, playlist, sejarah dan tetapan disimpan, dan ikut kau ke telefon baharu",
+        "Geng: berbual dan dengar lagu bersama kawan pada saat yang sama",
+        "Mod jimat bateri, automatik bila bateri rendah",
+        "Muat turun semula lagu dari telefon lain dengan satu sentuhan",
+        "Halaman Privasi: apa yang disimpan dan cara memadamnya",
+        "Tanpa akaun, semuanya berfungsi seperti biasa. Rupa asal kekal"
       ],
       "en": [
-        "200 changes on top of the same original look",
-        "Effects & animation in three levels: Original 3.2, Premium, Maximum",
-        "Covers follow your finger, double-tap to like, A-B repeat and marked moments",
-        "Search, sort and select many songs; a queue with Undo",
-        "See, stop and delete downloads",
-        "Statistics with charts, a new desk clock, shortcuts on the app icon",
-        "Fixed: playback errors are now shown, and tapping the open tab goes back to the top"
+        "A free Mouara account: songs, playlists, history and settings are kept, and follow you to a new phone",
+        "Gangs: talk and listen with your friends at the very same moment",
+        "Battery saving, automatic when the battery is low",
+        "Fetch the songs you downloaded on another phone with one tap",
+        "A Privacy page: what is kept and how to delete it",
+        "Without an account everything works as before. The original look stays"
       ]
     }
   },
   "windows": {
-    "version": "2.2.3",
-    "date": "2026-12-25",
-    "size": 82739712,
-    "url": "https://github.com/Mus05/mouara/releases/download/pc-v2.2.3/Mouara-2.2.3.exe",
-    "sha256": "3c4e18e5fb9d6104382b61a9b1c6510cf8c4f7d86f7ec5d95bde8efebfff4256",
+    "version": "3.3",
+    "date": "2026-12-30",
+    "size": 83612160,
+    "url": "https://github.com/Mus05/mouara/releases/download/pc-v3.3/Mouara-3.3.exe",
+    "sha256": "b7db8cde7d5ce4f827a0d3d6f809ea42d496ddec77c8bebb2c5a0af643110492",
     "notes": {
       "ms": [
-        "Dibaiki: lagu tak lagi tersangkut dan melangkau selepas lebih kurang seminit",
-        "Setaraf dengan Mouara Android 2.2.1",
-        "Studio Bunyi: equalizer 10 jalur dan 14 suasana",
-        "Video muzik dalam tetingkap sendiri",
-        "Telefon dan PC boleh saling mengawal melalui Wi-Fi",
-        "Update terus dari dalam app"
+        "Setaraf dengan Mouara Android 3.3, rupa asal kekal",
+        "Kesan & animasi dengan tiga tahap: Asal, Premium, Maksimum",
+        "Tempo dan pic: laju atau perlahan tanpa ubah suara",
+        "Ulang A-B, penanda masa, jeda lembut, dan barisan dengan butang Batal",
+        "Cari, susun dan pilih banyak lagu; muat turun boleh dilihat dan dihentikan",
+        "Statistik dengan graf, jam analog, sandaran automatik mingguan",
+        "Dibaiki: ralat main balik kini dipaparkan, dan mengosongkan cache tak lagi memadam muat turun"
       ],
       "en": [
-        "Fixed: songs no longer stop and skip after about a minute",
-        "On par with Mouara for Android 2.2.1",
-        "Sound studio: a 10-band equalizer and 14 scenes",
-        "Music videos in a window of their own",
-        "Phone and PC can control each other over Wi-Fi",
-        "Updates from inside the app"
+        "On par with Mouara for Android 3.3, the original look stays",
+        "Effects & animation in three levels: Original, Premium, Maximum",
+        "Tempo and pitch: faster or slower without changing the voice",
+        "A-B repeat, marked moments, soft pause, and a queue with Undo",
+        "Search, sort and select many songs; see and stop downloads",
+        "Statistics with charts, an analogue clock, automatic weekly backups",
+        "Fixed: playback errors are now shown, and clearing the cache no longer deletes downloads"
       ]
     }
   },
