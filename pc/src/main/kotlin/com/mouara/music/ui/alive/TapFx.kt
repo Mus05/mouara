@@ -111,7 +111,7 @@ private fun FlightView(f: TapFx.Flight) {
     val bits = remember(f) { Random(f.seed).let { r -> List(14) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), r.nextFloat()) } } }
     LaunchedEffect(f) {
         f.t.animateTo(0.88f, tween(860, easing = LinearEasing))
-        scope.launch { Chrome.kick.snapTo(-0.06f); Chrome.kick.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 260f)) }
+        Chrome.nudge(scope, -0.06f, 0.28f, 260f)
         f.t.animateTo(1f, tween(260, easing = LinearEasing))
         TapFx.flights.remove(f)
     }

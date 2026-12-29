@@ -1,13 +1,7 @@
 package com.mouara.music.ui.player
 
 import com.mouara.music.ui.Build
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,7 +51,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
 import com.mouara.music.R
+import com.mouara.music.core.Fx
+import com.mouara.music.core.Haptic
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.ui.alive.PlayPauseIcon
+import com.mouara.music.ui.alive.RollTime
+import com.mouara.music.ui.alive.SlideIn
+import com.mouara.music.ui.alive.Spinner
+import com.mouara.music.ui.alive.bassGlow
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import kotlinx.coroutines.launch
 import com.mouara.music.core.formatTime
 import com.mouara.music.core.tr
 import com.mouara.music.playback.NowPlaying
@@ -70,12 +79,16 @@ import kotlin.math.sin
 /** Slow, flowing gradient made from the artwork's colours (the "river" behind the player). */
 @Composable
 fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier, animate: Boolean = true, beat: () -> Float = { 0f }) {
-    val t = rememberInfiniteTransition(label = "flow")
-    val ph by if (animate) t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Restart), label = "p")
+    val speed = Fx.bgSpeed.now()
+    val ph by if (animate && speed > 0) com.mouara.music.ui.alive.drifting(0f, (2 * Math.PI).toFloat(), 26_000 * 100 / speed)
     else remember { mutableFloatStateOf(0.8f) }
-    val cols = (colors.ifEmpty { listOf(0xFF6D5BD0.toInt()) } + colors).take(4).map { Color(it) }
+    val melt = Fx.on(Fx.melt)
+    val raw = (colors.ifEmpty { listOf(0xFF6D5BD0.toInt()) } + colors).let { l -> if (melt && l.size in 1..3) l + l + l else l }.take(4).map { Color(it) }
+    // Four fixed places, so every colour melts into the one that takes its place.
+    val cols = if (!melt) raw else raw.map { androidx.compose.animation.animateColorAsState(it, androidx.compose.animation.core.tween(1500), label = "flow").value }
+    val ground = if (!melt) base else androidx.compose.animation.animateColorAsState(base, androidx.compose.animation.core.tween(1500), label = "ground").value
     Canvas(modifier.fillMaxSize()) {
-        drawRect(base)
+        drawRect(ground)
         val w = size.width
         val h = size.height
         val r = maxOf(w, h) * (0.75f + 0.13f * beat()) // the colours breathe with the bass
@@ -100,6 +113,7 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
     val showCodec by Prefs.showCodec.flow.collectAsState()
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
+    val look = Fx.scrubStyle.now(); val total = Fx.timeTotal.now()
     val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val thick by animateDpAsState(if (dragging) 11.dp else 6.dp, label = "t")
     Column(modifier.fillMaxWidth()) {
@@ -113,17 +127,24 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
                         onDragStart = { o -> dragging = true; dragFrac = (o.x / size.width).coerceIn(0f, 1f) },
                         onDragEnd = { if (dur > 0) PlayerConn.seek((dragFrac * dur).toLong()); dragging = false },
                         onDragCancel = { dragging = false },
-                    ) { ch, _ -> dragFrac = (ch.position.x / size.width).coerceIn(0f, 1f) }
-                },
+                    ) { ch, _ ->
+                        val to = (ch.position.x / size.width).coerceIn(0f, 1f)
+                        if (notch(to) != notch(dragFrac) || (to != dragFrac && (to == 0f || to == 1f))) Haptic.tick()
+                        dragFrac = to
+                    }
+                }
+                .semantics { contentDescription = tr("Masa lagu", "Song time"); progressBarRangeInfo = ProgressBarRangeInfo(frac, 0f..1f); setProgress { v -> if (dur > 0) PlayerConn.seek((v * dur).toLong()); true } },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
+            if (look != "plain") FancyLine(look, frac, fg, dragging)
+            else Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
                 Box(Modifier.fillMaxWidth(frac).height(thick).background(fg.copy(alpha = if (dragging) 0.95f else 0.78f)))
             }
+            ScrubExtras(frac, dragging, dur, fg, thick)
         }
         if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val shown = if (dragging) (dragFrac * dur).toLong() else pos
-            Text(formatTime(shown), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f), modifier = Modifier.weight(1f))
+            RollTime(formatTime(shown), M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), fg.copy(alpha = 0.65f), Modifier.weight(1f), still = dragging)
             if (showCodec && badge.isNotBlank()) Row(
                 Modifier.clip(Capsule()).border(0.8.dp, fg.copy(alpha = 0.35f), Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,8 +153,9 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
                 Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.8f))
                 Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = fg.copy(alpha = 0.6f), modifier = Modifier.padding(start = 3.dp).size(12.dp))
             }
-            Text("-" + formatTime((dur - shown).coerceAtLeast(0)), style = M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), color = fg.copy(alpha = 0.65f),
-                modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            // Tapped, it changes between what is left and the whole length.
+            RollTime(if (total) formatTime(dur) else "-" + formatTime((dur - shown).coerceAtLeast(0)), M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), fg.copy(alpha = 0.65f),
+                Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { Fx.timeTotal.value = !Fx.timeTotal.value; Haptic.tick() } }, end = true, still = dragging)
         }
     }
 }
@@ -144,34 +166,36 @@ fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSide
     val buffering by NowPlaying.buffering.collectAsState()
     val shuffle by PlayerConn.shuffle.collectAsState()
     val repeat by PlayerConn.repeat.collectAsState()
+    val large = Fx.bigControls.now(); val jumps = Fx.jumpButtons.now()
+    val main = if (large) big * 1.18f else big
+    val tight = large || (jumps && showSideButtons)
+    val side = if (jumps && showSideButtons) 36.dp else if (large) 48.dp else 42.dp
+    val levels = LocalLevels.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.5f), active = shuffle, fg = fg) { PlayerConn.toggleShuffle() }
-        BigIcon(R.drawable.io_play_back, fg, big * 0.62f) { PlayerConn.prev() }
-        Box(Modifier.size(big).clip(CircleShape).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
-            if (buffering && !playing) androidx.compose.material3.CircularProgressIndicator(color = fg, strokeWidth = 3.dp, modifier = Modifier.size(big * 0.6f))
-            else Icon(
-                painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = fg,
-                modifier = Modifier.size(big * 0.78f).graphicsLayer { translationX = if (playing) 0f else 3f },
-            )
+        if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.5f), active = shuffle, fg = fg, label = tr("Rawak", "Shuffle"), spin = 180f, box = side) { PlayerConn.toggleShuffle() }
+        if (jumps) JumpButton(-1, fg)
+        SkipButton(R.drawable.io_play_back, tr("Lagu sebelum", "Previous song"), fg, main * 0.62f, -1, tight) { PlayerConn.prev() }
+        Box(Modifier.bassGlow(Fx.on(Fx.playGlow) && playing && levels != null, fg) { levels?.let { it.frame; it.beat } ?: 0f }.size(main).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
+            if (buffering && !playing) Spinner(fg, main * 0.6f, 3.dp)
+            else PlayPauseIcon(playing, fg, main * 0.78f, 3f)
         }
-        BigIcon(R.drawable.io_play_forward, fg, big * 0.62f) { PlayerConn.next() }
-        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.5f), active = repeat != 0, fg = fg) { PlayerConn.cycleRepeat() }
+        SkipButton(R.drawable.io_play_forward, tr("Lagu seterusnya", "Next song"), fg, main * 0.62f, 1, tight) { PlayerConn.next() }
+        if (jumps) JumpButton(1, fg)
+        if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.5f), active = repeat != 0, fg = fg, label = tr("Ulang", "Repeat"), spin = 360f, box = side) { PlayerConn.cycleRepeat() }
     }
 }
 
 @Composable
-private fun BigIcon(icon: Int, tint: Color, size: Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size * 1.5f).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size))
-    }
-}
-
-@Composable
-fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint, size: Dp = 22.dp, onClick: () -> Unit) {
+fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint, size: Dp = 22.dp, label: String? = null, spin: Float = 0f, box: Dp = 42.dp, onClick: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope(); val turn = remember { androidx.compose.animation.core.Animatable(0f) }
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(if (active) fg.copy(alpha = 0.14f) else Color.Transparent).pressable(onClick),
+        Modifier.size(box).clip(CircleShape).background(if (active) fg.copy(alpha = 0.14f) else Color.Transparent).pressable({
+            if (label != null) Haptic.tap()
+            if (spin != 0f && Fx.live(Fx.iconMorph)) scope.launch { turn.snapTo(-spin); turn.animateTo(0f, androidx.compose.animation.core.spring(0.72f, 180f)) }
+            onClick()
+        }),
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size)) }
+    ) { Icon(painterResource(icon), label, tint = tint, modifier = Modifier.size(size).graphicsLayer { if (spin == 180f) rotationX = turn.value else rotationZ = turn.value }) }
 }
 
 /** Mouara's own volume (the PC's master volume stays untouched). Scroll or drag to change. */
@@ -180,8 +204,11 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
     val vol by Prefs.volume.flow.collectAsState()
     var dragging by remember { mutableStateOf(false) }
     val thick by animateDpAsState(if (dragging) 10.dp else 6.dp, label = "v")
+    var before by remember { mutableFloatStateOf(0f) }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_volume), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).pressable({ PlayerConn.setVolume(0f) }))
+        VolumeIcon(vol, fg, vol <= 0.001f) {
+            if (vol > 0.001f) { before = vol; PlayerConn.setVolume(0f) } else PlayerConn.setVolume(before.takeIf { it > 0.001f } ?: 0.35f)
+        }
         BoxWithConstraints(
             Modifier.weight(1f).padding(horizontal = 12.dp).height(26.dp)
                 .pointerInput(Unit) {
@@ -208,7 +235,7 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
                 Box(Modifier.fillMaxWidth(vol.coerceIn(0f, 1f)).height(thick).background(fg.copy(alpha = 0.8f)))
             }
         }
-        Icon(painterResource(R.drawable.ic_volume_2), null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(20.dp).pressable({ PlayerConn.setVolume(1f) }))
+        Box(Modifier.pressable({ PlayerConn.setVolume(1f) })) { LoudIcon(vol, fg) }
     }
 }
 
@@ -217,19 +244,31 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
 fun LyricPreview(fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val lyrics by NowPlaying.lyrics.collectAsState()
     val line by NowPlaying.line.collectAsState()
-    val pos by com.mouara.music.playback.rememberPlaybackClock()
+    val clock = com.mouara.music.playback.rememberPlaybackClock()
     val l = lyrics ?: return
     if (!l.synced) return
-    val idx = line.coerceAtLeast(0)
+    SlideIn(line.coerceAtLeast(0), Fx.on(Fx.previewSlide)) { idx -> PreviewLine(l, idx, line >= 0, fg, clock, onClick, modifier) }
+}
+
+@Composable
+private fun PreviewLine(l: com.mouara.music.lyrics.Lyrics, idx: Int, on: Boolean, fg: Color, clock: androidx.compose.runtime.State<Long>, onClick: () -> Unit, modifier: Modifier) {
     val cur = l.lines.getOrNull(idx) ?: return
-    val words = com.mouara.music.lyrics.LyricsParser.wordsWithSpaces(cur)
+    val words = remember(cur) { com.mouara.music.lyrics.LyricsParser.wordsWithSpaces(cur) }
+    // How much is sung, in words or letters: the text is set anew only when that changes, not on every frame.
+    val sungPart by remember(cur, on) {
+        derivedStateOf {
+            val pos = clock.value
+            if (!on) 0
+            else if (words.isNotEmpty()) words.count { pos >= it.start }
+            else if (cur.end > cur.start) (cur.text.length * ((pos - cur.start).toFloat() / (cur.end - cur.start)).coerceIn(0f, 1f)).toInt() else 0
+        }
+    }
     val text = androidx.compose.ui.text.buildAnnotatedString {
-        if (words.isNotEmpty() && line >= 0) words.forEach { w ->
-            val sung = pos >= w.start
-            withStyle(androidx.compose.ui.text.SpanStyle(color = if (sung) fg else fg.copy(alpha = 0.45f))) { append(w.text) }
+        if (words.isNotEmpty() && on) {
+            val upTo = if (sungPart > 0) words.map { it.start }.sorted()[(sungPart - 1).coerceAtMost(words.size - 1)] else Long.MIN_VALUE
+            words.forEach { w -> withStyle(androidx.compose.ui.text.SpanStyle(color = if (w.start <= upTo) fg else fg.copy(alpha = 0.45f))) { append(w.text) } }
         } else {
-            val frac = if (line >= 0 && cur.end > cur.start) ((pos - cur.start).toFloat() / (cur.end - cur.start)).coerceIn(0f, 1f) else 0f
-            val cut = (cur.text.length * frac).toInt()
+            val cut = sungPart
             withStyle(androidx.compose.ui.text.SpanStyle(color = fg)) { append(cur.text.take(cut)) }
             withStyle(androidx.compose.ui.text.SpanStyle(color = fg.copy(alpha = 0.45f))) { append(cur.text.drop(cut)) }
         }
@@ -238,14 +277,4 @@ fun LyricPreview(fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) 
         Text(text, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(painterResource(R.drawable.ic_chevron_right), null, tint = fg.copy(alpha = 0.5f), modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
-}
-
-/** Sleep timer countdown chip. */
-@Composable
-fun SleepChip(fg: Color) {
-    val at by NowPlaying.sleepAt.collectAsState()
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(at) { while (at > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
-    if (at <= 0) return
-    Text("☾ " + formatTime(at - now), style = M.t.caption, color = fg.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp))
 }

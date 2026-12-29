@@ -213,7 +213,7 @@ fun SpotifyScreen() {
             }
             l == null -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = c.text3, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                    com.mouara.music.ui.alive.Spinner(c.text3, 28.dp, 2.5.dp)
                 }
             }
             else -> items(l, key = { it.uri }) { p ->

@@ -69,23 +69,45 @@ data class LibraryData(
     val local: List<Song> = emptyList(),
     val downloads: List<Song> = emptyList(),
     val stats: Stats = Stats(),
+    // 3.3
+    /** Song id → moments (ms) the listener marked. */
+    val marks: Map<String, List<Long>> = emptyMap(),
+    /** Never picked by radio, mixes or shuffled lists. */
+    val blocked: List<Song> = emptyList(),
+    val blockedArtists: List<String> = emptyList(),
+    /** Keys ("album:…", "playlist:…", "artist:…") kept at the top of the library. */
+    val pins: List<String> = emptyList(),
 )
 
 /** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
 object Library {
     private val _data = MutableStateFlow(LibraryData())
-    val data: StateFlow<LibraryData> get() = _data
+    val data: StateFlow<LibraryData> get() { ready(); return _data }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var file: File? = null
     private var saveJob: Job? = null
+    @Volatile private var loading: Thread? = null
+    /** What the file holds now. */
+    @Volatile private var saved: LibraryData? = null
 
+    /** Reads the file on a thread of its own while the app starts. Whoever needs the library first waits for it ([ready]). */
     fun init(dir: File = com.mouara.music.core.AppDirs.data) {
         val f = File(dir, "library.json")
         file = f
-        if (f.exists()) runCatching { _data.value = Net.json.decodeFromString(LibraryData.serializer(), f.readText()) }
+        if (!f.exists()) return
+        loading = Thread({
+            runCatching { Net.json.decodeFromString(LibraryData.serializer(), f.readText()) }.onSuccess { _data.value = it; saved = it }
+        }, "library").apply { start() }
+    }
+
+    private fun ready() {
+        val t = loading ?: return
+        t.join()
+        loading = null
     }
 
     private fun change(block: (LibraryData) -> LibraryData) {
+        ready()
         _data.update(block)
         saveJob?.cancel()
         saveJob = scope.launch {
@@ -94,19 +116,28 @@ object Library {
         }
     }
 
+    /** One at a time: two of them writing the same temporary file at once would spoil it. */
+    @Synchronized
     fun saveNow() {
         val f = file ?: return
+        ready()
+        val now = _data.value
+        if (now === saved) return
         runCatching {
             val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(Net.json.encodeToString(LibraryData.serializer(), _data.value))
+            tmp.writeText(Net.json.encodeToString(LibraryData.serializer(), now))
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            saved = now
         }
     }
+
+    /** The same without making the screen wait for it. */
+    fun saveSoon() { saveJob?.cancel(); saveJob = scope.launch { saveNow() } }
 
     fun replaceAll(d: LibraryData) = change { d }
 
     // ---------------------------------------------------------------- likes
-    fun isLiked(id: String) = _data.value.likedAt.containsKey(id)
+    fun isLiked(id: String) = data.value.likedAt.containsKey(id)
 
     fun toggleLike(song: Song): Boolean {
         val now = !isLiked(song.id)
@@ -114,6 +145,7 @@ object Library {
         if (!song.isLocal && Prefs.ytCookie.value.isNotBlank() && Prefs.ytPushLikes.value) {
             scope.launch { YouTube.like(song.id, now) }
         }
+        if (now) com.mouara.music.playback.Downloads.liked(song)
         return now
     }
 
@@ -133,19 +165,19 @@ object Library {
     }
 
     // ---------------------------------------------------------------- saved items
-    fun isAlbumSaved(id: String) = _data.value.albums.any { it.browseId == id }
+    fun isAlbumSaved(id: String) = data.value.albums.any { it.browseId == id }
     fun toggleAlbum(a: Album) = change { d ->
         if (d.albums.any { it.browseId == a.browseId }) d.copy(albums = d.albums.filterNot { it.browseId == a.browseId })
         else d.copy(albums = listOf(a) + d.albums)
     }
 
-    fun isArtistFollowed(id: String) = _data.value.artists.any { it.id == id }
+    fun isArtistFollowed(id: String) = data.value.artists.any { it.id == id }
     fun toggleArtist(a: Artist) = change { d ->
         if (d.artists.any { it.id == a.id }) d.copy(artists = d.artists.filterNot { it.id == a.id })
         else d.copy(artists = listOf(a) + d.artists)
     }
 
-    fun isPlaylistSaved(id: String) = _data.value.savedPlaylists.any { it.id == id }
+    fun isPlaylistSaved(id: String) = data.value.savedPlaylists.any { it.id == id }
     fun togglePlaylist(p: Playlist) = change { d ->
         if (d.savedPlaylists.any { it.id == p.id }) d.copy(savedPlaylists = d.savedPlaylists.filterNot { it.id == p.id })
         else d.copy(savedPlaylists = listOf(p) + d.savedPlaylists)
@@ -166,7 +198,7 @@ object Library {
         else d.copy(playlists = listOf(LocalPlaylist(name = name, songs = songs.distinctBy { it.id }, source = source, sourceRef = ref)) + d.playlists)
     }
 
-    fun playlist(id: String) = _data.value.playlists.firstOrNull { it.id == id }
+    fun playlist(id: String) = data.value.playlists.firstOrNull { it.id == id }
 
     fun addToPlaylist(id: String, songs: List<Song>) = change { d ->
         d.copy(playlists = d.playlists.map { p ->
@@ -183,6 +215,15 @@ object Library {
             if (p.id != id || from !in p.songs.indices || to !in p.songs.indices) p
             else p.copy(songs = p.songs.toMutableList().apply { add(to, removeAt(from)) })
         })
+    }
+
+    /** Removes songs that are in it twice, also as another upload of the same title. Returns how many went. */
+    fun dedupePlaylist(id: String): Int {
+        val p = playlist(id) ?: return 0
+        val once = p.songs.distinctBy { (it.title.lowercase().substringBefore(" (").trim() to it.artists.firstOrNull()?.name?.lowercase()) }
+        val gone = p.songs.size - once.size
+        if (gone > 0) change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(songs = once, updatedAt = System.currentTimeMillis()) else it }) }
+        return gone
     }
 
     fun renamePlaylist(id: String, name: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(name = name) else it }) }
@@ -212,10 +253,9 @@ object Library {
         }
     }
 
-    fun recentSongs(limit: Int = 50): List<Song> = _data.value.history.map { it.song }.distinctBy { it.id }.take(limit)
+    fun recentSongs(limit: Int = 50): List<Song> = data.value.history.asSequence().map { it.song }.distinctBy { it.id }.take(limit).toList()
+    fun removeHistory(e: PlayEvent) = change { d -> d.copy(history = d.history.filterNot { it.at == e.at && it.song.id == e.song.id }) }
     fun clearHistory() = change { it.copy(history = emptyList()) }
-
-    /** Streak of consecutive days (ending today or yesterday) with listening. */
 
     // ---------------------------------------------------------------- searches
     fun addSearch(q: String) {
@@ -229,10 +269,24 @@ object Library {
     fun setLocal(songs: List<Song>) = change { it.copy(local = songs) }
     fun addLocal(songs: List<Song>) = change { d -> d.copy(local = (d.local + songs).distinctBy { it.id }) }
     fun addIdentified(i: Identified) = change { d -> d.copy(identified = (listOf(i) + d.identified).take(200)) }
+    fun removeIdentified(i: Identified) = change { d -> d.copy(identified = d.identified.filterNot { it.at == i.at && it.title == i.title }) }
+
+    // ---------------------------------------------------------------- 3.3: moments, songs to leave out, pins
+    fun mark(id: String, at: Long) = change { d -> val l = d.marks[id].orEmpty(); if (l.any { Math.abs(it - at) < 900 }) d else d.copy(marks = d.marks + (id to (l + at).sorted().takeLast(20))) }
+    fun unmark(id: String, at: Long) = change { d -> val l = d.marks[id].orEmpty() - at; d.copy(marks = if (l.isEmpty()) d.marks - id else d.marks + (id to l)) }
+
+    fun isBlocked(s: Song): Boolean = data.value.let { d -> (d.blocked.isNotEmpty() && d.blocked.any { it.id == s.id }) || (d.blockedArtists.isNotEmpty() && s.artists.any { a -> d.blockedArtists.any { it.equals(a.name, true) } }) }
+    fun block(s: Song) = change { d -> d.copy(blocked = (listOf(s) + d.blocked).distinctBy { it.id }) }
+    fun unblock(s: Song) = change { d -> d.copy(blocked = d.blocked.filterNot { it.id == s.id }) }
+    fun blockArtist(name: String) = change { d -> d.copy(blockedArtists = (listOf(name) + d.blockedArtists).distinct()) }
+    fun unblockArtist(name: String) = change { d -> d.copy(blockedArtists = d.blockedArtists - name) }
+
+    fun togglePin(key: String) = change { d -> d.copy(pins = if (key in d.pins) d.pins - key else listOf(key) + d.pins) }
+
     fun clearIdentified() = change { it.copy(identified = emptyList()) }
     fun markDownloaded(song: Song, done: Boolean) = change { d ->
         if (done) d.copy(downloads = (listOf(song) + d.downloads).distinctBy { it.id })
         else d.copy(downloads = d.downloads.filterNot { it.id == song.id })
     }
-    fun isDownloaded(id: String) = _data.value.downloads.any { it.id == id }
+    fun isDownloaded(id: String) = data.value.downloads.any { it.id == id }
 }

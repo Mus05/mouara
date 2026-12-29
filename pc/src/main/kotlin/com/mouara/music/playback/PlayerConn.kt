@@ -1,6 +1,7 @@
 package com.mouara.music.playback
 
 import com.mouara.music.core.AppDirs
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Net
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
@@ -37,8 +38,11 @@ object Quality {
     val keys = listOf("max", "best", "saver")
 
     fun pref() = Prefs.quality
+    /** On the phone: mobile data. Here the listener says so, with "Data saver". */
+    fun metered(): Boolean = Fx.dataSaver.value
+    fun online(): Boolean = com.mouara.music.core.Phone.online.value
     private fun of(key: String) = when (key) { "max" -> StreamQuality.Max; "saver" -> StreamQuality.DataSaver; else -> StreamQuality.Best }
-    fun current(): StreamQuality = of(Prefs.quality.value)
+    fun current(): StreamQuality = if (Fx.dataSaver.value) StreamQuality.DataSaver else of(Prefs.quality.value)
     fun forDownload(): StreamQuality = of(Prefs.qualityDownload.value)
 
     /** The stream for [id]; if YouTube hands out a format that is not Opus, the next quality that is. */
@@ -108,6 +112,8 @@ object PlayerConn : AudioEngine.Listener {
     fun init() {
         AudioFx.load()
         scope.launch { Prefs.fadeSecs.flow.collect { engine.fadeSecs = it } }
+        // The video window has a clock of its own, so with it the music runs at its normal pace.
+        scope.launch { kotlinx.coroutines.flow.combine(Prefs.speed.flow, Prefs.pitch.flow, VideoMode.state) { s, p, v -> if (v == VideoMode.State.On) 1f to 1f else s to p }.collect { (s, p) -> engine.tempo.speed = s; engine.tempo.pitch = p } }
         applyVolume()
         scope.launch { Prefs.volume.flow.collect { applyVolume() } }
         scope.launch { Prefs.normalize.flow.collect { applyNormalization(NowPlaying.stream.value?.loudnessDb) } }
@@ -158,7 +164,7 @@ object PlayerConn : AudioEngine.Listener {
 
     /** The kept file, unless it is a data-saver copy and better sound is wanted now. */
     private fun cachedFor(id: String): File? = AudioCache.find(id)?.takeIf {
-        Prefs.quality.value == "saver" || Library.isDownloaded(id) || it.nameWithoutExtension.substringAfterLast('_') !in setOf("139", "249", "250", "599", "600")
+        Prefs.quality.value == "saver" || Fx.dataSaver.value || Library.isDownloaded(id) || it.nameWithoutExtension.substringAfterLast('_') !in setOf("139", "249", "250", "599", "600")
     }
 
     /** The same song from another source (its video's sound, or back), from [ms]. */
@@ -192,7 +198,7 @@ object PlayerConn : AudioEngine.Listener {
         NowPlaying.stream.value = null
         NowPlaying.buffered.value = 0f
         NowPlaying.playing.value = play
-        if (lastSong?.id != s.id) { retries = 0; failedAt = 0L; onNewSong(s); VideoMode.onSong(s) }
+        if (lastSong?.id != s.id) { Loop.clear(); retries = 0; failedAt = 0L; onNewSong(s); VideoMode.onSong(s) }
         lastSong = s
         engine.start(t, startMs, play, flush) { openSource(s, t) }
         if (play) { listenStart = System.currentTimeMillis(); startTicker() }
@@ -207,6 +213,7 @@ object PlayerConn : AudioEngine.Listener {
             NowPlaying.sleepEndOfSong.value = false; NowPlaying.sleepAt.value = 0
             stopAtEnd(); return
         }
+        if (NowPlaying.sleepSongs.value > 0 && --NowPlaying.sleepSongs.value == 0) { stopAtEnd(); return }
         if (repeat.value == Repeat.ONE) { startCurrent(true, flush = false); return }
         val n = nextIndex()
         if (n != null) { index.value = n; startCurrent(true, flush = false); return }
@@ -286,7 +293,7 @@ object PlayerConn : AudioEngine.Listener {
         }
         scope.launch {
             val bmp = withContext(Dispatchers.IO) {
-                val hd = if (Prefs.hdArtwork.value) hdArt(s.thumbnail, 900) else s.thumbnail
+                val hd = if (Prefs.hdArtwork.value && !Fx.dataSaver.value) hdArt(s.thumbnail, 900) else s.thumbnail
                 hd?.let { ArtColors.load(it) } ?: s.thumbnail?.let { ArtColors.load(it) }
             }
             if (NowPlaying.song.value?.id != s.id) return@launch
@@ -311,8 +318,10 @@ object PlayerConn : AudioEngine.Listener {
         ticker = scope.launch {
             var n = 0
             while (isActive && wantPlay) {
+                Loop.jump(engine.positionMs)?.let { if (engine.hasSession && !ended) seek(it) }
                 tick()
                 if (++n % 120 == 0) saveQueue()
+                if (n % 300 == 0) EarRest.minute()
                 delay(200)
             }
             tick()
@@ -340,7 +349,7 @@ object PlayerConn : AudioEngine.Listener {
             listened += System.currentTimeMillis() - listenStart
             listenStart = if (wantPlay) System.currentTimeMillis() else 0
         }
-        if (listened > 0) Library.logPlay(s, listened)
+        if (listened > 0 && !Fx.privateSession.value) Library.logPlay(s, listened)
         listened = 0
     }
 
@@ -372,6 +381,8 @@ object PlayerConn : AudioEngine.Listener {
                 .filterNot { it.id in have }
                 .filterNot { Prefs.hideExplicit.value && it.explicit }
                 .filterNot { Prefs.hideVideos.value && it.isVideo }
+                .filterNot { Library.isBlocked(it) }
+                .let { if (Fx.varyArtists.value) varied(it, queue.value.lastOrNull()) else it }
                 .take(20)
             if (more.isNotEmpty()) {
                 queue.value = queue.value + more
@@ -387,13 +398,21 @@ object PlayerConn : AudioEngine.Listener {
 
     // ------------------------------------------------------------------ queue API (called by the UI)
 
-    private fun filtered(songs: List<Song>) = songs.filterNot { Prefs.hideExplicit.value && it.explicit }
+    private fun filtered(songs: List<Song>, keep: String?) = songs.filterNot { (Prefs.hideExplicit.value && it.explicit) || (it.id != keep && Library.isBlocked(it)) }
+
+    /** The same songs with no artist twice in a row, as far as that is possible. */
+    internal fun varied(songs: List<Song>, before: Song?): List<Song> {
+        val left = songs.toMutableList(); val out = ArrayList<Song>(); var last = before?.artists?.firstOrNull()?.name
+        while (left.isNotEmpty()) { val i = left.indexOfFirst { it.artists.firstOrNull()?.name != last }.coerceAtLeast(0); val s = left.removeAt(i); out += s; last = s.artists.firstOrNull()?.name }
+        return out
+    }
 
     /** Plays a list. With [radio] the queue keeps growing with similar songs once it runs out. */
     fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, from: String? = null, radio: Boolean = true) {
-        val list = filtered(songs).ifEmpty { songs }
-        if (list.isEmpty()) return
         val startSong = songs.getOrNull(start)
+        // A song somebody clicked plays even if it was left out of radio and shuffle before.
+        val list = filtered(songs, startSong?.id?.takeIf { !shuffle }).ifEmpty { songs }
+        if (list.isEmpty()) return
         val startIdx = list.indexOfFirst { it.id == startSong?.id }.coerceAtLeast(0)
         radioSeed = if (radio) list.getOrNull(startIdx)?.id else null
         radioCont = null
@@ -435,13 +454,15 @@ object PlayerConn : AudioEngine.Listener {
             startCurrent(true, if (ended) 0 else resumeAt.coerceAtLeast(NowPlaying.position.value.takeIf { !ended } ?: 0))
             return
         }
-        setPlaying(!wantPlay)
+        setPlaying(!wantPlay, Fx.softPause.value)
     }
 
-    private fun setPlaying(on: Boolean) {
+    private fun setPlaying(on: Boolean, soft: Boolean = false) {
         if (on == wantPlay) return
         wantPlay = on
-        engine.setPlaying(on)
+        engine.setPlaying(on, soft)
+        // The sound goes on for a moment while it sinks: show where it really stopped.
+        if (!on && soft) scope.launch { delay(650); if (!wantPlay) tick() }
         NowPlaying.playing.value = on
         if (on) { listenStart = System.currentTimeMillis(); startTicker() }
         else {
@@ -460,7 +481,7 @@ object PlayerConn : AudioEngine.Listener {
     }
 
     fun prev() {
-        if (NowPlaying.position.value > 4000) { seek(0); return }
+        if (Fx.prevRestart.value && NowPlaying.position.value > 4000) { seek(0); return }
         val p = prevIndex()
         if (p != null) { index.value = p; startCurrent(true) } else seek(0)
     }
@@ -472,6 +493,55 @@ object PlayerConn : AudioEngine.Listener {
         seeks++
         if (engine.hasSession && !ended) engine.seek(to) else { resumeAt = to; if (ended) startCurrent(false, to) }
         updateLine()
+    }
+
+    /** Several steps in a row count from where the last one went, not from where the sound still is. */
+    fun seekBy(ms: Long) {
+        val now = com.mouara.music.ui.SystemClock.uptimeMillis(); val id = current?.id ?: return
+        val from = if (now - steppedAt < 700 && steppedIn == id) stepped else NowPlaying.position.value
+        val end = NowPlaying.duration.value.takeIf { it > 0 } ?: Long.MAX_VALUE
+        steppedIn = id; stepped = (from + ms).coerceIn(0L, (end - 800).coerceAtLeast(0)); steppedAt = now
+        seek(stepped)
+    }
+    private var stepped = 0L
+    private var steppedAt = 0L
+    private var steppedIn: String? = null
+
+    /** The song after this one, in the shuffled order too. Only looks: a new round is not shuffled for it. */
+    fun upNext(): Song? {
+        val n = queue.value.size; if (n < 2 || repeat.value == Repeat.ONE) return null
+        val i = if (shuffle.value) order.getOrNull(order.indexOf(index.value) + 1) ?: return null
+        else (index.value + 1).let { if (it < n) it else if (repeat.value == Repeat.ALL) 0 else return null }
+        return queue.value.getOrNull(i)
+    }
+
+    /** Puts songs into the queue at a place (undoing a removal). */
+    fun insert(i: Int, songs: List<Song>) {
+        if (songs.isEmpty()) return
+        if (queue.value.isEmpty()) { queue.value = songs; index.value = 0; current?.let { NowPlaying.song.value = it; NowPlaying.duration.value = (it.durationSec ?: 0) * 1000L; lastSong = it; onNewSong(it) }; ended = true; saveQueue(); return }
+        val at = i.coerceIn(0, queue.value.size)
+        queue.value = queue.value.toMutableList().apply { addAll(at, songs) }
+        if (at <= index.value) index.value += songs.size
+        if (shuffle.value) reshuffle()
+        saveQueue()
+    }
+
+    /** What is still to come, in another order. */
+    fun mixUpcoming() {
+        val i = index.value; val rest = queue.value.drop(i + 1)
+        if (rest.size < 2) return
+        queue.value = queue.value.take(i + 1) + rest.shuffled()
+        if (shuffle.value) reshuffle()
+        saveQueue()
+    }
+
+    /** Removes what comes twice from the rest of the queue. Returns how many went. */
+    fun dedupeUpcoming(): Int {
+        val i = index.value; val q = queue.value; val seen = HashSet<String>(); q.getOrNull(i)?.let { seen += it.id }
+        val keep = q.filterIndexed { k, s -> k <= i || seen.add(s.id) }
+        val gone = q.size - keep.size
+        if (gone > 0) { queue.value = keep; if (shuffle.value) reshuffle(); saveQueue() }
+        return gone
     }
 
     fun jumpTo(i: Int) {
@@ -545,6 +615,7 @@ object PlayerConn : AudioEngine.Listener {
         sleepJob?.cancel()
         sleepFade = 1f; applyVolume()
         NowPlaying.sleepEndOfSong.value = false
+        NowPlaying.sleepSongs.value = 0
         if (minutes <= 0 && !endOfSong) { NowPlaying.sleepAt.value = 0; return }
         if (endOfSong) {
             NowPlaying.sleepEndOfSong.value = true
@@ -563,27 +634,11 @@ object PlayerConn : AudioEngine.Listener {
         }
     }
 
+    /** Stops after [n] more songs, the current one included. */
+    fun sleepAfterSongs(n: Int) { setSleepTimer(0); NowPlaying.sleepSongs.value = n }
+
     /** Keeps a song on this PC for offline listening. */
-    fun download(song: Song) {
-        if (song.isLocal || Library.isDownloaded(song.id)) return
-        scope.launch(Dispatchers.IO) {
-            val ok = runCatching {
-                if (AudioCache.find(song.id) == null) {
-                    val s = Quality.resolve(song.id, Quality.forDownload())
-                    val src = HttpChunkSource(s, AudioCache.file(song.id, s.itag)) { null }
-                    try {
-                        val buf = ByteArray(65_536)
-                        var pos = 0L
-                        while (true) { val n = src.read(pos, buf, 0, buf.size); if (n <= 0) break; pos += n }
-                        var waited = 0
-                        while (AudioCache.find(song.id) == null && waited++ < 50) delay(100)
-                    } finally { src.close() }
-                }
-                AudioCache.find(song.id) != null
-            }.getOrDefault(false)
-            if (ok) Library.markDownloaded(song, true)
-        }
-    }
+    fun download(song: Song) { Downloads.start(listOf(song)) }
 
     // ------------------------------------------------------------------ persistence
 

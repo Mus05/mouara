@@ -2,7 +2,7 @@ package com.mouara.music.ui.glass.kit
 
 // Adapted from Kyant0/AndroidLiquidGlass catalog (Apache License 2.0).
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,16 +25,18 @@ internal val LocalLiquidBottomTabScale =
 fun RowScope.LiquidBottomTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scale = LocalLiquidBottomTabScale.current
     Column(
         modifier
             .clip(Capsule())
-            .clickable(
+            .combinedClickable(
                 interactionSource = null,
                 indication = null,
                 role = Role.Tab,
+                onLongClick = onLongClick,
                 onClick = onClick
             )
             .fillMaxHeight()

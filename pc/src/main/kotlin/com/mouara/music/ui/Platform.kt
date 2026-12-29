@@ -57,6 +57,12 @@ val LocalConfiguration = androidx.compose.runtime.compositionLocalOf { Configura
 /** Coil's platform context; on desktop there is nothing else a "context" is needed for. */
 val LocalContext = androidx.compose.runtime.staticCompositionLocalOf { coil3.PlatformContext.INSTANCE }
 
+/** Time that only runs forward. */
+object SystemClock { fun uptimeMillis(): Long = System.nanoTime() / 1_000_000 }
+
+/** Hue 0..360, strength and light 0..1 of a colour. */
+fun hsvOf(argb: Int): FloatArray = java.awt.Color.RGBtoHSB((argb shr 16) and 255, (argb shr 8) and 255, argb and 255, null).also { it[0] *= 360f }
+
 /** Desktop always has blur and runtime shaders, so every API-level check passes. */
 object Build {
     object VERSION { const val SDK_INT = 36 }

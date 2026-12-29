@@ -69,18 +69,31 @@ object Backup {
         runCatching { file.readText() }.mapCatching { restore(it).getOrThrow() }
     }
 
-    val dir: File get() = File(System.getProperty("user.home"), "Documents/Mouara/Backups").apply { mkdirs() }
+    /** With test data of its own, Mouara keeps its hands off the real Documents. */
+    val dir: File get() = (System.getProperty("mouara.data")?.let { File(it, "backups") } ?: File(System.getProperty("user.home"), "Documents/Mouara/Backups")).apply { mkdirs() }
 
     /** "Back up now": writes a dated copy into Documents\Mouara\Backups and returns it. */
     suspend fun backupNow(): File = withContext(Dispatchers.IO) {
         val f = File(dir, fileName())
         f.writeText(toJson())
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.delete() }
+        // Only what Mouara named itself; a file somebody put here stays.
+        locals().filter { it.name.startsWith("Mouara-backup-") }.drop(10).forEach { it.delete() }
         Prefs.lastBackup.value = System.currentTimeMillis()
         f
     }
 
-    fun latestLocal(): File? = dir.listFiles()?.maxByOrNull { it.lastModified() }
+    /** Newest first. */
+    fun locals(): List<File> = dir.listFiles()?.filter { it.name.endsWith(".json") }?.sortedByDescending { it.lastModified() }.orEmpty()
+
+    /** Once a week, by itself, if there is anything to keep. */
+    suspend fun weekly() {
+        if (!com.mouara.music.core.Fx.autoBackup.value || System.currentTimeMillis() - Prefs.lastBackup.value < 7 * 24 * 3600_000L) return
+        val d = Library.data.value
+        if (d.liked.isEmpty() && d.playlists.isEmpty() && d.history.size < 10) return
+        runCatching { backupNow() }
+    }
+
+    fun latestLocal(): File? = locals().firstOrNull()
 
     fun qr(text: String, size: Int = 720): ImageBitmap {
         val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 1)

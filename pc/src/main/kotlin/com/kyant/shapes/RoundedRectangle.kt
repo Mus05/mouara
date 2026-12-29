@@ -1,12 +1,17 @@
 package com.kyant.shapes
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastCoerceIn
+
+/** Mouara 3.3: "Roundness" in Settings makes every rounded rectangle rounder or squarer. Read while drawing. */
+object CornerScale { var factor by androidx.compose.runtime.mutableFloatStateOf(1f) }
 
 @Immutable
 class RoundedRectangle(
@@ -19,7 +24,7 @@ class RoundedRectangle(
         layoutDirection: LayoutDirection,
         density: Density
     ): RoundedRectangularShape.Corners {
-        val radius = with(density) { cornerRadius.toPx() }.fastCoerceIn(0f, size.minDimension * 0.5f)
+        val radius = with(density) { cornerRadius.toPx() * CornerScale.factor }.fastCoerceIn(0f, size.minDimension * 0.5f)
         return RoundedRectangularShape.Corners(
             topLeft = radius,
             topRight = radius,
@@ -29,7 +34,7 @@ class RoundedRectangle(
     }
 
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val radius = with(density) { cornerRadius.toPx() }.fastCoerceIn(0f, size.minDimension * 0.5f)
+        val radius = with(density) { cornerRadius.toPx() * CornerScale.factor }.fastCoerceIn(0f, size.minDimension * 0.5f)
         return roundedRectangleOutline(
             size = size,
             radius = radius,

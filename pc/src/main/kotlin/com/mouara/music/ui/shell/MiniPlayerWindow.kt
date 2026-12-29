@@ -42,7 +42,11 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.kyant.shapes.Capsule
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.ui.alive.PlayPauseIcon
+import com.mouara.music.ui.alive.heartBurst
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
@@ -88,6 +92,7 @@ fun ApplicationScope.MiniPlayerWindow(onShowMain: () -> Unit) {
         alwaysOnTop = onTop,
         focusable = true,
     ) {
+        com.mouara.music.core.Pace.Here()
         MouaraTheme { WindowDraggableArea { MiniPill(onShowMain) } }
     }
 }
@@ -107,18 +112,21 @@ private fun MiniPill(onShowMain: () -> Unit) {
     val liked = lib.likedAt.containsKey(s.id)
     val lyric = lyrics?.takeIf { it.synced }?.lines?.getOrNull(line)?.text.orEmpty()
     val fg = Color.White
+    val ring = Fx.miniRing.now(); val turn = if (Fx.on(Fx.miniSpin) && playing) com.mouara.music.ui.alive.drifting(0f, 360f, 9000) else null
+    com.mouara.music.ui.alive.DriftClock()
     Box(Modifier.fillMaxSize().padding(6.dp).clip(Capsule()).background(Color(surface))) {
         // Simulated glass: a window cannot refract the desktop behind it, so the artwork is blurred instead.
         art?.let { Image(it, null, Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.75f }, contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.10f)))))
         Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f))), Capsule()))
-        if (dur > 0) Box(
+        if (dur > 0 && !ring) Box(
             Modifier.align(Alignment.BottomStart).padding(horizontal = 34.dp).fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(2.dp)
                 .clip(CircleShape).background(fg.copy(alpha = 0.6f)),
         )
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(s.thumbnail, Modifier.size(56.dp).pressable(onShowMain), CircleShape, hdSize = 226)
+            Artwork(s.thumbnail, (if (ring) Modifier.songRing(fg, fg.copy(alpha = 0.18f)) else Modifier).size(56.dp).pressable(onShowMain)
+                .graphicsLayer { rotationZ = turn?.value ?: 0f; if (ring) { scaleX = 0.88f; scaleY = 0.88f } }, CircleShape, hdSize = 226)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -130,11 +138,10 @@ private fun MiniPill(onShowMain: () -> Unit) {
                     style = M.t.caption, color = fg.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            PillIcon(if (liked) R.drawable.io_heart else R.drawable.ic_heart, fg.copy(alpha = if (liked) 1f else 0.8f), 18.dp) { Library.toggleLike(s) }
+            Box(Modifier.heartBurst(liked, s.id, fg)) { PillIcon(if (liked) R.drawable.io_heart else R.drawable.ic_heart, fg.copy(alpha = if (liked) 1f else 0.8f), 18.dp) { Library.toggleLike(s) } }
             PillIcon(R.drawable.io_play_back, fg, 20.dp) { PlayerConn.prev() }
             Box(Modifier.size(40.dp).clip(CircleShape).background(fg).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = Color.Black,
-                    modifier = Modifier.size(18.dp).graphicsLayer { translationX = if (playing) 0f else 1.5f })
+                PlayPauseIcon(playing, Color.Black, 18.dp, 1.5f)
             }
             PillIcon(R.drawable.io_play_forward, fg, 20.dp) { PlayerConn.next() }
             PillIcon(R.drawable.ic_x, fg.copy(alpha = 0.7f), 15.dp) { Prefs.miniPlayer.value = false }

@@ -134,17 +134,17 @@ object Prefs {
     val ambientMode = bool("ambient_mode", false)
 
     // ---- Appearance
-    val theme = str("theme", "system")                     // system | light | dark
+    val theme = str("theme", "system")                     // system | light | dark | schedule
     val pureBlack = bool("pure_black", true)
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
-    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono
+    val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono | custom
     val playerStyle = str("player_style", "immersive")     // immersive | card
     val playerBackground = str("player_bg", "flow")        // flow | blur | solid
-    val visualizer = str("visualizer", "bars")             // off | bars | wave
+    val visualizer = str("visualizer", "bars")             // off | bars | wave | ring | dots | mirror
     val tapFx = str("tap_fx", "random")                    // off | drop | vinyl | notes | random
     val deskFace = int("desk_face", 0)                     // the clock face last used on the desk
-    val art3d = bool("art_3d", true)                       // phone only, like the next four
+    val art3d = bool("art_3d", true)                       // the library card leans towards the pointer; the next four are the phone's
     val videoQuality = str("video_quality", "auto")
     val videoAuto = bool("video_auto", false)
     val videoMobile = bool("video_mobile", true)
@@ -222,7 +222,7 @@ object Prefs {
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes,
-        ) + desktop
+        ) + desktop + Fx.shared
     }
 
     // ---- PC only
@@ -247,7 +247,7 @@ object Prefs {
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
             lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen,
             volume, miniPlayer, winW, winH, winMax, lastQueue, miniX, miniY,
-        )
+        ) + Fx.privateToPhone
     }
 
     lateinit var store: SettingsStore

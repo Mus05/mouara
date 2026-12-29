@@ -11,10 +11,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
+/** Named like on the phone, for the screens both share. */
+object BuildConfig { const val VERSION_NAME = AppDirs.VERSION }
+
 /** Process-wide start-up, the desktop counterpart of the Android Application class. */
 object App {
     /** For work that must outlive the screen that started it (sync after sign-in, auto-sync). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** The same, for work that touches what is on screen. */
+    val ui = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val debug: Boolean = System.getProperty("mouara.debug") == "true"
 
@@ -26,6 +31,7 @@ object App {
         }
         Prefs.init()
         Library.init()
+        com.mouara.music.core.Phone.watch()
         LyricsRepo.cacheDir = AppDirs.cache
         Streams.store = Prefs.keyValue
         Streams.log = { tag, msg -> if (debug) println("Mouara/$tag: $msg") }

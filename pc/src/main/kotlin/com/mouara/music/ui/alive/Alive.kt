@@ -1,5 +1,7 @@
 package com.mouara.music.ui.alive
 
+import com.mouara.music.ui.components.followsPointer
+import com.mouara.music.ui.components.onFinger
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import com.mouara.music.playback.NowPlaying
@@ -80,13 +84,16 @@ import kotlin.math.sin
  * Mouara 1.8 — "alive" pieces: things that move gently and react, so the app never looks empty.
  */
 
-internal val motionOn: Boolean get() = Prefs.motion.value != "reduced"
+internal val motionOn: Boolean get() = Fx.moves
 
-/** A looping decorative value. With "Animations: Reduced" it holds still at [rest] and costs nothing. */
+/**
+ * A looping decorative value. With "Animations: Reduced" it holds still at [rest] and costs nothing. Slow ones share one
+ * unhurried clock ([Drift]); only quick ones run at the rate of the display.
+ */
 @Composable
 internal fun loop(from: Float, to: Float, ms: Int, rest: Float, reverse: Boolean = false): androidx.compose.runtime.State<Float> {
-    val motion by Prefs.motion.flow.collectAsState()
-    if (motion == "reduced") return remember(rest) { androidx.compose.runtime.mutableFloatStateOf(rest) }
+    if (!Fx.moves()) return remember(rest) { androidx.compose.runtime.mutableFloatStateOf(rest) }
+    if (ms >= 2000) return drifting(from, to, ms, reverse)
     return rememberInfiniteTransition(label = "loop").animateFloat(
         from, to, infiniteRepeatable(if (reverse) tween(ms) else tween(ms, easing = LinearEasing), if (reverse) RepeatMode.Reverse else RepeatMode.Restart), label = "loop",
     )
@@ -113,11 +120,18 @@ fun dayPart(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): DayPa
 @Composable
 fun LivingHeader(fade: () -> Float, height: Dp = 360.dp) {
     val c = M.c
+    val sky by Fx.homeSky.flow.collectAsState()
+    if (sky == "off") return
+    val byHour = Fx.on(Fx.skyTime)
+    val part = remember { dayPart() }
     val song by NowPlaying.song.collectAsState()
     val palette by NowPlaying.palette.collectAsState()
-    val hsv = remember(c.accent) { java.awt.Color.RGBtoHSB((c.accent.red * 255).toInt(), (c.accent.green * 255).toInt(), (c.accent.blue * 255).toInt(), null).also { it[0] *= 360f } }
+    val hsv = remember(c.accent) { com.mouara.music.ui.hsvOf(c.accent.toArgb()) }
     fun shifted(deg: Float) = Color.hsv((hsv[0] + deg + 360f) % 360f, hsv[1].coerceIn(0.45f, 1f), hsv[2].coerceIn(0.7f, 1f))
-    val base = if (song != null && palette.size >= 3) palette.take(3).map { Color(it) } else listOf(c.accent, shifted(42f), shifted(-58f))
+    val own = if (song != null && palette.size >= 3) palette.take(3).map { Color(it) } else listOf(c.accent, shifted(42f), shifted(-58f))
+    // A breath of the hour: gold in the morning, warm at sunset, deep blue at night.
+    val hour = when (part) { DayPart.Morning -> Color(0xFFFFC46B); DayPart.Noon -> Color(0xFF6BC5FF); DayPart.Evening -> Color(0xFFFF7E5F); DayPart.Night -> Color(0xFF4A5BD6) }
+    val base = if (byHour) listOf(own[0], lerp(own[1], hour, 0.55f), lerp(own[2], hour, 0.35f)) else own
     val c1 by animateColorAsState(base[0], tween(1200), label = "a1")
     val c2 by animateColorAsState(base[1], tween(1200), label = "a2")
     val c3 by animateColorAsState(base[2], tween(1200), label = "a3")
@@ -128,18 +142,33 @@ fun LivingHeader(fade: () -> Float, height: Dp = 360.dp) {
         val r = kotlin.random.Random(5)
         List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), 1.5f + r.nextFloat() * 4f, 0.5f + r.nextFloat() * 0.9f) } // x, offset, radius dp, speed
     }
+    val melted = androidx.compose.runtime.rememberUpdatedState(fade)
+    val gone by remember { androidx.compose.runtime.derivedStateOf { melted.value() >= 1f } }
     // Clipped: on a wide window the colour circles are taller than the header.
     Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade(); clip = true }) {
+        if (gone) return@Canvas // scrolled away: no colours to mix, and the clock is not even read
         val p = if (motionOn) phase else 0.2f
         val w = size.width; val h = size.height
         val a = 2f * PI.toFloat() * p
         fun blob(col: Color, cx: Float, cy: Float, r: Float) =
             drawCircle(Brush.radialGradient(listOf(col.copy(alpha = strength), col.copy(alpha = 0f)), Offset(cx, cy), r), r, Offset(cx, cy))
+        if (sky == "both" || sky == "aurora") {
         blob(c1, w * (0.22f + 0.12f * sin(a)), h * (0.22f + 0.08f * cos(a * 2f)), w * 0.62f)
         blob(c2, w * (0.82f + 0.10f * cos(a + 1.3f)), h * (0.18f + 0.10f * sin(a + 0.7f)), w * 0.55f)
         blob(c3, w * (0.55f + 0.16f * sin(a * 1f + 2.4f)), h * (0.46f + 0.07f * cos(a + 2f)), w * 0.5f)
+        }
+        if (sky == "stars") bubbles.forEachIndexed { i, b ->
+            // Two stars from each: they twinkle where they are.
+            for (k in 0..1) {
+                val x = w * ((b[0] + k * 0.47f) % 1f); val y = h * 0.8f * ((b[1] + k * 0.31f) % 1f)
+                val tw = 0.35f + 0.65f * (0.5f + 0.5f * sin(a * (3 + i % 4) + i * 1.7f + k))
+                val r = (0.7f + 0.35f * b[2] * 0.6f).dp.toPx(); val star = if (c.dark) Color.White else c1
+                drawCircle(Brush.radialGradient(listOf(star.copy(alpha = 0.5f * tw), star.copy(alpha = 0f)), Offset(x, y), r * 5f), r * 5f, Offset(x, y))
+                drawCircle(star.copy(alpha = 0.9f * tw), r, Offset(x, y))
+            }
+        }
         // Bubbles rising.
-        bubbles.forEach { b ->
+        if (sky == "both" || sky == "bubbles") bubbles.forEach { b ->
             val prog = ((p * 6f * b[3] + b[1]) % 1f)
             val y = h * (1.05f - prog * 1.1f)
             val x = w * b[0] + sin((prog * 6f + b[1] * 10f)) * 10.dp.toPx()
@@ -301,7 +330,9 @@ fun VibeRow() {
 private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: () -> Unit) {
     val a = Color(v.a); val b = Color(v.b)
     val sweep by loop(-1f, 2f, 4200 + index * 450, rest = -1f)
-    val pulse by loop(0.85f, 1.1f, 520, rest = 1f, reverse = true)
+    val lit = Fx.on(Fx.touchLight); val scope = rememberCoroutineScope()
+    val at = remember { mutableStateOf(Offset.Zero) }; val glow = remember { Animatable(0f) }
+    val pulse = if (loading) loop(0.85f, 1.1f, 520, rest = 1f, reverse = true) else null
     Box(
         Modifier.width(width).height(width * 1.22f).reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L)
             .clip(RoundedRectangle(24.dp))
@@ -317,7 +348,9 @@ private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: 
                     ))
                 }
                 drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.14f), 0.4f to Color.Transparent))
+                if (glow.value > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.42f * glow.value), Color.White.copy(alpha = 0f)), at.value, size.width * (0.35f + 0.55f * glow.value)))
             }
+            .then(if (!lit) Modifier else Modifier.followsPointer { at.value = it }.onFinger({ at.value = it; scope.launch { glow.animateTo(1f, tween(180)) } }) { scope.launch { glow.animateTo(0f, tween(520)) } })
             .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.25f))), RoundedRectangle(24.dp))
             .pressable(onClick),
     ) {
@@ -332,64 +365,9 @@ private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: 
         }
         Box(
             Modifier.align(Alignment.TopEnd).padding(12.dp).size(30.dp).clip(CircleShape).background(Color.White)
-                .graphicsLayer { if (loading) { scaleX = pulse; scaleY = pulse } },
+                .graphicsLayer { pulse?.let { scaleX = it.value; scaleY = it.value } },
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.io_play), null, tint = b, modifier = Modifier.size(14.dp)) }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------- year recap banner
-
-fun recapSeason(): Boolean {
-    val cal = Calendar.getInstance()
-    val m = cal.get(Calendar.MONTH)
-    return m == Calendar.DECEMBER || (m == Calendar.JANUARY && cal.get(Calendar.DAY_OF_MONTH) <= 10)
-}
-
-fun recapYear(): Int {
-    val cal = Calendar.getInstance()
-    return if (cal.get(Calendar.MONTH) == Calendar.JANUARY) cal.get(Calendar.YEAR) - 1 else cal.get(Calendar.YEAR)
-}
-
-/** Festive card that opens the year recap stories. Sparkles twinkle over a moving gradient. */
-@Composable
-fun RecapBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val year = remember { recapYear() }
-    val ph by loop(0f, 1f, 9000, rest = 0f)
-    val sparks = remember {
-        val r = kotlin.random.Random(23)
-        List(22) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), 1f + r.nextFloat() * 2.4f) }
-    }
-    Box(
-        modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(150.dp).clip(RoundedRectangle(26.dp))
-            .drawWithContent {
-                val a = 2f * PI.toFloat() * (if (motionOn) ph else 0f)
-                drawRect(Brush.linearGradient(
-                    listOf(Color(0xFF6A11CB), Color(0xFFFF2E7E), Color(0xFFFF9A3C)),
-                    start = Offset(size.width * (0.5f + 0.5f * cos(a)), 0f), end = Offset(size.width * (0.5f - 0.5f * cos(a)), size.height),
-                ))
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.1f), size.width * 0.4f), size.width * 0.4f, Offset(size.width * 0.85f, size.height * 0.1f))
-                sparks.forEach { s ->
-                    val tw = ((sin((ph * 6f + s[2]) * 2f * PI.toFloat()) + 1f) / 2f)
-                    val r = s[3].dp.toPx() * (0.5f + tw)
-                    val cx = s[0] * size.width; val cy = s[1] * size.height
-                    drawCircle(Color.White.copy(alpha = 0.25f + 0.6f * tw), r, Offset(cx, cy))
-                }
-                drawContent()
-            }
-            .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f))), RoundedRectangle(26.dp))
-            .pressable(onClick),
-    ) {
-        Column(Modifier.align(Alignment.CenterStart).padding(20.dp).fillMaxWidth(0.72f)) {
-            Text(tr("KILAS MUZIK", "MUSIC RECAP"), style = M.t.caption2.copy(letterSpacing = 2.sp, fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.85f))
-            Text("$year", style = M.t.largeTitle.copy(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold), color = Color.White)
-            Text(tr("Lagu, artis dan detik kau tahun ini", "Your songs, artists and moments this year"), style = M.t.footnote, color = Color.White.copy(alpha = 0.9f), maxLines = 2)
-        }
-        Box(
-            Modifier.align(Alignment.CenterEnd).padding(end = 20.dp).size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))
-                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_party_popper), null, tint = Color.White, modifier = Modifier.size(26.dp)) }
     }
 }
 
@@ -423,30 +401,32 @@ fun Modifier.reveal(key: String, delayMs: Long = 0L): Modifier = composed {
 @Composable
 fun SkeletonShelves(quickPicks: Boolean = true) {
     val c = M.c
-    val x by loop(-1f, 2f, 1300, rest = -1f)
+    val x = loop(-1f, 2f, 1300, rest = -1f)
     val base = c.text.copy(alpha = if (c.dark) 0.07f else 0.06f)
     val hi = c.text.copy(alpha = if (c.dark) 0.14f else 0.11f)
-    val brush = Brush.linearGradient(listOf(base, hi, base), start = Offset(x * 900f - 300f, 0f), end = Offset(x * 900f + 300f, 300f))
+    val colors = remember(base, hi) { listOf(base, hi, base) }
+    // The light is moved while drawing, so the page being waited for is not composed again on every frame.
+    val shimmer = Modifier.drawBehind { val at = x.value * 900f; drawRect(Brush.linearGradient(colors, start = Offset(at - 300f, 0f), end = Offset(at + 300f, 300f))) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         if (quickPicks) {
-            Box(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp).size(140.dp, 18.dp).clip(Capsule()).background(brush))
+            Box(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp).size(140.dp, 18.dp).clip(Capsule()).then(shimmer))
             repeat(3) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    repeat(if (wide) 3 else 2) { Box(Modifier.weight(1f).height(64.dp).clip(RoundedRectangle(16.dp)).background(brush)) }
+                    repeat(if (wide) 3 else 2) { Box(Modifier.weight(1f).height(64.dp).clip(RoundedRectangle(16.dp)).then(shimmer)) }
                 }
             }
         }
         repeat(2) {
-            Box(Modifier.padding(start = 16.dp, top = 26.dp, bottom = 12.dp).size(170.dp, 18.dp).clip(Capsule()).background(brush))
+            Box(Modifier.padding(start = 16.dp, top = 26.dp, bottom = 12.dp).size(170.dp, 18.dp).clip(Capsule()).then(shimmer))
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 repeat(if (wide) 5 else 3) {
                     Column {
-                        Box(Modifier.size(140.dp).clip(RoundedRectangle(14.dp)).background(brush))
+                        Box(Modifier.size(140.dp).clip(RoundedRectangle(14.dp)).then(shimmer))
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.size(110.dp, 12.dp).clip(Capsule()).background(brush))
+                        Box(Modifier.size(110.dp, 12.dp).clip(Capsule()).then(shimmer))
                         Spacer(Modifier.height(6.dp))
-                        Box(Modifier.size(70.dp, 10.dp).clip(Capsule()).background(brush))
+                        Box(Modifier.size(70.dp, 10.dp).clip(Capsule()).then(shimmer))
                     }
                 }
             }
@@ -456,10 +436,10 @@ fun SkeletonShelves(quickPicks: Boolean = true) {
 
 /** Three water drops bouncing in turn: Mouara's small loading indicator. */
 @Composable
-fun DropsLoading(color: Color = M.c.accent, modifier: Modifier = Modifier) {
+fun DropsLoading(color: Color = M.c.accent, modifier: Modifier = Modifier, width: Dp = 54.dp) {
     val p by loop(0f, 1f, 1100, rest = 0.55f)
-    Canvas(modifier.size(54.dp, 26.dp)) {
-        val r = 4.5.dp.toPx()
+    Canvas(modifier.size(width, width * 26f / 54f)) {
+        val r = 4.5.dp.toPx() * (width / 54.dp)
         for (i in 0 until 3) {
             val local = ((p - i * 0.15f) % 1f + 1f) % 1f
             val jump = if (local < 0.5f) sin(local * 2f * PI.toFloat()) else 0f

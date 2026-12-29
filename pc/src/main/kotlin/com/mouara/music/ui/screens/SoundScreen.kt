@@ -154,7 +154,7 @@ private fun Stage(style: String, fxOn: Boolean) {
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(176.dp).clip(RoundedRectangle(28.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF2A1E5C), dark, Color(0xFF4A1D3F)))),
     ) {
-        Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.v, Color.White) }
+        Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.shown, Color.White) }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)

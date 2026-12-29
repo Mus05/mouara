@@ -1,5 +1,13 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.mouara.music.ui.shell.restOnChrome
+import com.mouara.music.ui.alive.Refresh
+import com.mouara.music.ui.alive.rememberPull
+import com.mouara.music.ui.alive.ToTop
+import com.mouara.music.ui.alive.PullDrop
+import com.mouara.music.core.now
+import com.mouara.music.core.Fx
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,22 +81,28 @@ fun LargeTitleScreen(
     showBack: Boolean = Nav.depth > 1,
     actions: @Composable RowScope.() -> Unit = { ProfileButton() },
     header: (@Composable () -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val c = M.c
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val backdrop = rememberLayerBackdrop()
     val scrolled by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 } }
-    val fade by animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
+    val fade = animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
     val reselect = Nav.reselect
     // Up only when the tab is tapped again while this page is on screen. (It used to run whenever a page came back
     // after any such tap, which threw away the place you were at.)
     val before = remember { reselect }
     LaunchedEffect(reselect) { if (reselect != before) state.animateScrollToItem(0) }
+    val shows = Fx.on(Fx.pull)
+    val pull = if (onRefresh != null) rememberPull(onRefresh) else null
+    if (pull != null) androidx.compose.runtime.DisposableEffect(pull, shows) { val act = { pull.go(shows) }; Refresh.add(act); onDispose { Refresh.remove(act) } }
+    val depth = Fx.on(Fx.titleDepth)
     Box(Modifier.fillMaxSize()) {
+        if (pull != null) PullDrop(pull, c.accent, Modifier.align(Alignment.TopCenter).padding(top = top))
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
+            modifier = Modifier.fillMaxSize().then(if (pull != null) Modifier.graphicsLayer { translationY = pull.y } else Modifier).layerBackdrop(backdrop),
             contentPadding = PaddingValues(top = top + if (showBack) 52.dp else 8.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             item(key = "large-title") {
@@ -97,25 +111,32 @@ fun LargeTitleScreen(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, style = M.t.largeTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+                    Text(title, style = M.t.largeTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (!depth) Modifier else Modifier.graphicsLayer {
+                        // Goes up more slowly than the page and gets smaller on its way.
+                        val y = if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else size.height * 2f; val p = (y / (size.height * 1.7f)).coerceIn(0f, 1f)
+                        translationY = y * 0.38f; scaleX = 1f - 0.22f * p; scaleY = scaleX; alpha = 1f - p; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }))
+                    // With a back button the bar above carries them all the time.
+                    if (!showBack) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
                 }
             }
             content()
         }
-        TopBlurBar(backdrop, fade, title, showBack, actions)
+        TopBlurBar(backdrop, { fade.value }, title, showBack, actions)
+        ToTop(state, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current + 6.dp).restOnChrome())
     }
 }
 
 @Composable
-fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: Float, title: String, showBack: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () -> Float, title: String, showBack: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
     val c = M.c
     val level = glassLevel()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.fillMaxWidth().height(top + 64.dp)) {
         Box(
             Modifier.fillMaxSize()
-                .graphicsLayer { alpha = fade; compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent { if (fade() > 0f) drawContent() }
+                .graphicsLayer { alpha = fade(); compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
                     drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
@@ -131,13 +152,13 @@ fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: Float
             Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp)
+            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp, contentDescription = com.mouara.music.core.tr("Balik", "Back"))
             else Spacer(Modifier.width(40.dp))
             Text(
-                title, style = M.t.headline, color = c.text.copy(alpha = fade), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                title, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = fade() }.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade() }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }

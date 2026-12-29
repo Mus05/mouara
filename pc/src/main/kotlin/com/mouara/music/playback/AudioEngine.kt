@@ -21,6 +21,8 @@ class AudioEngine {
     var listener: Listener? = null
     /** Effects. One instance for all songs, so a room keeps ringing from one into the next. */
     val sound = SoundEngine(RATE)
+    /** Faster, slower, higher, lower. One instance for all songs, like the effects. */
+    val tempo = Tempo(RATE)
     /** Songs melt into each other over this many seconds (0 = off). */
     @Volatile var fadeSecs = 0
     /** User volume 0..1. */
@@ -36,6 +38,10 @@ class AudioEngine {
     private var line: SourceDataLine? = null
     @Volatile private var session: Session? = null
     @Volatile private var playing = false
+    /** On the way to a pause: the sound sinks, then the line stops. */
+    @Volatile var sinking = false; private set
+    /** 1 normally; 0 where a soft pause ended, from where playing rises again. */
+    @Volatile private var hush = 1f
 
     @Synchronized
     private fun line(): SourceDataLine {
@@ -46,7 +52,12 @@ class AudioEngine {
         return l
     }
 
-    val isPlaying: Boolean get() = playing && session != null
+    val isPlaying: Boolean get() = playing && !sinking && session != null
+    private val gate = Any()
+    /** Bytes the speakers have not played yet. */
+    private val queued: Int get() = line?.let { if (it.isOpen) it.bufferSize - it.available() else 0 } ?: 0
+    /** Milliseconds of the song that pass in one of the clock. */
+    val pace: Float get() = session?.pace ?: 1f
     val hasSession: Boolean get() = session != null
     val durationMs: Long get() = session?.durationMs ?: 0L
     /** The current song cannot be fetched to its end. */
@@ -60,7 +71,7 @@ class AudioEngine {
             if (pending >= 0) return pending
             val l = line ?: return s.writtenMs
             val queued = if (l.isOpen) (l.bufferSize - l.available()) / 4 * 1000L / RATE else 0L
-            return (s.writtenMs - queued).coerceAtLeast(s.floorMs)
+            return (s.writtenMs - (queued * s.pace).toLong()).coerceAtLeast(s.floorMs)
         }
 
     /** Starts a new song. With [flush] false, audio already queued keeps playing (gapless hand-over). */
@@ -70,14 +81,21 @@ class AudioEngine {
         session = null
         old?.close()
         if (flush) runCatching { line?.flush() }
-        playing = play
+        playing = play; sinking = false; hush = 1f
         val s = Session(token, startMs, rises, open)
         session = s
         s.thread.start()
     }
 
-    fun setPlaying(on: Boolean) {
-        playing = on
+    /** [soft]: the sound sinks before it stops, and rises again from silence. */
+    fun setPlaying(on: Boolean, soft: Boolean = false) {
+        synchronized(gate) {
+            if (soft && !on && playing && session?.heard == true && queued > 4000) { sinking = true; return }
+            if (on && sinking) { sinking = false; return } // had not stopped yet: it simply rises again
+            sinking = false
+            if (on) hush = if (soft) 0f else 1f
+            playing = on
+        }
         val l = line
         if (l != null && l.isOpen) runCatching { if (on) l.start() else l.stop() }
         session?.wake()
@@ -93,7 +111,7 @@ class AudioEngine {
     fun stop() {
         val old = session
         session = null
-        playing = false
+        playing = false; sinking = false
         old?.close()
         runCatching { line?.stop(); line?.flush() }
     }
@@ -111,6 +129,10 @@ class AudioEngine {
         @Volatile var writtenMs = startMs
         @Volatile var floorMs = startMs
         @Volatile var durationMs = 0L
+        /** Milliseconds of the song in one of the clock. */
+        @Volatile var pace = 1f
+        /** Something of it has reached the speakers. */
+        @Volatile var heard = false
         private val lock = Object()
         val thread = Thread({ run() }, "mouara-audio").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1 }
 
@@ -133,6 +155,17 @@ class AudioEngine {
             return (out * up).let { it * it * (3 - 2 * it) }
         }
 
+        /** Silence has been written: once it is heard the line stops. Pressing play meanwhile goes on instead. */
+        private fun settle(l: SourceDataLine) {
+            val until = System.nanoTime() + 700_000_000L
+            while (!closed && sinking && seekTo < 0 && queued > 800 && System.nanoTime() < until) Thread.sleep(8)
+            synchronized(gate) {
+                if (closed || !sinking) return
+                playing = false; sinking = false
+                runCatching { l.stop() }
+            }
+        }
+
         private fun run() {
             try {
                 listener?.onBuffering(token, true)
@@ -146,7 +179,7 @@ class AudioEngine {
                 val dec = OpusDecoder(RATE, 2)
                 val pcm = ShortArray(5760 * 2)
                 val fl = FloatArray(5760 * 2)
-                val out = ByteArray(5760 * 4)
+                var out = ByteArray(5760 * 4)
                 var skip = demux.preSkip
                 var dropUntil = -1L
                 var buffering = true
@@ -154,14 +187,14 @@ class AudioEngine {
                 var seed = 0x1234567
                 fun noise(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 16) and 0x7fff) / 32768f }
                 val l = line()
-                if (!rises) { sound.reset(); Spectrum.reset() }
+                if (!rises) { sound.reset(); tempo.reset(); Spectrum.reset() }
 
                 while (!closed) {
                     val target = seekTo
                     if (target >= 0) {
                         demux.seek(target)
                         dec.resetState()
-                        l.flush(); sound.reset(); Spectrum.reset()
+                        l.flush(); sound.reset(); tempo.reset(); Spectrum.reset()
                         skip = if (target == 0L) demux.preSkip else 0
                         dropUntil = target
                         writtenMs = target; floorMs = target
@@ -188,15 +221,22 @@ class AudioEngine {
                     sound.process(fl, frames)
                     val fromMs = endMs - frames * 1000L / RATE
                     Spectrum.feed(fl, frames, fromMs * 1000)
+                    // Another tempo or pitch changes how many samples there are; at 1x they pass by untouched.
+                    val turned = tempo.process(fl, frames)
+                    var a = fl
+                    if (turned >= 0) { a = tempo.out; frames = turned; if (out.size < frames * 4) out = ByteArray(frames * 6) }
+                    pace = if (tempo.active) tempo.speed else 1f
+                    if (frames == 0) { writtenMs = (endMs - tempo.pendingMs).coerceAtLeast(floorMs); continue }
                     // Volume comes last and glides, so neither the slider nor a fade ever clicks.
-                    val want = if (silent) 0f else gain * volume * fade(endMs)
-                    if (loud < 0f) loud = if (rises) 0f else want
+                    hush = if (sinking) (hush - 0.2f).coerceAtLeast(0f) else (hush + 0.1f).coerceAtMost(1f)
+                    val want = if (silent) 0f else gain * volume * fade(endMs) * hush
+                    if (loud < 0f) loud = if (rises) 0f else want * (if (hush < 1f) 0f else 1f)
                     val step = (want - loud) / frames
-                    for (i in 0 until frames) { loud += step; fl[i * 2] *= loud; fl[i * 2 + 1] *= loud }
+                    for (i in 0 until frames) { loud += step; a[i * 2] *= loud; a[i * 2 + 1] *= loud }
                     loud = want
                     var peak = 0f
                     for (i in 0 until frames * 2) {
-                        val v = fl[i]
+                        val v = a[i]
                         if (v > peak) peak = v else if (-v > peak) peak = -v
                         // Rounding to 16 bits with a touch of noise (TPDF dither) instead of distortion; digital silence stays silent.
                         val s = if (v == 0f) 0 else Math.round(v * 32767f + noise() - noise()).coerceIn(-32768, 32767)
@@ -206,7 +246,9 @@ class AudioEngine {
                     if (closed || seekTo >= 0) continue
                     if (!l.isRunning && playing) l.start()
                     l.write(out, 0, frames * 4)
-                    writtenMs = endMs
+                    writtenMs = (endMs - tempo.pendingMs).coerceAtLeast(floorMs)
+                    heard = true
+                    if (sinking && hush <= 0f) settle(l)
                     if (buffering) { buffering = false; listener?.onBuffering(token, false) }
                 }
                 if (!closed) listener?.onEnded(token)

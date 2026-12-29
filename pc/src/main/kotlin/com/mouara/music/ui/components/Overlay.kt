@@ -38,7 +38,22 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Velocity
+import com.mouara.music.core.Fx
+import com.mouara.music.core.now
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -78,13 +93,14 @@ object Overlay {
     }
 
     val entries = mutableStateListOf<Entry>()
-    var toast by mutableStateOf<Pair<Long, String>?>(null)
+    class Note(val id: Long, val text: String, val icon: Int?, val action: String?, val onAction: (() -> Unit)?)
+    var toast by mutableStateOf<Note?>(null)
     private var seq = 0L
 
     fun sheet(content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) { entries += Entry(++seq, Kind.Sheet, null, content) }
     fun popover(anchor: Rect?, content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) { entries += Entry(++seq, Kind.Popover, anchor, content) }
     fun dialog(content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit) { entries += Entry(++seq, Kind.Dialog, null, content) }
-    fun toast(msg: String) { toast = (++seq) to msg }
+    fun toast(msg: String, icon: Int? = null, action: String? = null, onAction: (() -> Unit)? = null) { toast = Note(++seq, msg, icon, action, onAction) }
 
     fun dismiss(e: Entry) { e.state.targetState = false }
     fun dismissTop(): Boolean {
@@ -153,16 +169,19 @@ fun OverlayHost() {
                         enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it } + fadeIn(),
                         exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(200)),
                     ) {
+                        val pull = remember(e.id) { SheetPull() }; val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        val draggable = Fx.sheetDrag.now(); val content = rememberScrollState()
                         Column(
                             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(8.dp).navigationBarsPadding()
+                                .then(if (draggable) Modifier.graphicsLayer { translationY = pull.y }.pointerInput(e.id) { pull.listen(this, scope, dismiss) } else Modifier)
                                 .heightIn(max = 640.dp)
                                 .glass(RoundedRectangle(30.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.72f) else Color.White.copy(0.74f), blur = 24.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(content)
                                 .padding(vertical = 10.dp),
                         ) {
                             Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp).size(36.dp, 5.dp).clip(CircleShape).background(c.text3.copy(alpha = 0.5f)))
-                            e.content(this, dismiss)
+                            CompositionLocalProvider(LocalArrivals provides rememberArrivals()) { e.content(this, dismiss) }
                         }
                     }
                 }
@@ -199,30 +218,75 @@ fun OverlayHost() {
                                 .glass(RoundedRectangle(24.dp), tint = if (c.dark) Color(0xFF26262B).copy(0.62f) else Color.White.copy(0.62f), blur = 22.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState()),
-                        ) { e.content(this, dismiss) }
+                        ) { CompositionLocalProvider(LocalArrivals provides rememberArrivals()) { e.content(this, dismiss) } }
                     }
                 }
             }
         }
         // Toast
         val toast = Overlay.toast
+        // What it said stays readable while it leaves.
+        var said by remember { mutableStateOf<Overlay.Note?>(null) }
         if (toast != null) {
-            LaunchedEffect(toast.first) { delay(2400); if (Overlay.toast?.first == toast.first) Overlay.toast = null }
+            said = toast
+            LaunchedEffect(toast.id) { delay(if (toast.action != null) 5000 else 2400); if (Overlay.toast?.id == toast.id) Overlay.toast = null }
         }
+        val fancy = Fx.toastFx.now()
         AnimatedVisibility(
             toast != null,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
-            enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut(),
+            enter = (if (fancy) slideInVertically(spring(0.62f, 380f)) { -it * 2 } + scaleIn(spring(0.62f, 380f), 0.7f) else slideInVertically { -it }) + fadeIn(), exit = slideOutVertically { -it } + fadeOut(),
         ) {
+            var dx by remember(said?.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Row(
-                Modifier.padding(horizontal = 24.dp).glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF2A2A2F).copy(0.7f) else Color.White.copy(0.7f))
+                Modifier.padding(horizontal = 24.dp)
+                    .then(if (!fancy) Modifier else Modifier.graphicsLayer { translationX = dx; alpha = 1f - (kotlin.math.abs(dx) / 500f).coerceIn(0f, 0.8f) }.pointerInput(said?.id) {
+                        detectDragGestures(onDragEnd = { if (kotlin.math.abs(dx) > 90.dp.toPx()) Overlay.toast = null else dx = 0f }) { ch, d -> ch.consume(); if (d.y < -12f) Overlay.toast = null; dx += d.x }
+                    })
+                    .glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF2A2A2F).copy(0.7f) else Color.White.copy(0.7f))
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(toast?.second.orEmpty(), style = M.t.callout, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val icon = said?.icon
+                if (fancy) {
+                    if (icon == R.drawable.ic_check) com.mouara.music.ui.alive.CheckMark(c.accent, 18.dp)
+                    else Icon(painterResource(icon ?: R.drawable.ic_droplet), null, tint = c.accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(said?.text.orEmpty(), style = M.t.callout, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                said?.action?.let { label ->
+                    Spacer(Modifier.width(14.dp))
+                    Text(label, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.pressable({ said?.onAction?.invoke(); Overlay.toast = null }))
+                }
             }
         }
     }
+}
+
+/** A sheet follows the pointer down, and closes when it was pulled far. The wheel only scrolls what is in it. */
+private class SheetPull {
+    var y by androidx.compose.runtime.mutableFloatStateOf(0f)
+
+    suspend fun listen(input: androidx.compose.ui.input.pointer.PointerInputScope, scope: CoroutineScope, dismiss: () -> Unit) = with(input) {
+        fun back() { scope.launch { animate(y, 0f, animationSpec = spring(0.75f, 420f)) { v, _ -> y = v } } }
+        detectVerticalDragGestures(onDragEnd = { if (y > 150.dp.toPx()) dismiss() else back() }, onDragCancel = { back() }) { ch, d -> ch.consume(); y = (y + d).coerceAtLeast(0f) }
+    }
+}
+
+/** Items of a menu that opens come in one after another. */
+class Arrivals { internal var n = 0; internal val since = com.mouara.music.ui.SystemClock.uptimeMillis() }
+val LocalArrivals = androidx.compose.runtime.compositionLocalOf<Arrivals?> { null }
+
+@Composable
+private fun rememberArrivals(): Arrivals? { val on = Fx.on(Fx.menuStagger); return remember(on) { if (on) Arrivals() else null } }
+
+/** The place of this item in the row of arrivals; what comes later (a changed list) is there at once. */
+@Composable
+private fun Modifier.arrives(): Modifier {
+    val all = LocalArrivals.current ?: return this
+    val a = remember(all) { androidx.compose.animation.core.Animatable(if (com.mouara.music.ui.SystemClock.uptimeMillis() - all.since < 400) 0f else 1f) }
+    LaunchedEffect(all) { if (a.value < 1f) { delay(18L * (all.n++).coerceAtMost(14)); a.animateTo(1f, spring(0.8f, 380f)) } }
+    return graphicsLayer { val v = a.value; alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * 16.dp.toPx() }
 }
 
 // ---------------------------------------------------------------- menu building blocks
@@ -251,12 +315,13 @@ fun MenuDivider() {
 fun MenuItem(label: String, icon: Int?, value: String? = null, tint: Color = M.c.text, danger: Boolean = false, onClick: () -> Unit) {
     val c = M.c
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().arrives().clickable(onClick = { com.mouara.music.core.TouchSound.play(); onClick() }).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = M.t.body, color = if (danger) c.danger else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (value != null) Text(value, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(end = 10.dp))
-        if (icon != null) Icon(painterResource(icon), null, tint = if (danger) c.danger else tint, modifier = Modifier.size(21.dp))
+        if (icon == R.drawable.ic_check) com.mouara.music.ui.alive.CheckMark(tint, 21.dp)
+        else if (icon != null) Icon(painterResource(icon), null, tint = if (danger) c.danger else tint, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -267,7 +332,7 @@ fun MenuQuickActions(actions: List<QuickAction>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
-                GlassIconButton(a.icon, a.onClick, size = 54.dp, iconSize = 22.dp, surface = M.c.text.copy(alpha = 0.06f))
+                GlassIconButton(a.icon, a.onClick, size = 54.dp, iconSize = 22.dp, surface = M.c.text.copy(alpha = 0.06f), contentDescription = a.label)
                 Spacer(Modifier.height(6.dp))
                 Text(a.label, style = M.t.caption, color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

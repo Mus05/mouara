@@ -1,5 +1,9 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.mouara.music.ui.components.rowMotion
+import com.mouara.music.core.now
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +27,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,21 +83,21 @@ fun longPress(item: YtItem) {
 
 fun LazyListScope.shelf(s: Shelf, keyPrefix: String) {
     when (s.style) {
-        ShelfStyle.QuickPicks -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { QuickPicks(s) } }
-        ShelfStyle.Moods -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { MoodGrid(s) } }
+        ShelfStyle.QuickPicks -> item(key = "$keyPrefix-${s.title}", contentType = "quick") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { QuickPicks(s) } }
+        ShelfStyle.Moods -> item(key = "$keyPrefix-${s.title}", contentType = "moods") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { MoodGrid(s) } }
         ShelfStyle.List -> {
-            item(key = "$keyPrefix-h-${s.title}") {
+            item(key = "$keyPrefix-h-${s.title}", contentType = "header") {
                 SectionHeader(s.title, Modifier.reveal("$keyPrefix-h-${s.title}"), onMore = s.moreBrowseId?.let { id -> { moreOf(s, id) } })
             }
-            items(s.items.take(8).size, key = { i -> "$keyPrefix-${s.title}-$i-${s.items[i].key}" }) { i ->
+            items(minOf(s.items.size, 8), key = { i -> "$keyPrefix-${s.title}-$i-${s.items[i].key}" }, contentType = { "row" }) { i ->
                 val it = s.items[i]
-                Box(Modifier.reveal("$keyPrefix-${s.title}-$i-${it.key}", delayMs = i * 35L)) {
+                Box(rowMotion().reveal("$keyPrefix-${s.title}-$i-${it.key}", delayMs = i * 35L)) {
                     if (it is Song) SongRow(it, { open(it, s.items, s.title) }, onMore = { Actions.songMenu(it) })
                     else CompactRow(it)
                 }
             }
         }
-        ShelfStyle.Carousel, ShelfStyle.Grid -> item(key = "$keyPrefix-${s.title}") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { Carousel(s) } }
+        ShelfStyle.Carousel, ShelfStyle.Grid -> item(key = "$keyPrefix-${s.title}", contentType = "carousel") { Box(Modifier.reveal("$keyPrefix-${s.title}")) { Carousel(s) } }
     }
 }
 
@@ -102,16 +107,16 @@ private fun moreOf(s: Shelf, id: String) {
 }
 
 @Composable
-fun CompactRow(item: YtItem) {
+fun CompactRow(item: YtItem, highlight: String? = null) {
     val c = M.c
     Row(
         Modifier.fillMaxWidth().pressable({ open(item) }, { longPress(item) }).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.thumbnail, Modifier.size(54.dp), if (item is Artist) androidx.compose.foundation.shape.CircleShape else RoundedRectangle(8.dp), hdSize = 226)
+        com.mouara.music.ui.components.ItemArt(item, Modifier.size(54.dp), if (item is Artist) androidx.compose.foundation.shape.CircleShape else RoundedRectangle(8.dp), 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(com.mouara.music.ui.components.marked(item.title, highlight), style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = com.mouara.music.ui.components.subtitleOf(item)
             Text(
                 listOfNotNull(
@@ -145,7 +150,7 @@ fun QuickPicks(s: Shelf) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val cols = if (wide) 3 else 2
     val perPage = cols * 3
-    val pages = s.items.chunked(perPage)
+    val pages = remember(s.items, perPage) { s.items.chunked(perPage) }
     val state = rememberPagerState { pages.size }
     Column {
         SectionHeader(s.title, subtitle = s.subtitle)
@@ -171,6 +176,7 @@ fun QuickPicks(s: Shelf) {
                 }
             }
         }
+        if (com.mouara.music.core.Fx.pageDots.now()) com.mouara.music.ui.components.PageDots(pages.size, { state.currentPage + state.currentPageOffsetFraction }, Modifier.padding(top = 12.dp))
     }
 }
 
@@ -222,13 +228,17 @@ fun BigCards(title: String, items: List<YtItem>, subtitle: String? = null) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Column {
         SectionHeader(title, subtitle = subtitle)
-        ScrollRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(items, key = { "big-" + it.key }) { item ->
+        val row = rememberLazyListState(); val deep = com.mouara.music.core.Fx.on(com.mouara.music.core.Fx.cardDepth)
+        ScrollRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(items, key = { _, it -> "big-" + it.key }) { at, item ->
+                // -1 at the left edge of the screen, 0 where the first card rests, 1 one card further to the right.
+                val place = { row.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.let { it.offset.toFloat() / it.size.coerceAtLeast(1) } ?: 0f }
                 Box(
-                    Modifier.width(if (wide) 300.dp else 264.dp).aspectRatio(0.82f).clip(RoundedRectangle(24.dp))
+                    Modifier.width(if (wide) 300.dp else 264.dp).aspectRatio(0.82f)
+                        .then(if (!deep) Modifier else Modifier.graphicsLayer { val far = kotlin.math.abs(place()).coerceIn(0f, 1f); val s = 1f - 0.055f * far; scaleX = s; scaleY = s }).clip(RoundedRectangle(24.dp))
                         .pressable({ open(item, items, title) }, { longPress(item) }),
                 ) {
-                    Artwork(item.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 900)
+                    Artwork(item.thumbnail, Modifier.fillMaxSize().then(if (!deep) Modifier else Modifier.graphicsLayer { val p = place().coerceIn(-1.2f, 1.2f); scaleX = 1.16f; scaleY = 1.16f; translationX = -p * size.width * 0.065f }), RoundedRectangle(0.dp), hdSize = 900)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                         Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)

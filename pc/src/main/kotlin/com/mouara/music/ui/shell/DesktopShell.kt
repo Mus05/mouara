@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +48,27 @@ import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
+import com.mouara.music.playback.Loop
+import com.mouara.music.ui.alive.PlayPauseIcon
+import com.mouara.music.ui.alive.RollTime
+import com.mouara.music.ui.alive.SlideIn
+import com.mouara.music.ui.alive.Spinner
+import com.mouara.music.ui.alive.bassGlow
+import com.mouara.music.ui.alive.heartBurst
+import com.mouara.music.ui.alive.sheen
+import com.mouara.music.ui.components.Actions
+import com.mouara.music.ui.player.FancyLine
+import com.mouara.music.ui.player.JumpButton
+import com.mouara.music.ui.player.ScrubExtras
+import com.mouara.music.ui.player.rememberLevels
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.mouara.music.core.formatTime
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
@@ -126,7 +145,7 @@ private fun Sidebar(modifier: Modifier = Modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
             items(listOf(Tab.Home, Tab.Explore, Tab.Radio, Tab.Library), key = { it.name }) { t ->
                 val sel = Nav.tab == t && Nav.depth == 1
-                SideItem(tabIcon(t, sel), tabLabel(t), sel, tintIcon = true) { Nav.playerOpen = false; Nav.select(t) }
+                SideItem(tabIcon(t, sel), tabLabel(t), sel, tintIcon = true, onMenu = { tabShortcuts(t) }) { Nav.playerOpen = false; Nav.select(t) }
             }
             item(key = "lib-label") { SideLabel(tr("Pustaka", "Library")) }
             item(key = "liked") { LibItem(R.drawable.ic_heart, tr("Lagu disukai", "Liked songs"), "liked", lib.liked.size) }
@@ -149,11 +168,11 @@ private fun Sidebar(modifier: Modifier = Modifier) {
             }
             items(lib.playlists, key = { "lp-" + it.id }) { p ->
                 val route = Route.LocalPlaylistPage(p.id)
-                PlaylistItem(p.name, p.cover, Nav.current == route) { openInLibrary(route) }
+                PlaylistItem(p.name, p.cover, Nav.current == route, { Actions.playlistMenu(p.asPlaylist(), p.songs) }) { openInLibrary(route) }
             }
             items(lib.savedPlaylists, key = { "sp-" + it.id }) { p ->
                 val sel = (Nav.current as? Route.PlaylistPage)?.id == p.id
-                PlaylistItem(p.title, p.thumbnail, sel) { openInLibrary(Route.PlaylistPage(p.id, p)) }
+                PlaylistItem(p.title, p.thumbnail, sel, null) { openInLibrary(Route.PlaylistPage(p.id, p)) }
             }
         }
         Box(Modifier.fillMaxWidth().height(0.6.dp).background(c.line))
@@ -184,11 +203,11 @@ private fun SideLabel(text: String, trailing: (@Composable () -> Unit)? = null) 
 }
 
 @Composable
-private fun SideItem(icon: Int, label: String, selected: Boolean, count: Int = 0, tintIcon: Boolean = false, onClick: () -> Unit) {
+private fun SideItem(icon: Int, label: String, selected: Boolean, count: Int = 0, tintIcon: Boolean = false, onMenu: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = M.c
     Row(
         Modifier.fillMaxWidth().height(40.dp).clip(RoundedRectangle(12.dp)).background(if (selected) c.accent.copy(alpha = if (c.dark) 0.20f else 0.12f) else Color.Transparent)
-            .pressable(onClick).padding(horizontal = 12.dp),
+            .pressable(onClick, onMenu).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, tint = if (selected || tintIcon) c.accent else c.text2, modifier = Modifier.size(19.dp))
@@ -206,11 +225,11 @@ private fun LibItem(icon: Int, label: String, kind: String, count: Int) =
     SideItem(icon, label, Nav.current == Route.LibraryList(kind), count) { openLibrary(kind) }
 
 @Composable
-private fun PlaylistItem(name: String, cover: String?, selected: Boolean, onClick: () -> Unit) {
+private fun PlaylistItem(name: String, cover: String?, selected: Boolean, onMenu: (() -> Unit)?, onClick: () -> Unit) {
     val c = M.c
     Row(
         Modifier.fillMaxWidth().height(44.dp).clip(RoundedRectangle(12.dp)).background(if (selected) c.accent.copy(alpha = if (c.dark) 0.20f else 0.12f) else Color.Transparent)
-            .pressable(onClick).padding(horizontal = 8.dp),
+            .pressable(onClick, onMenu).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(cover, Modifier.size(30.dp), RoundedRectangle(7.dp), hdSize = 120)
@@ -233,56 +252,100 @@ private fun PlayerBar(modifier: Modifier = Modifier) {
     val mini by Prefs.miniPlayer.flow.collectAsState()
     val s = song ?: return
     val liked = lib.likedAt.containsKey(s.id)
+    val slide = Fx.on(Fx.titleSlide); val marquee = Fx.on(Fx.miniMarquee); val glows = Fx.on(Fx.playGlow) && playing && !Nav.playerOpen
+    val levels = rememberLevels(glows, slow = true)
     Row(
         // Wobbles when a song lands in it (ui/alive/TapFx.kt).
-        modifier.graphicsLayer { val k = Chrome.kick.value; scaleY = 1f + k; scaleX = 1f - k * 0.3f }.glass(RoundedRectangle(28.dp), tint = c.glassTint).padding(horizontal = 14.dp),
+        modifier.graphicsLayer { val k = Chrome.kick; scaleY = 1f + k; scaleX = 1f - k * 0.3f }.glass(RoundedRectangle(28.dp), tint = c.glassTint).then(if (Fx.on(Fx.glassSheen)) Modifier.clip(RoundedRectangle(28.dp)).sheen(s.id, true, 0.26f) else Modifier).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Song: click to open the full player.
         Row(Modifier.weight(1f).pressable({ Nav.playerOpen = true }), verticalAlignment = Alignment.CenterVertically) {
             Artwork(s.thumbnail, Modifier.size(56.dp).onGloballyPositioned { com.mouara.music.ui.alive.TapFx.target = it.boundsInRoot().center }, RoundedRectangle(12.dp), hdSize = 226)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.weight(1f, fill = false)) { SlideIn(s, slide, contentKey = { it.id }) { s -> Column {
+                Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (marquee) Modifier.basicMarquee(iterations = 3, initialDelayMillis = 3000, repeatDelayMillis = 4000) else Modifier)
                 Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            } } }
             Spacer(Modifier.width(6.dp))
-            BarIcon(if (liked) R.drawable.io_heart else R.drawable.ic_heart, if (liked) c.accent else c.text2) { Library.toggleLike(s) }
+            Box(Modifier.heartBurst(liked, s.id, c.accent)) { BarIcon(if (liked) R.drawable.io_heart else R.drawable.ic_heart, if (liked) c.accent else c.text2, label = if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like")) { Library.toggleLike(s) } }
         }
         // Transport + scrubber.
         Column(Modifier.weight(1.35f).widthIn(max = 620.dp).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BarIcon(R.drawable.ic_shuffle, if (shuffle) c.accent else c.text2, 18.dp) { PlayerConn.toggleShuffle() }
-                BarIcon(R.drawable.io_play_back, c.text, 22.dp) { PlayerConn.prev() }
-                Box(Modifier.size(40.dp).clip(CircleShape).background(c.text).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
-                    if (buffering && playing) CircularProgressIndicator(color = c.bg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    else Icon(painterResource(if (playing) R.drawable.io_pause else R.drawable.io_play), null, tint = c.bg,
-                        modifier = Modifier.size(18.dp).graphicsLayer { translationX = if (playing) 0f else 1.5f })
+                val jumps = Fx.jumpButtons.now()
+                BarIcon(R.drawable.ic_shuffle, if (shuffle) c.accent else c.text2, 18.dp, tr("Rawak", "Shuffle"), spin = 180f) { PlayerConn.toggleShuffle() }
+                if (jumps) JumpButton(-1, c.text)
+                BarIcon(R.drawable.io_play_back, c.text, 22.dp, tr("Lagu sebelum", "Previous song"), push = -1) { PlayerConn.prev() }
+                Box(Modifier.bassGlow(glows, c.text) { levels.frame; levels.beat }.size(40.dp).clip(CircleShape).background(c.text).pressable({ PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
+                    if (buffering && playing) Spinner(c.bg, 18.dp, 2.dp)
+                    else PlayPauseIcon(playing, c.bg, 18.dp, 1.5f)
                 }
-                BarIcon(R.drawable.io_play_forward, c.text, 22.dp) { PlayerConn.next() }
-                BarIcon(if (repeat == Repeat.ONE) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != Repeat.OFF) c.accent else c.text2, 18.dp) { PlayerConn.cycleRepeat() }
+                BarIcon(R.drawable.io_play_forward, c.text, 22.dp, tr("Lagu seterusnya", "Next song"), push = 1) { PlayerConn.next() }
+                if (jumps) JumpButton(1, c.text)
+                BarIcon(if (repeat == Repeat.ONE) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != Repeat.OFF) c.accent else c.text2, 18.dp, tr("Ulang", "Repeat"), spin = 360f) { PlayerConn.cycleRepeat() }
             }
             BarScrubber(c.text)
         }
         // Lyrics, queue, volume, mini player.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-            BarIcon(R.drawable.ic_message_square_quote, c.text2) { Nav.queueOpen = false; Nav.lyricsOpen = true; Nav.playerOpen = true }
-            BarIcon(R.drawable.ic_list_music, c.text2) { Nav.lyricsOpen = false; Nav.queueOpen = true; Nav.playerOpen = true }
+            BarNote(c.text2)
+            BarIcon(R.drawable.ic_message_square_quote, c.text2, label = tr("Lirik", "Lyrics")) { Nav.queueOpen = false; Nav.lyricsOpen = true; Nav.playerOpen = true }
+            BarIcon(R.drawable.ic_list_music, c.text2, label = tr("Barisan", "Queue")) { Nav.lyricsOpen = false; Nav.queueOpen = true; Nav.playerOpen = true }
             // Clicking the song opens the player too, so in a narrower window its button makes room.
             val roomy = com.mouara.music.ui.LocalConfiguration.current.screenWidthDp >= 1400
-            BarVolume(c.text, Modifier.width(if (roomy) 128.dp else 96.dp))
+            val tight = com.mouara.music.ui.LocalConfiguration.current.screenWidthDp < 1120 // else the last icon is squeezed
+            // Beside a note only the loudspeaker stays; the wheel over it still changes the volume.
+            BarVolume(c.text, Modifier.width(if (roomy) 128.dp else if (hasNote()) 36.dp else if (tight) 66.dp else 96.dp))
             val video by com.mouara.music.playback.VideoMode.state.collectAsState()
-            if (!s.isLocal) BarIcon(R.drawable.ic_clapperboard, if (video != com.mouara.music.playback.VideoMode.State.Off) c.accent else c.text2) { com.mouara.music.playback.VideoMode.toggle() }
-            BarIcon(R.drawable.ic_app_window, if (mini) c.accent else c.text2) { Prefs.miniPlayer.value = !mini }
-            if (roomy) BarIcon(R.drawable.ic_maximize_2, c.text2) { Nav.lyricsOpen = false; Nav.queueOpen = false; Nav.playerOpen = true }
+            if (!s.isLocal) BarIcon(R.drawable.ic_clapperboard, if (video != com.mouara.music.playback.VideoMode.State.Off) c.accent else c.text2, label = "Video") { com.mouara.music.playback.VideoMode.toggle() }
+            BarIcon(R.drawable.ic_app_window, if (mini) c.accent else c.text2, label = tr("Pemain mini", "Mini player")) { Prefs.miniPlayer.value = !mini }
+            if (roomy) BarIcon(R.drawable.ic_maximize_2, c.text2, label = tr("Buka pemain", "Open the player")) { Nav.lyricsOpen = false; Nav.queueOpen = false; Nav.playerOpen = true }
         }
     }
 }
 
 @Composable
-private fun BarIcon(icon: Int, tint: Color, size: Dp = 19.dp, onClick: () -> Unit) {
-    Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(size))
+private fun BarIcon(icon: Int, tint: Color, size: Dp = 19.dp, label: String? = null, spin: Float = 0f, push: Int = 0, onClick: () -> Unit) {
+    val scope = rememberCoroutineScope(); val turn = remember { Animatable(0f) }
+    Box(Modifier.size(36.dp).clip(CircleShape).pressable({
+        // Shuffle and repeat turn, previous and next push the way they point.
+        if (spin != 0f && Fx.live(Fx.iconMorph)) scope.launch { turn.snapTo(-spin); turn.animateTo(0f, spring(0.72f, 180f)) }
+        if (push != 0 && Fx.live(Fx.nudge)) scope.launch { turn.snapTo(push * 7f); turn.animateTo(0f, spring(0.38f, 420f)) }
+        onClick()
+    }), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), label, tint = tint, modifier = Modifier.size(size).graphicsLayer { if (push != 0) translationX = turn.value.dp.toPx() else if (spin == 180f) rotationX = turn.value else rotationZ = turn.value })
+    }
+}
+
+/** Whether [BarNote] says anything. A narrow window has no room for it; the player shows the same. */
+@Composable
+private fun hasNote(): Boolean {
+    val at by NowPlaying.sleepAt.collectAsState(); val songs by NowPlaying.sleepSongs.collectAsState(); val a by Loop.a.collectAsState()
+    val says = at > 0 || songs > 0 || a != null || Prefs.speed.now() != 1f || Prefs.pitch.now() != 1f || Fx.privateSession.now()
+    return says && com.mouara.music.ui.LocalConfiguration.current.screenWidthDp >= 1180
+}
+
+/** Only while it applies: what the sleep timer has left, a changed tempo, a repeated part, a private session. Click to change it. */
+@Composable
+private fun BarNote(tint: Color) {
+    val at by NowPlaying.sleepAt.collectAsState(); val songs by NowPlaying.sleepSongs.collectAsState(); val a by Loop.a.collectAsState(); val b by Loop.b.collectAsState()
+    val speed = Prefs.speed.now(); val pitch = Prefs.pitch.now()
+    if (!hasNote()) return
+    val (icon, text, act) = when {
+        songs > 0 -> Triple(R.drawable.ic_moon, "$songs", { Actions.sleepTimer() })
+        at > 0 -> {
+            var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+            androidx.compose.runtime.LaunchedEffect(at) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+            Triple(R.drawable.ic_moon, formatTime((at - now).coerceAtLeast(0)), { Actions.sleepTimer() })
+        }
+        a != null -> Triple(R.drawable.ic_repeat, if (b == null) "A" else "A-B", { if (b == null) Loop.mark() else Loop.clear() })
+        speed != 1f || pitch != 1f -> Triple(R.drawable.ic_gauge, "%.2f".format(java.util.Locale.US, speed).trimEnd('0').trimEnd('.') + "×", { Actions.tempoPitch() })
+        else -> Triple(R.drawable.ic_eye_off, "", { Fx.privateSession.value = false; Overlay.toast(tr("Sejarah disimpan semula", "History is kept again"), R.drawable.ic_clock) })
+    }
+    Row(Modifier.padding(end = 6.dp).clip(Capsule()).background(tint.copy(alpha = 0.12f)).pressable(act).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(13.dp))
+        if (text.isNotEmpty()) { Spacer(Modifier.width(5.dp)); Text(text, style = M.t.caption, color = tint, maxLines = 1) }
     }
 }
 
@@ -297,8 +360,9 @@ private fun BarScrubber(fg: Color) {
     val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val shown = if (dragging) (dragFrac * dur).toLong() else pos
     val time = M.t.caption.copy(fontFamily = Mono, fontSize = 11.sp)
+    val look = Fx.scrubStyle.now(); val total = Fx.timeTotal.now()
     Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(formatTime(shown), style = time, color = fg.copy(alpha = 0.6f), modifier = Modifier.width(40.dp))
+        RollTime(formatTime(shown), time, fg.copy(alpha = 0.6f), Modifier.width(40.dp), still = dragging)
         Box(
             Modifier.weight(1f).fillMaxHeight()
                 .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) PlayerConn.seek((o.x / size.width * dur).toLong()) } }
@@ -311,12 +375,15 @@ private fun BarScrubber(fg: Color) {
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(if (dragging) 7.dp else 4.dp).clip(Capsule()).background(fg.copy(alpha = 0.14f))) {
+            if (look != "plain") FancyLine(look, frac, fg, dragging)
+            else Box(Modifier.fillMaxWidth().height(if (dragging) 7.dp else 4.dp).clip(Capsule()).background(fg.copy(alpha = 0.14f))) {
                 Box(Modifier.fillMaxWidth(buffered.coerceIn(0f, 1f)).fillMaxHeight().background(fg.copy(alpha = 0.10f)))
                 Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(fg.copy(alpha = 0.85f)))
             }
+            ScrubExtras(frac, dragging, dur, fg, if (dragging) 7.dp else 4.dp)
         }
-        Text(formatTime(dur), style = time, color = fg.copy(alpha = 0.6f), modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        // A click changes between the whole length and what is left.
+        RollTime(if (total) "-" + formatTime((dur - shown).coerceAtLeast(0)) else formatTime(dur), time, fg.copy(alpha = 0.6f), Modifier.width(if (total) 46.dp else 40.dp).pressable({ Fx.timeTotal.value = !total }), end = true, still = dragging)
     }
 }
 

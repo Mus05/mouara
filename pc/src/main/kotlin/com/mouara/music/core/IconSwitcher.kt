@@ -26,6 +26,9 @@ object IconSwitcher {
         AppIcon("Aurora", R.drawable.icon_bg_aurora, R.drawable.icon_fg_drop),
     )
 
+    /** Choices of 3.0 and 3.1. Their entries stay in the manifest with the original icon: whoever had chosen one keeps an app in the launcher. */
+    private val retired = listOf("Cocoa", "Drop")
+
     val options: List<String> get() = icons.map { it.key }
 
     fun labelOf(key: String): String = icons.firstOrNull { it.key == key }?.label ?: key

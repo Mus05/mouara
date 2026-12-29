@@ -1,5 +1,12 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import com.mouara.music.ui.components.AccentButton
+import com.mouara.music.ui.components.rowMotion
+import com.mouara.music.core.now
+import com.mouara.music.core.Fx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,6 +135,9 @@ fun SearchScreen() {
     val lib by Library.data.collectAsState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val listState = rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }; val asks = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { if (Fx.searchKeyboard.value && SearchState.query.isEmpty()) { kotlinx.coroutines.delay(250); runCatching { asks.requestFocus() } } }
     val backdrop = rememberLayerBackdrop()
     LaunchedEffect(Unit) {
         snapshotFlow { SearchState.query }.debounce(250).distinctUntilChanged().collect { q ->
@@ -151,19 +161,28 @@ fun SearchScreen() {
             when {
                 SearchState.source == 1 -> {
                     val q = SearchState.query.trim()
+                    val sets = if (q.length < 2) emptyList() else (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).filter { it.title.contains(q, true) || (it is Album && it.artistText.contains(q, true)) }
+                    if (sets.isNotEmpty()) { item(key = "lib-sets-h") { SectionHeader(tr("Album, artis dan playlist", "Albums, artists and playlists") + " · ${sets.size}") }; items(sets, key = { "lib-" + it.key }) { CompactRow(it, q) } }
                     val all = (lib.liked + lib.local + lib.downloads + lib.playlists.flatMap { it.songs }).distinctBy { it.id }
                     val hits = if (q.isBlank()) all.take(50) else all.filter { it.title.contains(q, true) || it.artistText.contains(q, true) || it.album?.title?.contains(q, true) == true }
-                    if (hits.isEmpty()) item { EmptyState(R.drawable.ic_search, tr("Tiada padanan dalam pustaka", "No matches in your library")) }
-                    items(hits.size, key = { "lib-${hits[it].id}" }) { i -> SongRow(hits[i], { com.mouara.music.playback.PlayerConn.play(hits, i) }, onMore = { Actions.songMenu(hits[i]) }) }
+                    if (hits.isEmpty() && sets.isEmpty()) item { EmptyState(R.drawable.ic_search, tr("Tiada padanan dalam pustaka", "No matches in your library")) { if (q.isNotBlank()) AccentButton(tr("Cari di YouTube Music", "Search YouTube Music"), R.drawable.ic_search, { SearchState.source = 0; SearchState.submit(q) }) } }
+                    if (hits.isNotEmpty() && q.isNotBlank()) item(key = "lib-n") { SectionHeader(tr("Lagu", "Songs") + " · ${hits.size}") }
+                    items(hits.size, key = { "lib-${hits[it].id}" }) { i -> SongRow(hits[i], { com.mouara.music.playback.PlayerConn.play(hits, i) }, modifier = rowMotion(), onMore = { Actions.songMenu(hits[i]) }, highlight = q) }
                 }
                 typing -> {
+                    if (SearchState.query.contains("https://") || SearchState.query.contains("youtu.be/")) item(key = "link") {
+                        Row(Modifier.fillMaxWidth().pressable({ focus.clearFocus(); openLink(SearchState.query, scope) }).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.ic_link), null, tint = c.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))
+                            Text(tr("Buka pautan ini", "Open this link"), style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
+                        }
+                    }
                     val sug = SearchState.suggestions
                     if (sug != null) {
                         items(sug.queries, key = { "q-$it" }) { q ->
                             Row(Modifier.fillMaxWidth().pressable({ focus.clearFocus(); SearchState.submit(q) }).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(R.drawable.ic_search), null, tint = c.text3, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(12.dp))
-                                Text(q, style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(com.mouara.music.ui.components.marked(q, SearchState.query), style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Icon(painterResource(R.drawable.ic_arrow_up), null, tint = c.text3, modifier = Modifier.size(16.dp).pressable({ SearchState.query = q }))
                             }
                         }
@@ -197,10 +216,7 @@ fun SearchScreen() {
                         ScrollRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(SearchFilter.entries, key = { it.name }) { f ->
                                 val sel = SearchState.filter == f
-                                Box(
-                                    Modifier.clip(Capsule()).background(if (sel) c.text else c.chip)
-                                        .pressable({ SearchState.filter = f; SearchState.run() }).padding(horizontal = 15.dp, vertical = 8.dp),
-                                ) { Text(filterLabel(f), style = M.t.callout, color = if (sel) c.bg else c.text) }
+                                com.mouara.music.ui.components.SoftChip(filterLabel(f), sel) { SearchState.filter = f; SearchState.run() }
                             }
                         }
                     }
@@ -216,7 +232,14 @@ fun SearchScreen() {
                             items(r.items.size, key = { j -> "f-$j-${r.items[j].key}" }) { j -> ResultRow(r.items[j], r.items) }
                             if (SearchState.loading) item { Loading() }
                         }
-                        if (r.items.isEmpty() && r.shelves.isEmpty() && r.top == null) item { EmptyState(R.drawable.ic_search, tr("Tiada keputusan", "No results")) }
+                        if (r.items.isEmpty() && r.shelves.isEmpty() && r.top == null) item {
+                            EmptyState(R.drawable.ic_search, tr("Tiada keputusan", "No results"), tr("Semak ejaan, atau cuba nama artis sahaja.", "Check the spelling, or try only the artist's name.")) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (SearchState.filter != SearchFilter.All) AccentButton(tr("Cari semua jenis", "Search everything"), null, { SearchState.filter = SearchFilter.All; SearchState.run() })
+                                    AccentButton(tr("Cari dalam Pustaka", "Search my library"), null, { SearchState.source = 1 }, filled = false)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -225,7 +248,7 @@ fun SearchScreen() {
         Column(Modifier.fillMaxWidth().padding(top = top + 8.dp)) {
             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).height(48.dp).glass(Capsule(), backdrop).padding(horizontal = 16.dp),
+                    Modifier.weight(1f).height(48.dp).then(if (Fx.searchGlow.now()) Modifier.glowing(focused, c.accent) else Modifier).glass(Capsule(), backdrop).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(R.drawable.ic_search), null, tint = c.text2, modifier = Modifier.size(19.dp))
@@ -236,12 +259,12 @@ fun SearchScreen() {
                             SearchState.query, { SearchState.query = it }, singleLine = true,
                             textStyle = M.t.body.copy(color = c.text), cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); SearchState.submit() }),
-                            modifier = Modifier.fillMaxWidth(),
+                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); if (SearchState.query.contains("https://")) openLink(SearchState.query, scope) else SearchState.submit() }),
+                            modifier = Modifier.fillMaxWidth().focusRequester(asks).onFocusChanged { focused = it.isFocused },
                         )
                     }
                     if (SearchState.query.isNotEmpty()) Icon(
-                        painterResource(R.drawable.ic_x), null, tint = c.text2,
+                        painterResource(R.drawable.ic_x), tr("Kosongkan", "Clear"), tint = c.text2,
                         modifier = Modifier.size(20.dp).clip(CircleShape).pressable({ SearchState.query = ""; SearchState.submitted = ""; SearchState.result = null }),
                     )
                 }
@@ -262,6 +285,26 @@ fun SearchScreen() {
     }
 }
 
+/** A pasted link: YouTube opens here, Spotify is imported. */
+private fun openLink(text: String, scope: kotlinx.coroutines.CoroutineScope) {
+    val t = text.trim()
+    SearchState.query = ""; SearchState.submitted = ""; SearchState.result = null
+    if ("open.spotify.com" in t) {
+        com.mouara.music.ui.components.Overlay.toast(tr("Mengimport dari Spotify…", "Importing from Spotify…"), R.drawable.ic_download)
+        com.mouara.music.App.ui.launch { com.mouara.music.sync.SpotifyImport.import(t).onSuccess { com.mouara.music.ui.components.Overlay.toast(tr("$it lagu diimport", "Imported $it songs"), R.drawable.ic_check) }.onFailure { com.mouara.music.ui.components.Overlay.toast(tr("Pautan Spotify tak dapat dibuka", "Couldn't open that Spotify link"), R.drawable.ic_octagon_exclamation_point) } }
+    } else com.mouara.music.ui.nav.DeepLinks.open(if ("://" in t) t else "https://$t", com.mouara.music.App.ui)
+}
+
+/** A soft ring of the accent colour while the field is being typed in. */
+@Composable
+private fun Modifier.glowing(on: Boolean, color: androidx.compose.ui.graphics.Color): Modifier {
+    val p = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(0.7f, 260f), label = "glow")
+    return drawBehind {
+        val v = p.value.coerceIn(0f, 1.2f); if (v < 0.01f) return@drawBehind
+        for (i in 3 downTo 1) { val o = i * 2.6.dp.toPx() * v; drawRoundRect(color.copy(alpha = 0.16f * v.coerceAtMost(1f)), androidx.compose.ui.geometry.Offset(-o, -o), androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o), androidx.compose.ui.geometry.CornerRadius(size.height / 2 + o)) }
+    }
+}
+
 private fun filterLabel(f: SearchFilter) = when (f) {
     SearchFilter.All -> tr("Semua", "All")
     SearchFilter.Songs -> tr("Lagu", "Songs")
@@ -274,9 +317,9 @@ private fun filterLabel(f: SearchFilter) = when (f) {
 
 @Composable
 private fun ResultRow(item: YtItem, context: List<YtItem> = emptyList()) {
-    if (item is Song) SongRow(item, { com.mouara.music.playback.PlayerConn.playRadio(item, tr("Main dari Carian", "Playing from Search")) }, onMore = { Actions.songMenu(item) },
+    if (item is Song) SongRow(item, highlight = SearchState.submitted, onClick = { com.mouara.music.playback.PlayerConn.playRadio(item, tr("Main dari Carian", "Playing from Search")) }, onMore = { Actions.songMenu(item) },
         subtitle = listOfNotNull(if (item.isVideo) tr("Video", "Video") else tr("Lagu", "Song"), item.artistText.ifBlank { null }, item.playsLabel).joinToString(" · "))
-    else CompactRow(item)
+    else CompactRow(item, SearchState.submitted)
 }
 
 @Composable

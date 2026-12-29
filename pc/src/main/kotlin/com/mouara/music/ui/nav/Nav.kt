@@ -27,6 +27,8 @@ sealed interface Route {
     data object Login : Route
     data object Equalizer : Route
     data object SyncPc : Route
+    /** Puts the songs of one of Mouara's own playlists in another order. */
+    data class Rearrange(val id: String) : Route
     /** Pair devices: let this PC be controlled, or control another device. */
     data object Remote : Route
     /** The remote control for another device, reached at [link] (http://ip:port/?k=key). */
@@ -50,7 +52,7 @@ object Nav {
     var reselect by mutableStateOf(0)
         private set
     /** Name under which a page's scroll position and other state are kept. */
-    fun pageKey(t: Tab, depth: Int, r: Route) = "${t.name}/$depth/${r.hashCode()}"
+    fun pageKey(t: Tab, depth: Int, r: Route) = "${t.name}/$depth/${r.javaClass.simpleName}-${r.hashCode()}" // two kinds of page can have the same hash (both made of one id)
     /** Every page that can still be returned to, in all tabs. */
     fun openPages(): Set<String> = stacks.flatMap { (t, s) -> s.mapIndexed { i, r -> pageKey(t, i + 1, r) } }.toSet()
 

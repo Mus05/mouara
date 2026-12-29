@@ -206,17 +206,27 @@ object AudioCache {
 
     fun sizeBytes(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0L
 
+    private fun kept(): Set<String> = com.mouara.music.data.Library.data.value.downloads.mapTo(HashSet()) { it.id }
+    private fun id(f: File) = f.name.substringBeforeLast('_')
+
+    fun downloadBytes(): Long { val k = kept(); return dir.listFiles()?.filter { id(it) in k }?.sumOf { it.length() } ?: 0L }
+    fun playbackBytes(): Long { val k = kept(); return dir.listFiles()?.filter { id(it) !in k }?.sumOf { it.length() } ?: 0L }
+
+    /** Everything that was only kept for playing it again. Downloads stay. */
+    fun clearPlayback() { val k = kept(); dir.listFiles()?.filter { id(it) !in k }?.forEach { it.delete() } }
+    fun remove(videoId: String) { dir.listFiles()?.filter { id(it) == videoId }?.forEach { it.delete() } }
+
     fun clear() { dir.listFiles()?.forEach { it.delete() } }
 
     /** Songs the user downloaded on purpose are never trimmed. */
     fun trim() {
-        val keep = com.mouara.music.data.Library.data.value.downloads.mapTo(HashSet()) { it.id }
+        val keep = kept()
         val max = Prefs.cacheMb.value.toLong() * 1024 * 1024
         val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
         var total = 0L
         files.forEach { f ->
             total += f.length()
-            if (total > max && f.name.substringBefore('_') !in keep) f.delete()
+            if (total > max && id(f) !in keep) f.delete()
         }
     }
 }

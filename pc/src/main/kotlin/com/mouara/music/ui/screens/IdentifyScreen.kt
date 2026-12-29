@@ -103,6 +103,7 @@ fun IdentifyScreen() {
             when (val r = Recognizer.listen({ level = it }, { stage = it })) {
                 is IdOutcome.Found -> {
                     result = r; state = IdState.Found
+                    com.mouara.music.core.Haptic.thump()
                     Library.addIdentified(Identified(r.title, r.artist, r.art))
                 }
                 IdOutcome.NotFound -> state = IdState.NotFound
@@ -126,6 +127,14 @@ fun IdentifyScreen() {
             if (song == null) { Overlay.toast(tr("Tidak dijumpai di YouTube Music", "Not found on YouTube Music")); return@launch }
             PlayerConn.play(listOf(song), from = tr("Dikenal pasti", "Identified"))
             Nav.playerOpen = true
+        }
+    }
+    fun like(title: String, artist: String) {
+        scope.launch {
+            val song = runCatching { YouTube.search("$title $artist", SearchFilter.Songs) }.getOrNull()?.let { r -> (listOfNotNull(r.top) + r.items + r.shelves.flatMap { it.items }).filterIsInstance<Song>().firstOrNull() }
+            if (song == null) { Overlay.toast(tr("Tidak dijumpai di YouTube Music", "Not found on YouTube Music")); return@launch }
+            if (!Library.isLiked(song.id)) Library.toggleLike(song)
+            com.mouara.music.core.Haptic.thump(); Overlay.toast(tr("Ditambah ke Lagu disukai", "Added to Liked songs"), R.drawable.ic_heart)
         }
     }
     fun searchFor(title: String, artist: String) {
@@ -188,6 +197,8 @@ fun IdentifyScreen() {
                         AccentButton(tr("Main", "Play"), R.drawable.io_play, { playMatch(r.title, r.artist) }, Modifier.weight(1f))
                         AccentButton(tr("Cari", "Search"), R.drawable.ic_search, { searchFor(r.title, r.artist) }, Modifier.weight(1f), filled = false)
                     }
+                    Spacer(Modifier.height(10.dp))
+                    AccentButton(tr("Suka lagu ini", "Like this song"), R.drawable.ic_heart, { like(r.title, r.artist) }, Modifier.fillMaxWidth(), filled = false)
                 }
             }
         }
@@ -206,6 +217,8 @@ fun IdentifyScreen() {
                         Text(i.artist, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(painterResource(R.drawable.io_play), null, tint = c.accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Icon(painterResource(R.drawable.ic_x), tr("Buang", "Remove"), tint = c.text3, modifier = Modifier.size(20.dp).pressable({ Library.removeIdentified(i) }))
                 }
             }
         }

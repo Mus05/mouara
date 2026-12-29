@@ -41,7 +41,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.mouara.music.core.Fx
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.now
 import com.mouara.music.ui.glass.kit.InteractiveHighlight
 import com.mouara.music.ui.theme.M
 
@@ -86,6 +88,7 @@ fun Modifier.glass(
     val level = glassLevel()
     val c = M.c
     val fill = if (tint.isSpecified) tint else c.glassTint
+    val amount = Fx.glassAmount.now() / 100f
     if (level == GlassLevel.Frosted) {
         val solid = if (c.dark) Color(0xFF26262B).copy(alpha = 0.92f) else Color(0xFFFDFDFE).copy(alpha = 0.94f)
         return this
@@ -101,10 +104,10 @@ fun Modifier.glass(
         shape = { shape },
         effects = {
             vibrancy()
-            blur(blur.toPx())
+            blur(blur.toPx() * amount)
             if (level == GlassLevel.Full) {
                 val p = pressProgress()
-                lens(lens.toPx() * (1f + 0.3f * p), lensAmount.toPx() * (1f + 0.3f * p), depthEffect = true, chromaticAberration = true)
+                lens(lens.toPx() * (1f + 0.3f * p) * amount.coerceAtMost(1.5f), lensAmount.toPx() * (1f + 0.3f * p) * amount.coerceAtMost(1.5f), depthEffect = true, chromaticAberration = true)
             }
         },
         highlight = if (highlight) ({ Highlight.Default.copy(alpha = if (c.dark) 0.7f else 1f) }) else null,

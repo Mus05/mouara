@@ -23,7 +23,7 @@ object PlaybackClock {
         val engine = PlayerConn.engine
         val real = (if (engine.hasSession) engine.positionMs else NowPlaying.position.value).toDouble()
         val t = System.nanoTime()
-        val guess = shown + (t - at) / 1e6
+        val guess = shown + (t - at) / 1e6 * engine.pace
         shown = if (!engine.isPlaying || NowPlaying.buffering.value || abs(guess - real) > 120) real else guess + (real - guess) * 0.06
         at = t
         return VideoMode.toSong(shown.toLong())

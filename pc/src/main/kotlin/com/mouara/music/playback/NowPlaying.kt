@@ -36,6 +36,8 @@ object NowPlaying {
     val sleepEndOfSong = MutableStateFlow(false)
     val video = MutableStateFlow(false)
     val videoAvailable = MutableStateFlow(false)
+    /** Stop after this many more songs, the current one included. 0 = off. */
+    val sleepSongs = MutableStateFlow(0)
     val stream = MutableStateFlow<ResolvedStream?>(null)
     /** 0..1 of the current song already downloaded. */
     val buffered = MutableStateFlow(0f)

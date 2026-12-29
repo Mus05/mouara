@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -53,6 +54,9 @@ import com.mouara.music.ui.theme.MouaraTheme
 import kotlinx.coroutines.flow.debounce
 import okio.Path.Companion.toOkioPath
 
+/** Raised with every version that has something to tell ("What's new"). */
+private const val NEWS = 33
+
 fun main() {
     App.init()
     SingletonImageLoader.setSafe { ctx ->
@@ -68,6 +72,7 @@ fun main() {
 
     application {
         var mainVisible by remember { mutableStateOf(true) }
+        var quietFrom by remember { mutableStateOf(0.35f) }
         val mediaKeys by Prefs.mediaKeys.flow.collectAsState()
         val playing by NowPlaying.playing.collectAsState()
         val song by NowPlaying.song.collectAsState()
@@ -90,6 +95,7 @@ fun main() {
         // Tray icon: the way back when the window was closed with music still playing.
         Tray(
             icon = icon,
+            state = com.mouara.music.core.Notes.tray,
             tooltip = song?.let { "${it.title} — ${it.artistText}" } ?: "Mouara",
             onAction = { mainVisible = true },
             menu = {
@@ -98,6 +104,15 @@ fun main() {
                 Item(if (playing) tr("Jeda", "Pause") else tr("Main", "Play"), enabled = song != null) { PlayerConn.toggle() }
                 Item(tr("Seterusnya", "Next"), enabled = song != null) { PlayerConn.next() }
                 Item(tr("Sebelumnya", "Previous"), enabled = song != null) { PlayerConn.prev() }
+                Separator()
+                // What a long press on the phone's app icon offers.
+                Item(tr("Cari", "Search")) { mainVisible = true; Nav.playerOpen = false; Nav.select(Tab.Search) }
+                Item(tr("Kenal lagu", "Identify a song")) { mainVisible = true; Nav.playerOpen = false; if (Nav.current != com.mouara.music.ui.nav.Route.Identify) Nav.push(com.mouara.music.ui.nav.Route.Identify) }
+                Item(tr("Rawak lagu disukai", "Shuffle liked songs")) {
+                    val l = com.mouara.music.data.Library.data.value.liked
+                    if (l.isEmpty()) { mainVisible = true; com.mouara.music.ui.components.Overlay.toast(tr("Belum ada lagu disukai", "No liked songs yet"), R.drawable.ic_heart) }
+                    else PlayerConn.play(l, 0, shuffle = true, from = tr("Lagu disukai", "Liked songs"))
+                }
                 Separator()
                 CheckboxItem(tr("Pemain mini", "Mini player"), mini) { Prefs.miniPlayer.value = it }
                 Separator()
@@ -131,9 +146,15 @@ fun main() {
             visible = mainVisible,
             title = "Mouara",
             icon = icon,
-            // Space reaches this only when no text field took it, so typing a search is never interrupted.
+            // These reach the window only when no text field took them, so typing a search is never interrupted.
             onKeyEvent = { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Spacebar && NowPlaying.song.value != null) { PlayerConn.toggle(); true } else false
+                if (e.type != KeyEventType.KeyDown || NowPlaying.song.value == null) false
+                else when {
+                    e.key == Key.Spacebar -> { PlayerConn.toggle(); true }
+                    e.isShiftPressed && e.key == Key.DirectionRight -> { PlayerConn.seekBy(com.mouara.music.core.Fx.jumpSecs.value * 1000L); true }
+                    e.isShiftPressed && e.key == Key.DirectionLeft -> { PlayerConn.seekBy(-com.mouara.music.core.Fx.jumpSecs.value * 1000L); true }
+                    else -> false
+                }
             },
             onPreviewKeyEvent = { e ->
                 if (e.type != KeyEventType.KeyDown) false
@@ -145,6 +166,9 @@ fun main() {
                     e.isCtrlPressed && e.key == Key.DirectionUp -> { PlayerConn.setVolume(Prefs.volume.value + 0.05f); true }
                     e.isCtrlPressed && e.key == Key.DirectionDown -> { PlayerConn.setVolume(Prefs.volume.value - 0.05f); true }
                     e.isCtrlPressed && e.key == Key.F -> { Nav.playerOpen = false; Nav.select(Tab.Search); true }
+                    e.isCtrlPressed && e.key == Key.M -> { if (Prefs.volume.value > 0.001f) { quietFrom = Prefs.volume.value; PlayerConn.setVolume(0f) } else PlayerConn.setVolume(quietFrom); true }
+                    e.isCtrlPressed && e.key == Key.L -> { PlayerConn.toggleLike(); true }
+                    e.key == Key.F5 -> com.mouara.music.ui.alive.Refresh.now()
                     e.key == Key.MediaPlayPause -> { PlayerConn.toggle(); true }
                     e.key == Key.MediaNext -> { PlayerConn.next(); true }
                     e.key == Key.MediaPrevious -> { PlayerConn.prev(); true }
@@ -153,7 +177,23 @@ fun main() {
             },
         ) {
             window.minimumSize = if (System.getProperty("mouara.script") != null) java.awt.Dimension(320, 300) else java.awt.Dimension(480, 560)
+            // Before anything is drawn, so the very first animation already runs at the chosen pace.
+            com.mouara.music.core.Pace.Here()
             LaunchedEffect(Unit) { DevHooks.start(window) }
+            androidx.compose.runtime.DisposableEffect(window) {
+                val l = object : java.awt.event.WindowAdapter() { override fun windowActivated(e: java.awt.event.WindowEvent?) { Thread { com.mouara.music.core.Phone.read() }.apply { isDaemon = true }.start() } }
+                window.addWindowListener(l); onDispose { window.removeWindowListener(l) }
+            }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(20_000); com.mouara.music.backup.Backup.weekly() }
+            LaunchedEffect(Unit) {
+                // Once after the update; somebody who has just installed Mouara has no "before" to compare with.
+                if (com.mouara.music.core.Fx.newsSeen.value >= NEWS || System.getProperty("mouara.script") != null) return@LaunchedEffect
+                kotlinx.coroutines.delay(3500)
+                val d = com.mouara.music.data.Library.data.value
+                val overlay = com.mouara.music.ui.components.Overlay
+                if (d.history.isNotEmpty() || d.liked.isNotEmpty()) { if (Nav.playerOpen || overlay.entries.isNotEmpty()) return@LaunchedEffect; com.mouara.music.ui.settings.newsSheet() }
+                com.mouara.music.core.Fx.newsSeen.value = NEWS
+            }
             LaunchedEffect(Unit) {
                 if (System.getProperty("mouara.script") != null) return@LaunchedEffect
                 kotlinx.coroutines.delay(6000)
@@ -171,6 +211,9 @@ fun main() {
                         Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { ev ->
                             // The mouse "back" side button behaves like the phone's back gesture.
                             if (ev.button?.index == 3) BackDispatcher.back()
+                        }.onPointerEvent(PointerEventType.Move) { ev ->
+                            val at = ev.changes.firstOrNull()?.position
+                            if (at != null && size.width > 0 && size.height > 0) com.mouara.music.ui.player.Mouse.at = androidx.compose.ui.geometry.Offset((at.x / size.width * 2f - 1f).coerceIn(-1f, 1f), (at.y / size.height * 2f - 1f).coerceIn(-1f, 1f))
                         },
                     ) {
                         CompositionLocalProvider(LocalConfiguration provides Configuration(maxWidth.value.toInt(), maxHeight.value.toInt())) {
