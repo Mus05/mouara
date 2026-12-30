@@ -1,6 +1,5 @@
 package com.mouara.music.geng
 
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.mouara.music.R
 import com.mouara.music.core.Fx
@@ -53,6 +52,10 @@ object Jams {
     val asks = MutableStateFlow<List<Ask>>(emptyList())
     /** Whose answer (or player) is being waited for. */
     val joining = MutableStateFlow<String?>(null)
+
+    /** How late the sound of this phone's speaker is, in ms (a Bluetooth speaker). */
+    val lag = com.mouara.music.core.int("jam_lag", 0)
+    val prefs: List<com.mouara.music.core.Pref<*>> get() = listOf(lag)
 
     private class Own(val songs: List<Song>, val index: Int, val pos: Long, val name: String, val playing: Boolean)
 
@@ -121,7 +124,9 @@ object Jams {
         val p = service?.player ?: return
         val hidden = !GengPrefs.shows.value || Fx.privateSession.value
         val s = if (hidden) null else NowPlaying.song.value
-        val playing = s != null && p.playWhenReady && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED
+        val j0 = _session.value
+        // A room that waits can be joined although nothing sounds yet.
+        val playing = s != null && (p.playWhenReady || j0 != null && j0.mine && (j0.extra.set.value.wait || j0.now.value?.playing == true)) && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED
         val j = _session.value; val pos = p.currentPosition; val now = c.cloud.now()
         val new = Told(s?.id, playing, GengPrefs.door.value, if (j == null || j.mine) "" else j.host, pos, now)
         val old = told
@@ -143,7 +148,8 @@ object Jams {
                 alone?.cancel()
                 // Everybody has left: after a while this is an ordinary player again.
                 // (Closing cancels this very wait, so it lets go of it first; the goodbye must still be sent.)
-                if (who.isEmpty()) alone = scope?.launch { delay(20_000); if (_session.value === s) { alone = null; close(); runCatching { s.leave() } } }
+                if (who.isNotEmpty()) waiting = false
+                if (who.isEmpty() && !waiting) alone = scope?.launch { delay(20_000); if (_session.value === s) { alone = null; close(); runCatching { s.leave() } } }
             }
         }
     }
@@ -189,6 +195,9 @@ object Jams {
         val me = c.me ?: return
         val live = c.cloud.get(At.live(g, host)).read<Live>()
         val name = name(c, g, host)
+        // A session that is full says so before anybody goes in.
+        val most = c.cloud.get("${At.jam(g, host)}/set").read<JamSet>()?.most ?: 0
+        if (most > 0 && ((c.cloud.get("${At.jam(g, host)}/people") as? JsonObject)?.keys.orEmpty() - me).size >= most) { Overlay.toast(tr("Sesi $name dah penuh ($most orang)", "$name's session is full ($most people)"), R.drawable.ic_users); return }
         if (live?.listening != true) { Overlay.toast(tr("$name dah berhenti dengar", "$name has stopped listening")); return }
         if (live.door == Door.SHUT) { Overlay.toast(tr("$name nak dengar sendiri sekarang", "$name wants to listen alone right now")); return }
         if (live.door == Door.ASK) {
@@ -224,12 +233,24 @@ object Jams {
         if (VideoMode.wanted.value) VideoMode.set(false)
         Loop.clear()
         val d = ExoDeck(sv.player); deck = d
-        val s = JamSession(c, g, host, d, sc, ::more)
+        val s = JamSession(c, g, host, d, sc, ::more); s.lag = lag.value.toLong(); begun = System.currentTimeMillis()
         d.onEnded = s::onEnded; d.onHushed = s::hold
         _session.value = s
         sv.together(true)
         watching?.cancel()
         watching = sc.launch {
+            launch { lag.flow.collect { s.lag = it.toLong() } }
+            launch { s.extra.refused.collect { r -> Overlay.toast(if (r == Refusal.Played) tr("Lagu itu dah dimainkan dalam sesi ini", "That song was already played in this session") else tr("Had ${s.extra.set.value.each} lagu seorang. Tunggu lagu kau dimainkan.", "${s.extra.set.value.each} songs each. Wait until yours have played."), R.drawable.ic_hourglass) } }
+            launch {
+                var was: Set<String>? = null
+                s.people.collect { p ->
+                    val now = p.toSet() - s.me; val old = was; was = now
+                    if (old == null || s.extra.set.value.quiet) return@collect
+                    // The first guest is told about by whoever opens the session.
+                    (now - old).firstOrNull()?.takeIf { old.isNotEmpty() || !s.mine }?.let { Overlay.toast(tr("${name(c, g, it)} masuk", "${name(c, g, it)} came in"), R.drawable.ic_user_plus) }
+                    (old - now).firstOrNull()?.takeIf { it != host }?.let { Overlay.toast(tr("${name(c, g, it)} keluar", "${name(c, g, it)} left"), R.drawable.ic_user_minus) }
+                }
+            }
             launch {
                 s.over.first { it }
                 val name = name(c, g, host)
@@ -260,11 +281,39 @@ object Jams {
     private fun close() {
         val s = _session.value ?: return
         _session.value = null
+        keep(s)
         s.stop(); deck?.release(); deck = null; alone?.cancel()
         // The one who watches may be the one who calls this.
         val w = watching; watching = null; scope?.launch { w?.cancel() }
-        service?.let { it.together(false); it.player.playbackParameters = PlaybackParameters(Prefs.speed.value, Prefs.pitch.value) }
+        service?.together(false)
     }
+
+    private var begun = 0L
+    /** For the history: only what was really a session. */
+    private fun keep(s: JamSession) {
+        val others = s.extra.met - s.me; val songs = s.extra.heard.values.map { it.song }.distinctBy { it.id }
+        if (others.isEmpty() || songs.isEmpty()) return
+        val c = Geng.client ?: return; val at = begun; val name = s.extra.set.value.name
+        com.mouara.music.App.scope.launch {
+            val people = runCatching { withTimeoutOrNull(4000) { others.map { name(c, s.gang, it) } } }.getOrNull() ?: List(others.size) { tr("Kawan", "Your friend") }
+            Library.keepSession(JamLog(at, System.currentTimeMillis(), name.ifBlank { tr("Bersama ", "With ") + people.take(3).joinToString(", ") }, people, songs))
+        }
+    }
+
+    /** Opens a session before anybody has come: the song waits until the host lets it begin. */
+    fun gather(g: String, name: String) {
+        val c = Geng.client ?: return; val sv = service ?: return; val p = sv.player
+        if (on) return
+        val songs = (0 until p.mediaItemCount).mapNotNull { p.getMediaItemAt(it).toSong() }; val i = p.currentMediaItemIndex
+        if (songs.getOrNull(i)?.isLocal != false) { Overlay.toast(tr("Mainkan satu lagu dahulu", "Play a song first"), R.drawable.io_musical_note); return }
+        run {
+            val s = begin(c, g, c.me ?: return@run); waiting = true
+            try { p.pause(); s.open(songs, i, 0, false, GengPrefs.free.value); s.extra.change { it.copy(name = name.trim().take(40), wait = true) }; tell(c); Overlay.toast(tr("Bilik dibuka. Kawan boleh masuk sekarang.", "The room is open. Your friends can come in now."), R.drawable.ic_door_open) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { close(); Overlay.toast(Geng.explain(e)) }
+        }
+    }
+    /** Nobody is here yet, and that is meant so. */
+    private var waiting = false
 
     private fun back() {
         val o = own ?: return; own = null
@@ -279,7 +328,25 @@ object Jams {
     /** A song that cannot be played on this phone: the host skips it for all, a guest waits for the next one. */
     fun broken() { val s = _session.value ?: return; if (s.mine) s.next() else s.hold() }
 
-    private suspend fun more(last: Song, have: Set<String>): List<Song> =
+    private suspend fun more(last: Song, have: Set<String>): List<Song> {
+        val s = _session.value; val c = Geng.client
+        if (s != null && c != null && s.extra.set.value.mix) {
+            val here = s.people.value.toSet(); val all = c.cloud.get("taste/${s.gang}").children<Taste>().filterKeys { it in here }.values.map { t -> t.songs.filter { it.id !in have && !Library.isBlocked(it) }.shuffled() }
+            val round = blend(all, 9); if (round.size >= 3) return round
+        }
+        return radio(last, have)
+    }
+
+    /** One of each in turn, nothing twice. */
+    internal fun blend(all: List<List<Song>>, most: Int): List<Song> = (0 until (all.maxOfOrNull { it.size } ?: 0)).flatMap { i -> all.mapNotNull { it.getOrNull(i) } }.distinctBy { it.id }.take(most)
+
+    /** Songs people in this session know, for the quiz. */
+    suspend fun known(s: JamSession): List<Song> {
+        val c = Geng.client ?: return emptyList(); val here = s.people.value.toSet()
+        return blend(c.cloud.get("taste/${s.gang}").children<Taste>().filterKeys { it in here }.values.map { it.songs.shuffled() } + listOf(Library.data.value.liked.filterNot { it.isLocal }.shuffled().take(40)), 80)
+    }
+
+    private suspend fun radio(last: Song, have: Set<String>): List<Song> =
         if (!Prefs.autoRadio.value) emptyList() else runCatching { YouTube.radio(last.id).songs }.getOrNull().orEmpty()
             .filterNot { it.id in have || Library.isBlocked(it) || (Prefs.hideExplicit.value && it.explicit) || (Prefs.hideVideos.value && it.isVideo) }
 

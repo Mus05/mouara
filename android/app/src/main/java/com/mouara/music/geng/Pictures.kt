@@ -128,6 +128,10 @@ object VoicePlayer {
     /** Key of the message that sounds. */
     val key = MutableStateFlow<String?>(null)
     val part = MutableStateFlow(0f)
+    val speed = MutableStateFlow(1f)
+    /** 1, 1.5, 2 and round again; the next note begins with it too. */
+    fun faster() { speed.value = when (speed.value) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }; mp?.let(::pace) }
+    private fun pace(p: MediaPlayer) { runCatching { p.playbackParams = p.playbackParams.setSpeed(speed.value) } }
     private var mp: MediaPlayer? = null
     private var job: Job? = null
     private var focus: AudioFocusRequest? = null
@@ -144,7 +148,7 @@ object VoicePlayer {
             if (p == null) { key.value = null; onMissing(); return@launch }
             mp = p; p.setOnCompletionListener { stop() }
             focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(a).build().also { App.ctx.getSystemService(AudioManager::class.java)?.requestAudioFocus(it) }
-            p.start()
+            p.start(); pace(p)
             while (isActive && mp === p) { part.value = runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f); delay(50) }
         }
     }

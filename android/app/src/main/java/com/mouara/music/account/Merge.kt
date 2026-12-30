@@ -58,7 +58,17 @@ object Merge {
             marks = (m.marks.keys + t.marks.keys).associateWith { k -> list(b?.marks?.get(k), m.marks[k].orEmpty(), t.marks[k].orEmpty()) { it.toString() }.sorted().takeLast(20) }.filterValues { it.isNotEmpty() },
             blocked = songs(b?.blocked, m.blocked, t.blocked, true), blockedArtists = list(b?.blockedArtists, m.blockedArtists, t.blockedArtists) { it.lowercase() },
             pins = list(b?.pins, m.pins.map { renamed[it] ?: it }, t.pins) { it },
+            tweaks = map(b?.tweaks, m.tweaks, t.tweaks), places = map(b?.places, m.places, t.places), later = songs(b?.later, m.later, t.later, false),
         )
+    }
+
+    /** One value for each key: what was changed counts, taken away too; where both changed it, the account's. */
+    internal fun <T> map(b: Map<String, T>?, m: Map<String, T>, t: Map<String, T>): Map<String, T> {
+        if (b == m || m == t) return t
+        if (b == t) return m
+        val out = LinkedHashMap<String, T>()
+        for (k in t.keys + m.keys) { val x = m[k]; val y = t[k]; val v = if (b == null) y ?: x else if (x == b[k]) y else if (y == b[k]) x else y ?: x; if (v != null) out[k] = v }
+        return out
     }
 
     private fun playlist(b: LocalPlaylist?, m: LocalPlaylist, t: LocalPlaylist): LocalPlaylist = when {

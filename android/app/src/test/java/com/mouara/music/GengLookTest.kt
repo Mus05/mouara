@@ -106,6 +106,20 @@ abstract class GengLookTest : LookTest() {
         ui { com.mouara.music.ui.geng.jamSheet(jam) }; go(2); snap("$theme-geng-9sheet"); ui { Overlay.dismissTop() }
         ui { com.mouara.music.playback.PlayerConn.queue.value = songs.drop(3).take(8); Nav.queueOpen = true }; snap("$theme-geng-9queue"); ui { Nav.queueOpen = false; Nav.playerOpen = false }
     }
+
+    protected fun tour41(theme: String) {
+        Prefs.theme.value = theme; play(); GengPrefs.name.value = "Mus"; Geng.use(MemoryCloud(server), App.scope); rule.setContent { MouaraTheme { MainShell() } }; fill(); go(3)
+        val ali = friends[0]; val circle = com.mouara.music.geng.Circle(ali.app); val room = Room(ali.app, umumPlace)
+        doing { circle.tellStatus("tengah drive balik kampung"); circle.plan(g, "Dengar album baharu Yuna", System.currentTimeMillis() + 26 * 3600_000); circle.choose(g, songs[2], "sesuai untuk hari hujan"); room.ask("Bila nak dengar sama-sama?", listOf("Jumaat malam", "Sabtu petang", "Ahad"))
+            room.stick(4, "🔥"); room.say("“Hujan di tepi jendela”", card = Card(songs[3]), pos = 71_000, line = "Hujan turun di tepi jendela, mengingatkan aku padamu"); room.say("🎵 1:11", card = Card(songs[5]), pos = 71_000) }
+        doing { val r = Room(friends[1].app, umumPlace); val q = r.messages(40).first { l -> l.any { it.msg.poll.isNotEmpty() } }.first { it.msg.poll.isNotEmpty() }; r.vote(q, 1); Room(friends[2].app, umumPlace).vote(q, 1); Room(app, umumPlace).vote(q, 0); com.mouara.music.geng.Circle(friends[1].app).haveRead(umumPlace) }
+        ui { Nav.select(Tab.Geng); root() }; go(3); snap("$theme-g41-1home"); ui { Nav.push(Route.GengChat(umumPlace, "umum")) }; go(4); snap("$theme-g41-2chat")
+        ui { com.mouara.music.ui.geng.stickerSheet(room, "") {} }; snap("$theme-g41-3stickers"); ui { Overlay.dismissTop() }; go(3); ui { com.mouara.music.ui.geng.chatMenu(Room(app, umumPlace), "umum", emptyMap(), false, 1) {} }; snap("$theme-g41-4menu"); ui { Overlay.dismissTop() }; go(3)
+        doing { ali.here { ali.session(g, ali.app.me!!).open(songs.drop(3).take(8), 0, 71_000, true, true) } }; val jam = JamSession(app, g, ali.app.me!!, FakeDeck(20), App.scope); doing { jam.enter() }; go(3)
+        doing { ali.here { ali.jam.extra.change { it.copy(name = "Malam Minggu", turn = 2, sing = true) }; ali.jam.extra.say("part ni sedap gila"); ali.jam.extra.heart(ali.jam.queue.value[2].key) }; server.write(mapOf("${com.mouara.music.geng.At.jam(g, ali.app.me!!)}/pick" to kotlinx.serialization.json.Json.encodeToJsonElement(com.mouara.music.geng.PickNext.serializer(), com.mouara.music.geng.PickNext(ali.jam.now.value!!.entry, songs.take(3))))) }
+        ui { root(); Jams.preview(jam); Nav.playerOpen = true }; go(3); snap("$theme-g41-5player"); ui { com.mouara.music.ui.geng.jamSettings(ali.jam) }; snap("$theme-g41-6settings"); ui { Overlay.dismissTop() }; go(3); ui { com.mouara.music.ui.geng.jamSheet(jam) }; snap("$theme-g41-7sheet"); ui { Overlay.dismissTop() }; go(3)
+        doing { server.write(mapOf("${com.mouara.music.geng.At.jam(g, ali.app.me!!)}/quiz" to kotlinx.serialization.json.Json.encodeToJsonElement(com.mouara.music.geng.Quiz.serializer(), com.mouara.music.geng.Quiz(3, 10, songs.take(4).map { it.title + " · " + it.artistText }, 1, 0, mapOf(ali.app.me!! to 25, app.me!! to 15))))) }; go(3); snap("$theme-g41-8quiz")
+    }
 }
 
 class GengLookDarkTest : GengLookTest() { @Test fun dark() = tourGang("dark") }

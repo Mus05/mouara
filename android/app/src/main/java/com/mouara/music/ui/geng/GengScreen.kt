@@ -220,6 +220,8 @@ private fun GangHome(client: GengClient, g: String, gang: Gang) {
             }
         }
 
+        item(key = "board") { Spacer(Modifier.height(14.dp)); Board(client, g, all, runs) }
+
         item(key = "ch-title") { TitleWithButton(tr("Channel", "Channels"), if (runs) R.drawable.ic_plus else null, tr("Channel baharu", "New channel")) { Overlay.prompt(tr("Channel baharu", "New channel"), tr("contohnya cadangan-lagu", "for example song-ideas"), confirm = tr("Cipta", "Create")) { n -> attempt { client.addChannel(g, n) } } } }
         item(key = "channels") {
             Group { channels.forEach { (id, ch) ->
@@ -252,6 +254,7 @@ private fun GangHome(client: GengClient, g: String, gang: Gang) {
         }
 
         people(g, all, me, now, client)
+        item(key = "chat-set") { Spacer(Modifier.height(14.dp)); Group { Line({ Sign(R.drawable.ic_settings, c.text2) }, tr("Tetapan chat", "Chat settings"), tr("Jangan ganggu, tanda dah baca", "Do not disturb, read marks"), onClick = { chatSettings() }) { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(18.dp)) } } }
     }
 }
 
@@ -259,8 +262,9 @@ private fun LazyListScope.people(g: String, all: List<Friend>, me: String, now: 
     item(key = "people-title") { SectionHeader(tr("Ahli · ${all.size}", "Members · ${all.size}")) }
     item(key = "people") {
         val c = M.c; val runs = all.firstOrNull { it.id == me }?.member?.runs == true
+        val said = statuses(client, g)
         Group { all.forEach { f ->
-            Line({ Avatar(f.person, 42.dp, live = f.live, edge = c.card) }, f.person.name + if (f.id == me) tr(" (kau)", " (you)") else "", statusOf(f, now),
+            Line({ Avatar(f.person, 42.dp, live = f.live, edge = c.card) }, f.person.name + if (f.id == me) tr(" (kau)", " (you)") else "", said[f.id]?.let { "💬 " + it.text } ?: statusOf(f, now),
                 onLong = if (runs && f.id != me && f.member.role != Member.OWNER) ({ memberSheet(client, g, f) }) else null,
                 onClick = { if (f.id == me) Nav.push(Route.GengMe) else Nav.push(Route.GengFriend(g, f.id)) }) {
                 if (f.member.role == Member.OWNER) Icon(painterResource(R.drawable.ic_crown), tr("Tuan geng", "Owner"), tint = Color(0xFFFFB300), modifier = Modifier.size(17.dp))
@@ -306,6 +310,7 @@ internal fun createSheet(client: GengClient) = Overlay.sheet { dismiss ->
 internal fun joinSheet(client: GengClient, start: String = "") = Overlay.sheet { dismiss ->
     var text by remember { mutableStateOf(start) }
     fun go(t: String) {
+        if (t.trim().startsWith(JAM_LINK)) { dismiss(); attempt { joinByLink(t) }; return }
         val code = Codes.parse(t) ?: run { Overlay.toast(tr("Kod ada 8 huruf dan nombor", "A code has 8 letters and digits")); return }
         attempt {
             val i = client.look(code)
@@ -393,6 +398,7 @@ fun GengMeScreen() {
         }
         item(key = "edit") {
             SGroup {
+                SRow(R.drawable.ic_message_circle, tr("Status 24 jam", "Status for 24 hours"), tr("Hilang sendiri selepas sehari", "Gone by itself after a day")) { statusSheet(client) }
                 SRow(R.drawable.ic_pencil, tr("Nama", "Name"), name) { Overlay.prompt(tr("Nama", "Name"), tr("Nama kau", "Your name"), name) { save(me.copy(name = it.take(24))) } }
                 SRow(R.drawable.ic_message_square_quote, tr("Tentang kau", "About you"), bio.ifBlank { tr("Kosong", "Empty") }) { Overlay.prompt(tr("Tentang kau", "About you"), tr("Satu ayat", "One line"), bio) { save(me.copy(bio = it.take(80))) } }
                 SRow(R.drawable.ic_image, tr("Gambar", "Picture"), if (photo.isBlank()) tr("Tiada", "None") else tr("Buang gambar", "Remove picture"), divider = false) { if (photo.isBlank()) pick.launch("image/*") else save(me.copy(photo = "")) }

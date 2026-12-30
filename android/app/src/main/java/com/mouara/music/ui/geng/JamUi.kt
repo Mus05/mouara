@@ -26,6 +26,7 @@ import com.kyant.shapes.Capsule
 import com.mouara.music.R
 import com.mouara.music.core.Fx
 import com.mouara.music.core.Haptic
+import com.mouara.music.core.now
 import com.mouara.music.core.tr
 import com.mouara.music.geng.Friend
 import com.mouara.music.geng.Geng
@@ -44,7 +45,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 @Composable
-private fun friendsOf(s: JamSession): Map<String, Friend> { val c = Geng.client ?: return emptyMap(); return remember(s) { c.friends(s.gang) }.collectAsState(emptyList()).value.associateBy { it.id } }
+internal fun friendsOf(s: JamSession): Map<String, Friend> { val c = Geng.client ?: return emptyMap(); return remember(s) { c.friends(s.gang) }.collectAsState(emptyList()).value.associateBy { it.id } }
 
 /** Who put the song at this place of the shared queue there. */
 @Composable
@@ -64,16 +65,19 @@ fun JamStrip(fg: Color) {
             val more = when { held -> tr("Dijeda di telefon ini sahaja", "Paused on this phone only"); votes.isNotEmpty() -> tr("Undi langkau ${votes.size}/${people.size / 2 + 1}", "Votes to skip ${votes.size}/${people.size / 2 + 1}"); else -> null }
             AnimatedVisibility(more != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) { Text(more.orEmpty(), style = M.t.caption2, color = fg.copy(alpha = 0.7f)) }
         }
-        listOf("❤️", "🔥", "😂").forEach { e -> Box(Modifier.size(34.dp).clip(CircleShape).pressable({ Haptic.tap(); s.cheer(e) }), contentAlignment = Alignment.Center) { Text(e, fontSize = 17.sp) } }
+        Box(Modifier.size(34.dp).clip(CircleShape).pressable({ talkSheet(s) }), contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_message_circle), tr("Berbual", "Talk"), tint = fg, modifier = Modifier.size(17.dp)) }
+        listOf("❤️", "🔥").forEach { e -> Box(Modifier.size(34.dp).clip(CircleShape).pressable({ Haptic.tap(); s.cheer(e) }), contentAlignment = Alignment.Center) { Text(e, fontSize = 17.sp) } }
     }
+    JamLive(s, who, fg)
 }
 
 internal fun jamSheet(s: JamSession) = Overlay.sheet { dismiss ->
     val c = M.c; val people by s.people.collectAsState(); val who = friendsOf(s); val free by s.free.collectAsState(); val held by s.held.collectAsState()
     val host = who[s.host]?.person?.name ?: "…"
-    SheetTitle(tr("Dengar bersama", "Listening together"), if (s.mine) tr("Lagu kau, ${people.size} orang mendengar", "Your music, ${people.size} listening") else tr("Lagu $host, ${people.size} orang mendengar", "$host's music, ${people.size} listening"))
+    val steps by s.extra.sync.collectAsState(); val set by s.extra.set.collectAsState()
+    SheetTitle(set.name.ifBlank { tr("Dengar bersama", "Listening together") }, if (s.mine) tr("Lagu kau, ${people.size} orang mendengar", "Your music, ${people.size} listening") else tr("Lagu $host, ${people.size} orang mendengar", "$host's music, ${people.size} listening"))
     people.forEach { u -> val f = who[u]
-        Line({ Avatar(f?.person ?: Person("?"), 40.dp) }, (f?.person?.name ?: "…") + if (u == s.me) tr(" (kau)", " (you)") else "", if (u == s.host) tr("Tuan lagu", "Host") else null, onClick = {
+        Line({ Avatar(f?.person ?: Person("?"), 40.dp) }, (f?.person?.name ?: "…") + if (u == s.me) tr(" (kau)", " (you)") else "", listOfNotNull(if (u == s.host) tr("Tuan lagu", "Host") else null, stepOf(steps[u])).joinToString(" · ").ifEmpty { null }, onClick = {
             if (s.mine && u != s.me) Overlay.confirm(tr("Keluarkan dari sesi?", "Take out of the session?"), f?.person?.name.orEmpty(), tr("Keluarkan", "Take out")) { s.sendAway(u) }
         })
     }
@@ -81,6 +85,12 @@ internal fun jamSheet(s: JamSession) = Overlay.sheet { dismiss ->
         listOf("❤️", "🔥", "😂", "🎶", "💃", "🤘").forEach { e -> Box(Modifier.size(48.dp).clip(CircleShape).background(c.chip).pressable({ Haptic.tap(); s.cheer(e) }), contentAlignment = Alignment.Center) { Text(e, fontSize = 22.sp) } }
     }
     MenuDivider()
+    if (s.mine) MenuItem(tr("Tetapan sesi", "Session settings"), R.drawable.ic_settings) { dismiss(); jamSettings(s) }
+    MenuItem(tr("Berbual sambil dengar", "Talk while listening"), R.drawable.ic_message_circle) { dismiss(); talkSheet(s) }
+    MenuItem(tr("Tambah lagu dengan nota", "Add a song with a note"), R.drawable.ic_pencil) { dismiss(); noteSheet(s) }
+    MenuItem(tr("Jemput dengan kod QR", "Invite with a QR code"), R.drawable.ic_qr_code) { dismiss(); jamCode(s) }
+    MenuItem(tr("Lewat pembesar suara", "Speaker delay"), R.drawable.ic_bluetooth, value = "${Jams.lag.now()} ms") { dismiss(); lagSheet() }
+    MenuItem(tr("Simpan lagu sesi jadi playlist", "Save this session as a playlist"), R.drawable.ic_list_plus) { dismiss(); val l = s.extra.heard.values.map { it.song }; if (l.isNotEmpty()) { com.mouara.music.data.Library.createPlaylist(set.name.ifBlank { tr("Sesi bersama", "Our session") }, l); Overlay.toast(tr("Playlist dengan ${l.size} lagu dicipta", "Playlist with ${l.size} songs created"), R.drawable.ic_check) } }
     if (s.mine) MenuItem(tr("Tetamu boleh tukar lagu", "Guests may change the song"), if (free) R.drawable.ic_check else null, tint = c.accent) { s.setFree(!free); GengPrefs.free.value = !free; Haptic.tick() }
     else MenuItem(if (free) tr("Semua boleh tukar lagu", "Everybody may change the song") else tr("Kau boleh tambah lagu dan undi langkau", "You can add songs and vote to skip"), R.drawable.ic_info) { }
     if (held) MenuItem(tr("Sambung semula dengan mereka", "Go on with them"), R.drawable.ic_play) { s.play(); dismiss() }
@@ -111,4 +121,16 @@ fun CheerRain(modifier: Modifier = Modifier) {
             }
         } }
     }
+}
+
+/** One of the songs liked last or found by name, with a few words for the others. */
+private fun noteSheet(s: JamSession) = Overlay.sheet { dismiss ->
+    val lib by com.mouara.music.data.Library.data.collectAsState(); var q by remember { mutableStateOf("") }; var found by remember { mutableStateOf<List<com.mouara.music.yt.Song>>(emptyList()) }
+    LaunchedEffect(q) { found = emptyList(); if (q.trim().length > 2) { kotlinx.coroutines.delay(600); found = runCatching { com.mouara.music.yt.YouTube.search(q.trim(), com.mouara.music.yt.SearchFilter.Songs).items.filterIsInstance<com.mouara.music.yt.Song>().take(12) }.getOrDefault(emptyList()) } }
+    SheetTitle(tr("Lagu mana?", "Which song?"))
+    Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { Field(q, tr("Cari lagu", "Search a song")) { q = it } }
+    (if (q.isBlank()) lib.liked.filterNot { it.isLocal }.take(12) else found).forEach { x -> MenuItem(x.title, null, value = x.artistText.take(20)) {
+        dismiss(); Overlay.prompt(x.title, tr("Nota pendek, contohnya: lagu kita dulu", "A short note, for example: our old song"), confirm = tr("Tambah", "Add")) { n -> if (s.add(listOf(x), note = n.take(80)) > 0) Overlay.toast(tr("Ditambah ke barisan bersama", "Added to the shared queue"), R.drawable.ic_check) }
+    } }
+    Spacer(Modifier.height(6.dp))
 }

@@ -49,7 +49,7 @@ object Line {
         // Nav has to exist before the flow looks at it: a flow may only read, and Nav fills its lists while it is made. Made in there it
         // fails for good, and the app cannot be opened at all (4.0).
         Nav.depth
-        val screen = snapshotFlow { Nav.tab == Tab.Geng || Nav.current.let { it is Route.GengChat || it is Route.GengFriend || it is Route.GengList || it is Route.GengChart || it == Route.GengMe } }
+        val screen = snapshotFlow { Nav.tab == Tab.Geng || Nav.current.let { it is Route.GengChat || it is Route.GengFriend || it is Route.GengList || it is Route.GengChart || it == Route.GengMe || it == Route.Sessions } }
         val jam = combine(Jams.session, Jams.joining) { s, j -> s != null || j != null }
         val who = combine(c.uid, GengPrefs.member.flow, front, screen) { u, m, f, s -> Need(u != null, m, f, s) }
         val what = combine(NowPlaying.playing, GengPrefs.shows.flow, com.mouara.music.core.Fx.privateSession.flow) { p, s, x -> p && s && !x }

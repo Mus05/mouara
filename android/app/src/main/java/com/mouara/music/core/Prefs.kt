@@ -175,6 +175,7 @@ object Prefs {
     val firstRun = bool("first_run", true)
     val installedAt = long("installed_at", 0L)
     val updateAuto = bool("update_auto", true)             // look for a new version once a day
+    val updateTest = bool("update_test", false)            // also versions that are still being tried out
     val updateChecked = long("update_checked", 0L)
     val updateSeen = int("update_seen", 0)                 // versionCode already offered by itself
     val lookVersion = int("look_version", 0)               // set by 2.3 - 3.1, the versions with other looks
@@ -193,7 +194,7 @@ object Prefs {
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes, updateAuto,
-        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared + Eco.prefs
+        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared + Eco.prefs + com.mouara.music.playback.Ways.shared + com.mouara.music.geng.ChatPrefs.shared
     }
 
     /** What an account carries from phone to phone: all of the above, except what depends on the phone itself. */
@@ -206,8 +207,8 @@ object Prefs {
         listOf(
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
-            lastBackup, firstRun, installedAt, phoneScore, updateChecked, updateSeen, lookVersion,
-        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone + com.mouara.music.geng.GengPrefs.all + com.mouara.music.account.Saver.prefs + EcoMeter.prefs
+            lastBackup, firstRun, installedAt, phoneScore, updateTest, updateChecked, updateSeen, lookVersion,
+        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone + com.mouara.music.geng.GengPrefs.all + com.mouara.music.account.Saver.prefs + EcoMeter.prefs + Stops.prefs + Lock.prefs + com.mouara.music.playback.Ways.privateToPhone + com.mouara.music.playback.Alarms.prefs + com.mouara.music.geng.ChatPrefs.privateToPhone + com.mouara.music.geng.Plans.prefs + com.mouara.music.geng.Jams.prefs
     }
 
     lateinit var sp: SharedPreferences

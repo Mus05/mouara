@@ -74,29 +74,32 @@ object Bell {
 
     internal fun channelRings(me: String, g: String, gang: String, n: Inbox.News, ch: Map<String, Channel>, f: List<Friend>): List<Ring> = n.unread.mapNotNull { c ->
         val l = n.last[c] ?: return@mapNotNull null; val name = ch[c]?.name ?: return@mapNotNull null
-        if (l.by == me) null else Ring(Place(g, c), "#$name · $gang", (f.firstOrNull { it.id == l.by }?.person?.name?.let { "$it: " } ?: "") + l.text, l.at)
+        if (l.by == me || ChatPrefs.has(ChatPrefs.blocked, l.by)) null else Ring(Place(g, c), "#$name · $gang", (f.firstOrNull { it.id == l.by }?.person?.name?.let { "$it: " } ?: "") + l.text, l.at)
     }
 
-    internal fun directRings(me: String, n: Inbox.News, f: Map<String, Friend>): List<Ring> = n.unread.mapNotNull { u -> n.last[u]?.let { l -> f[u]?.let { Ring(Place.between(l.gang, me, u), it.person.name, l.text, l.at) } } }
+    internal fun directRings(me: String, n: Inbox.News, f: Map<String, Friend>): List<Ring> = n.unread.filterNot { ChatPrefs.has(ChatPrefs.blocked, it) }.mapNotNull { u -> n.last[u]?.let { l -> f[u]?.let { Ring(Place.between(l.gang, me, u), it.person.name, l.text, l.at) } } }
 
     private val watching: Boolean get() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     private fun ring(ctx: Context, all: List<Ring>) {
-        val new = all.filter { it.at > maxOf(since, told[it.place.mark] ?: 0) }
+        val new = all.filter { it.at > maxOf(since, told[it.place.mark] ?: 0) && wanted(it) }
         if (new.isEmpty()) return
         new.forEach { told[it.place.mark] = it.at }
         GengPrefs.rungAt.value = maxOf(GengPrefs.rungAt.value, new.maxOf { it.at })
-        if (watching || !GengPrefs.rings.value) return
+        if (watching || !GengPrefs.rings.value || ChatPrefs.quietNow()) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         new.forEach { r ->
             val open = Intent(ctx, MainActivity::class.java).setAction("com.mouara.music.GENG." + r.place.mark).putExtra(TALK, listOf(r.place.gang, r.place.channel, r.place.a, r.place.b, r.title.substringBefore(" · ").removePrefix("#")).joinToString("\n"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_mouara).setContentTitle(r.title).setContentText(r.text).setStyle(NotificationCompat.BigTextStyle().bigText(r.text))
                 .setWhen(r.at).setShowWhen(true).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
+                .addAction(Answer.action(ctx, r.place))
                 .setContentIntent(PendingIntent.getActivity(ctx, r.place.mark.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
             runCatching { NotificationManagerCompat.from(ctx).notify(r.place.mark, 71, n) }
         }
     }
+
+    internal fun wanted(r: Ring) = !ChatPrefs.has(ChatPrefs.muted, r.place.mark)
 
     /** The place was opened: its notification has done its work. */
     fun quiet(place: Place) { runCatching { NotificationManagerCompat.from(App.ctx).cancel(place.mark, 71) } }
@@ -130,4 +133,33 @@ class BellJob : JobService() {
         return true
     }
     override fun onStopJob(p: JobParameters): Boolean { job?.cancel(); return false }
+}
+
+/** Writing back from the notification itself. */
+class Answer : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, i: Intent) {
+        val text = androidx.core.app.RemoteInput.getResultsFromIntent(i)?.getCharSequence(KEY)?.toString()?.trim().orEmpty(); val p = i.getStringExtra(PLACE)?.split('\n')?.takeIf { it.size == 4 } ?: return
+        val place = Place(p[0], p[1], p[2], p[3]); val c = Geng.client
+        if (text.isEmpty() || c == null) { Bell.quiet(place); return }
+        // A receiver may take about ten seconds; the line has to be opened in them.
+        val wait = goAsync()
+        App.scope.launch {
+            val ok = withTimeoutOrNull(9000) { runCatching { Line.hold { Room(c, place).say(text) } }.isSuccess } == true
+            if (ok) Bell.quiet(place) else {
+                // What was written must not be lost: it waits in the chat.
+                ChatPrefs.draft(place.mark, text)
+                runCatching { NotificationManagerCompat.from(ctx).notify(place.mark, 71, NotificationCompat.Builder(ctx, "geng").setSmallIcon(R.drawable.ic_stat_mouara).setContentTitle(tr("Belum dihantar", "Not sent yet")).setContentText(tr("Balasan kau menunggu dalam chat.", "Your reply is waiting in the chat.")).setAutoCancel(true).build()) }
+            }
+            wait.finish()
+        }
+    }
+
+    companion object {
+        private const val KEY = "text"; private const val PLACE = "place"
+        internal fun action(ctx: Context, p: Place): NotificationCompat.Action {
+            val i = Intent(ctx, Answer::class.java).setAction("com.mouara.music.ANSWER." + p.mark).putExtra(PLACE, listOf(p.gang, p.channel, p.a, p.b).joinToString("\n"))
+            val at = PendingIntent.getBroadcast(ctx, p.mark.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            return NotificationCompat.Action.Builder(R.drawable.ic_reply, tr("Balas", "Reply"), at).addRemoteInput(androidx.core.app.RemoteInput.Builder(KEY).setLabel(tr("Balas", "Reply")).build()).setAllowGeneratedReplies(true).build()
+        }
+    }
 }

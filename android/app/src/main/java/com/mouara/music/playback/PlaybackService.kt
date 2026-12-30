@@ -35,6 +35,8 @@ import com.mouara.music.core.Eco
 import com.mouara.music.core.Fx
 import com.mouara.music.core.Phone
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.Safe
+import com.mouara.music.core.Stops
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
 import com.mouara.music.lyrics.LyricsRepo
@@ -53,6 +55,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +108,7 @@ class PlaybackService : MediaSessionService() {
         val load = DefaultLoadControl.Builder().setBufferDurationsMs(25_000, 120_000, 1_200, 2_500)
             .setTargetBufferBytes(48 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
         AudioFx.processor.hiFi = Prefs.hiFi.value
-        player = ExoPlayer.Builder(this, SoundRenderersFactory(this, AudioFx.processor))
+        player = ExoPlayer.Builder(this, if (Safe.off(Safe.Part.Sound)) androidx.media3.exoplayer.DefaultRenderersFactory(this) else SoundRenderersFactory(this, AudioFx.processor))
             .setMediaSourceFactory(MouaraMediaSourceFactory())
             .setAudioAttributes(sound, true)
             .setHandleAudioBecomingNoisy(Prefs.pauseOnNoisy.value)
@@ -134,11 +137,11 @@ class PlaybackService : MediaSessionService() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(appWatcher)
         AudioFx.attach(this, player.audioSessionId)
-        com.mouara.music.drive.DriveBar.attach(this)
-        com.mouara.music.island.Island.attach(this)
-        scope.launch {
-            combine(Prefs.speed.flow, Prefs.pitch.flow) { s, p -> s to p }.collect { (s, p) -> if (!com.mouara.music.geng.Jams.on) player.playbackParameters = PlaybackParameters(s, p) }
-        }
+        if (!Safe.off(Safe.Part.Drive)) com.mouara.music.drive.DriveBar.attach(this)
+        if (!Safe.off(Safe.Part.Island)) com.mouara.music.island.Island.attach(this)
+        Stops.look(this)
+        scope.launch { combine(Prefs.speed.flow, Prefs.pitch.flow, Library.data) { s, p, d -> Triple(s, p, d.tweaks[lastSong?.id]) }.distinctUntilChanged().collect { applyTweak() } }
+        Devices.attach(this)
         scope.launch { Prefs.skipSilence.flow.collect { player.skipSilenceEnabled = it && !com.mouara.music.geng.Jams.on } }
         scope.launch { Prefs.normalize.flow.collect { applyNormalization(NowPlaying.stream.value) } }
         MotionGestures.attach(this, scope)
@@ -158,7 +161,8 @@ class PlaybackService : MediaSessionService() {
     /** Listening together: what only this phone does to a song (skipped silence, melting, another speed) would put it out of step. */
     internal fun together(on: Boolean) {
         player.skipSilenceEnabled = Prefs.skipSilence.value && !on
-        if (on) { setSleepTimer(0); melt = 1f; volume() }
+        if (on) { setSleepTimer(0); melt = 1f; stopAgain(); NowPlaying.sampling.value = false; volume() }
+        applyTweak()
         saveQueue()
     }
 
@@ -173,6 +177,13 @@ class PlaybackService : MediaSessionService() {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(likeCommand).build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(cmds).build()
+        }
+
+        /** Taps on headphones and in cars. The notification's own buttons keep their meaning. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            if (Ways.headNext.value == "next" && Ways.headPrev.value == "prev" || session.isMediaNotificationController(controllerInfo)) return false
+            val k = (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)) ?: return false
+            return onHeadKey(k)
         }
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
@@ -204,6 +215,7 @@ class PlaybackService : MediaSessionService() {
             if (swapping || (mediaItem != null && mediaItem.mediaId == swappedId && mediaItem.mediaId == lastSong?.id &&
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK))) { swappedId = null; return }
             swappedId = null
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) countAgain() else if (NowPlaying.again.value > 0) stopAgain()
             flushListen()
             retries = 0; failedAt = 0L
             val s = mediaItem?.toSong()
@@ -216,6 +228,7 @@ class PlaybackService : MediaSessionService() {
             NowPlaying.stream.value = mediaItem?.takeIf { it.isYouTube }?.let { Streams.peek(it.soundId, Quality.forSong(it.soundId)) }
             NowPlaying.stream.value?.let { NowPlaying.badge.value = it.badge; applyNormalization(it) }
             lastSong = s
+            if (s != null) begin(s, reason)
             if (s != null) { VideoMode.onSong(this@PlaybackService, s); onNewSong(s) }
             if (NowPlaying.sleepEndOfSong.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 rest(); NowPlaying.sleepEndOfSong.value = false; NowPlaying.sleepAt.value = 0
@@ -231,11 +244,15 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             NowPlaying.playing.value = isPlaying
-            if (isPlaying) { listenStart = System.currentTimeMillis(); startTicker(); startMelting(); VideoMode.onPlaying(this@PlaybackService) }
+            if (isPlaying) { com.mouara.music.account.Saver.stopTelling(); listenStart = System.currentTimeMillis(); Stops.playing(); startTicker(); startMelting(); VideoMode.onPlaying(this@PlaybackService) }
             else {
                 if (listenStart > 0) listened += System.currentTimeMillis() - listenStart
                 listenStart = 0
                 saveQueue()
+                if (!player.playWhenReady && player.playbackState != Player.STATE_ENDED) leaving(player.currentMediaItem, player.currentPosition, false)
+                if (!player.playWhenReady) com.mouara.music.account.Saver.tell({ shot(150) }, 15_000)
+                // Still wanted to play (a slow connection): not stopped by anybody yet.
+                if (!player.playWhenReady || player.playbackState == Player.STATE_ENDED) Stops.quiet()
             }
             Widgets.refresh(this@PlaybackService)
             com.mouara.music.island.Island.refresh()
@@ -244,12 +261,23 @@ class PlaybackService : MediaSessionService() {
         override fun onPlaybackStateChanged(state: Int) {
             NowPlaying.buffering.value = state == Player.STATE_BUFFERING
             if (state == Player.STATE_READY && player.duration > 0) NowPlaying.duration.value = player.duration
-            if (state == Player.STATE_ENDED) { flushListen(); com.mouara.music.island.Island.refresh(); maybeExtendRadio(force = true) }
+            if (state == Player.STATE_ENDED) { leaving(player.currentMediaItem, player.currentPosition, true); flushListen(); com.mouara.music.island.Island.refresh(); maybeExtendRadio(force = true) }
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) { AudioFx.attach(this@PlaybackService, audioSessionId) }
 
+        override fun onShuffleModeEnabledChanged(on: Boolean) { if (on) orderShuffle() }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+            val ids = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+            val new = ids.isNotEmpty() && ids.none { it in listed }; listed = ids
+            if (new && player.shuffleModeEnabled) orderShuffle()
+        }
+
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex || reason == Player.DISCONTINUITY_REASON_REMOVE) leaving(oldPosition.mediaItem, oldPosition.positionMs, reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION || cutOff)
+            cutOff = false
             NowPlaying.position.value = player.currentPosition
             updateLine()
             Widgets.updateProgress(this@PlaybackService)
@@ -283,7 +311,7 @@ class PlaybackService : MediaSessionService() {
             if (id != null && item.isYouTube && retries < 3) {
                 // Whole-song failure: forget the URL and continue from the same spot.
                 retries++
-                Streams.invalidate(id)
+                Repair.prepare(id, retries)
                 val pos = player.currentPosition
                 player.prepare()
                 player.seekTo(pos)
@@ -295,10 +323,28 @@ class PlaybackService : MediaSessionService() {
                 player.pause()
                 return
             }
-            NowPlaying.error.value = tr("Lagu ini tak dapat dimainkan, beralih ke lagu seterusnya.", "This song can't be played. Skipping ahead.")
-            if (com.mouara.music.geng.Jams.on) com.mouara.music.geng.Jams.broken()
-            else if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() }
+            val why = Repair.explain(Repair.why(error, true, item?.toSong()?.isLocal == true))
+            val song = item?.toSong()
+            if (com.mouara.music.geng.Jams.on) { NowPlaying.error.value = "$why."; com.mouara.music.geng.Jams.broken(); return }
+            if (song != null && Repair.mayReplace(song)) {
+                scope.launch {
+                    val other = withTimeoutOrNull(8000) { Repair.twin(song) }
+                    if (player.currentMediaItem?.mediaId != song.id || player.isPlaying) return@launch
+                    if (other == null) { skipBroken(why); return@launch }
+                    NowPlaying.error.value = tr("$why. Versi lain lagu yang sama dimainkan.", "$why. Playing another upload of the same song.")
+                    replaceQuietly(player.currentMediaItemIndex, other.toMediaItem())
+                    player.seekTo(player.currentMediaItemIndex, at); player.prepare(); player.play()
+                }
+                return
+            }
+            skipBroken(why)
         }
+    }
+
+    private fun skipBroken(why: String) {
+        val more = player.hasNextMediaItem()
+        NowPlaying.error.value = if (more) tr("$why. Beralih ke lagu seterusnya.", "$why. Skipping ahead.") else "$why."
+        if (more) { player.seekToNextMediaItem(); player.prepare(); player.play() } else Stops.quiet()
     }
 
     fun onStreamResolved(videoId: String, s: ResolvedStream) {
@@ -319,7 +365,10 @@ class PlaybackService : MediaSessionService() {
     private var melt = 1f
     private var silent = false
     private var hush = 1f
-    private fun volume() { player.volume = if (silent) 0f else level * melt * hush }
+    /** What the listener wants of this one song, and the slow rise of an alarm. */
+    private var gain = 1f
+    private var dawn = 1f
+    private fun volume() { player.volume = if (silent) 0f else level * melt * hush * gain * dawn }
 
     private var hushing: Job? = null
     /** On the way to a pause: pressing the button again plays on. */
@@ -421,6 +470,7 @@ class PlaybackService : MediaSessionService() {
             var widgets = 0L; var queue = 0L; var ears = 0L
             while (isActive && player.isPlaying) {
                 if (!com.mouara.music.geng.Jams.on) Loop.jump(player.currentPosition)?.let { player.seekTo(it) }
+                val edge = if (com.mouara.music.geng.Jams.on) null else watchEnds()
                 NowPlaying.position.value = player.currentPosition
                 if (player.duration > 0) NowPlaying.duration.value = player.duration
                 val seen = Phone.screen.value
@@ -429,9 +479,9 @@ class PlaybackService : MediaSessionService() {
                 val step = if (seen || Loop.on) 200L else 1000L
                 widgets += step; queue += step; ears += step
                 if (widgets >= 4_000) { widgets = 0; if (seen) Widgets.updateProgress(this@PlaybackService) }
-                if (queue >= 24_000) { queue = 0; saveQueue() }
-                if (ears >= 60_000) { ears = 0; EarRest.minute(this@PlaybackService) }
-                delay(step)
+                if (queue >= 24_000) { queue = 0; saveQueue(); Stops.playing() }
+                if (ears >= 60_000) { ears = 0; EarRest.minute(this@PlaybackService); planSleep() }
+                delay(edge?.coerceIn(30L, step) ?: step)
             }
             NowPlaying.position.value = player.currentPosition
         }
@@ -577,6 +627,162 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    // ------------------------------------------------------------------ one song's own ways (data/Library.kt, SongTweak)
+
+    private var listed = HashSet<String>()
+    private var cutOff = false
+    private var sampleEnd = 0L
+
+    /** Speed and volume of the song that plays. Listening together, everybody has the same. */
+    private fun applyTweak() {
+        val t = if (com.mouara.music.geng.Jams.on) com.mouara.music.data.SongTweak() else lastSong?.let { Library.tweak(it.id) } ?: com.mouara.music.data.SongTweak()
+        gain = (1f + t.gain / 100f).coerceIn(0.1f, 1f); volume()
+        if (com.mouara.music.geng.Jams.on) return
+        val p = PlaybackParameters(if (t.speed > 0f) t.speed else Prefs.speed.value, if (t.pitch > 0f) t.pitch else Prefs.pitch.value)
+        if (player.playbackParameters != p) player.playbackParameters = p
+    }
+
+    /** A song begins: at its own beginning, or where a long one was left. */
+    private fun begin(s: Song, reason: Int) {
+        applyTweak(); sampleEnd = 0
+        if (com.mouara.music.geng.Jams.on || player.currentPosition > 1500) return
+        val t = Library.tweak(s.id); val left = if (Ways.resumeLong.value && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) Library.data.value.places[s.id] else null
+        if (left != null && !NowPlaying.sampling.value) {
+            player.seekTo(left)
+            com.mouara.music.ui.components.Overlay.toast(tr("Sambung dari ${com.mouara.music.core.formatTime(left)}", "Going on from ${com.mouara.music.core.formatTime(left)}"), R.drawable.ic_clock, tr("Dari mula", "From the start")) { if (NowPlaying.song.value?.id == s.id) player.seekTo(0) }
+        } else if (t.from > 0) player.seekTo(t.from)
+    }
+
+    private fun leaving(item: MediaItem?, pos: Long, done: Boolean) {
+        val s = item?.toSong() ?: return
+        if (com.mouara.music.geng.Jams.on) return
+        if (done) { if (Ways.laterGone.value) Library.notLater(s.id) }
+        val length = (s.durationSec ?: 0) * 1000L
+        if (length >= Ways.LONG && Ways.resumeLong.value && !Fx.privateSession.value) Library.leftAt(s.id, if (done) null else Ways.placeOf(pos, length))
+    }
+
+    /** Ends a song early where that is wanted. Returns how long until then, or null when nothing is near. */
+    private fun watchEnds(): Long? {
+        val s = lastSong ?: return null; val pos = player.currentPosition; val dur = player.duration
+        if (NowPlaying.sampling.value) {
+            if (sampleEnd == 0L && dur > 0) { val at = if (dur > 90_000 && pos < 5000) dur * 3 / 10 else pos; if (at != pos) player.seekTo(at); sampleEnd = at + 30_000 }
+            if (sampleEnd in 1..pos) { if (player.hasNextMediaItem()) player.seekToNextMediaItem() else { NowPlaying.sampling.value = false; sampleEnd = 0 } }
+            return null
+        }
+        val to = Library.tweak(s.id).to
+        if (to <= 0 || dur in 1..to) return null
+        if (pos >= to) {
+            // Only when it was reached by playing: whoever goes there by hand wants to hear it.
+            if (pos - to > 1500) return null
+            if (player.repeatMode == Player.REPEAT_MODE_ONE) { player.seekTo(Library.tweak(s.id).from); countAgain() }
+            else if (NowPlaying.sleepEndOfSong.value) { rest(); NowPlaying.sleepEndOfSong.value = false; NowPlaying.sleepAt.value = 0 }
+            else { if (NowPlaying.sleepSongs.value > 0 && --NowPlaying.sleepSongs.value == 0) rest(); cutOff = true; if (player.hasNextMediaItem()) player.seekToNextMediaItem() else player.pause() }
+            return null
+        }
+        return to - pos
+    }
+
+    // ------------------------------------------------------------------ again and again, shuffled, kept queues
+
+    private var repeatBefore = Player.REPEAT_MODE_OFF
+
+    /** The current song [n] times altogether, then on. */
+    fun playTimes(n: Int) {
+        if (com.mouara.music.geng.Jams.on) return
+        if (n <= 1) { stopAgain(); return }
+        if (NowPlaying.again.value == 0) repeatBefore = player.repeatMode
+        NowPlaying.again.value = n - 1; player.repeatMode = Player.REPEAT_MODE_ONE
+    }
+    private fun countAgain() { if (NowPlaying.again.value > 0 && --NowPlaying.again.value == 0) player.repeatMode = repeatBefore }
+    private fun stopAgain() { if (NowPlaying.again.value > 0) { NowPlaying.again.value = 0; player.repeatMode = repeatBefore } }
+
+    fun orderShuffle() {
+        val kind = Ways.shuffleKind.value; val n = player.mediaItemCount
+        if (kind == "plain" || n < 3 || com.mouara.music.geng.Jams.on) return
+        val songs = (0 until n).map { player.getMediaItemAt(it).toSong() ?: Song(player.getMediaItemAt(it).mediaId, "") }
+        player.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(Ways.order(kind, songs, player.currentMediaItemIndex, Library.data.value.history), System.nanoTime()))
+    }
+
+    /** Another list is about to take the place of this one. */
+    fun remember() { shot()?.takeIf { it.songs.size > 1 }?.let { NowPlaying.before.value = it } }
+
+    // ------------------------------------------------------------------ headphones
+
+    private var hooks = 0
+    private var hookJob: Job? = null
+
+    internal fun onHeadKey(k: android.view.KeyEvent): Boolean {
+        val code = k.keyCode
+        val ours = code == android.view.KeyEvent.KEYCODE_MEDIA_NEXT || code == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS || code == android.view.KeyEvent.KEYCODE_HEADSETHOOK
+        if (!ours) return false
+        if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount > 0) return true
+        when (code) {
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> headAct(Ways.headNext.value)
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> headAct(Ways.headPrev.value)
+            else -> { hooks++; hookJob?.cancel(); hookJob = scope.launch { delay(420); val n = hooks; hooks = 0; when (n) { 1 -> PlayerConn.toggle(); 2 -> headAct(Ways.headNext.value); else -> headAct(Ways.headPrev.value) } } }
+        }
+        return true
+    }
+
+    private fun headAct(what: String) {
+        when (what) {
+            "next" -> remote.seekToNext(); "prev" -> remote.seekToPrevious(); "like" -> { toggleLike(); com.mouara.music.core.Haptic.thump() }
+            "forward" -> remote.seekTo((player.currentPosition + Fx.jumpSecs.value * 1000L).let { if (player.duration > 0) it.coerceAtMost(player.duration - 800) else it }); "back" -> remote.seekTo((player.currentPosition - Fx.jumpSecs.value * 1000L).coerceAtLeast(0))
+            "again" -> remote.seekTo(0); "shuffle" -> remote.shuffleModeEnabled = !player.shuffleModeEnabled; "later" -> NowPlaying.song.value?.let { Library.later(listOf(it)) }
+        }
+    }
+
+    // ------------------------------------------------------------------ alarm
+
+    private var dawning: Job? = null
+
+    /** Plays as an alarm: with the alarm's volume, also when the phone is silent. */
+    internal fun wake(songs: List<Song>, slowly: Boolean) {
+        com.mouara.music.geng.Jams.leave(); remember(); NowPlaying.sampling.value = false
+        player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_ALARM).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+        radioSeed = songs.first().id; radioCont = null; NowPlaying.queueName.value = tr("Penggera", "Alarm")
+        dawning?.cancel(); dawn = if (slowly) 0.06f else 1f; volume()
+        player.shuffleModeEnabled = false; player.setMediaItems(songs.map { it.toMediaItem() }, 0, 0); player.prepare(); player.play()
+        // Counted from the first sound, not from the wait for it.
+        if (slowly) dawning = scope.launch { while (dawn < 1f) { if (player.isPlaying) { dawn = (dawn * 1.045f).coerceAtMost(1f); volume() }; delay(1000) } }
+    }
+
+    internal fun awake(music: Boolean) {
+        dawning?.cancel(); dawn = 1f; volume()
+        if (!music) player.pause()
+        player.setAudioAttributes(sound, true)
+    }
+
+    /** Android wants to see a notification within seconds of being asked to start, whatever the player does. */
+    private fun hold() {
+        val m = getSystemService(android.app.NotificationManager::class.java)
+        m.createNotificationChannel(android.app.NotificationChannel("start", tr("Muzik bermula", "Music starting"), android.app.NotificationManager.IMPORTANCE_LOW))
+        val n = androidx.core.app.NotificationCompat.Builder(this, "start").setSmallIcon(R.drawable.ic_stat_mouara).setContentTitle("Mouara").setContentText(tr("Memulakan muzik…", "Starting music…")).build()
+        runCatching { androidx.core.app.ServiceCompat.startForeground(this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, n, if (android.os.Build.VERSION.SDK_INT >= 29) android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0) }.onFailure { CrashLog.note("start", it) }
+    }
+
+    // ------------------------------------------------------------------ sleep
+
+    /** Once a night, when music plays in the hours of the plan. */
+    private fun planSleep() {
+        if (!Ways.planOn.value || NowPlaying.sleepAt.value > 0 || NowPlaying.sleepSongs.value > 0 || com.mouara.music.geng.Jams.on) return
+        val n = Ways.night(System.currentTimeMillis()) ?: return
+        if (n == Ways.planDone.value) return
+        Ways.planDone.value = n; setSleepTimer(Ways.planMinutes.value)
+        com.mouara.music.ui.components.Overlay.toast(tr("Pemasa tidur: ${Ways.planMinutes.value} minit", "Sleep timer: ${Ways.planMinutes.value} minutes"), R.drawable.ic_moon, tr("Batal", "Undo")) { setSleepTimer(0) }
+    }
+
+    /** In the last minute of the timer: the phone is picked up, so somebody is still awake. */
+    private suspend fun watchLift() {
+        val sm = getSystemService(android.hardware.SensorManager::class.java) ?: return; val acc = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+        val r = LiftReader()
+        val l = object : android.hardware.SensorEventListener {
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+            override fun onSensorChanged(e: android.hardware.SensorEvent) { if (r.feed(e.values[0], e.values[1], e.values[2])) { sm.unregisterListener(this); com.mouara.music.core.Haptic.thump(); setSleepTimer(5); com.mouara.music.ui.components.Overlay.toast(tr("5 minit lagi", "5 more minutes"), R.drawable.ic_moon) } }
+        }
+        try { sm.registerListener(l, acc, android.hardware.SensorManager.SENSOR_DELAY_UI); kotlinx.coroutines.awaitCancellation() } finally { sm.unregisterListener(l) }
+    }
+
     fun setSleepTimer(minutes: Int, endOfSong: Boolean = false) {
         sleepJob?.cancel()
         NowPlaying.sleepEndOfSong.value = false
@@ -589,7 +795,8 @@ class PlaybackService : MediaSessionService() {
         }
         NowPlaying.sleepAt.value = System.currentTimeMillis() + minutes * 60_000L
         sleepJob = scope.launch {
-            delay((minutes * 60_000L - 10_000).coerceAtLeast(0))
+            if (Ways.lift.value) { delay((minutes * 60_000L - 60_000).coerceAtLeast(0)); launch { watchLift() }; delay(minOf(50_000L, minutes * 60_000L - 10_000)) }
+            else delay((minutes * 60_000L - 10_000).coerceAtLeast(0))
             if (Prefs.sleepFade.value) {
                 val start = player.volume
                 for (v in 20 downTo 1) { player.volume = start * v / 20f; delay(500) }
@@ -597,7 +804,24 @@ class PlaybackService : MediaSessionService() {
             rest()
             applyNormalization(NowPlaying.stream.value)
             NowPlaying.sleepAt.value = 0
+            coroutineContext[Job]?.children?.forEach { it.cancel() }
         }
+    }
+
+    /** The queue as it stands, the listener's own only. */
+    fun shot(most: Int = 300): com.mouara.music.data.QueueShot? {
+        if (com.mouara.music.geng.Jams.on || player.mediaItemCount == 0) return null
+        val at = player.currentMediaItemIndex; val from = (at - most / 3).coerceAtLeast(0)
+        val songs = (from until minOf(player.mediaItemCount, from + most)).mapNotNull { player.getMediaItemAt(it).toSong() }
+        return if (songs.isEmpty()) null else com.mouara.music.data.QueueShot(songs, (at - from).coerceIn(0, songs.size - 1), VideoMode.toSong(player.currentPosition), NowPlaying.queueName.value)
+    }
+
+    fun playShot(q: com.mouara.music.data.QueueShot, play: Boolean = true) {
+        if (com.mouara.music.geng.Jams.on || q.songs.isEmpty()) return
+        radioSeed = null; radioCont = null; NowPlaying.queueName.value = q.name
+        player.shuffleModeEnabled = false
+        player.setMediaItems(q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, q.songs.size - 1), q.pos)
+        player.prepare(); player.playWhenReady = play
     }
 
     fun sleepAfterSongs(n: Int) { setSleepTimer(0); NowPlaying.sleepSongs.value = n }
@@ -635,6 +859,8 @@ class PlaybackService : MediaSessionService() {
             ACTION_NEXT -> remote.seekToNext()
             ACTION_PREV -> remote.seekToPrevious()
             ACTION_LIKE -> toggleLike()
+            ACTION_CONNECTED -> { hold(); if (player.mediaItemCount == 0) { stopForeground(STOP_FOREGROUND_REMOVE) } else if (!player.isPlaying) scope.launch { delay(2500); if (player.playbackState == Player.STATE_IDLE) player.prepare(); remote.play() } }
+            ACTION_ALARM -> { hold(); val a = Alarms.all.firstOrNull { it.id == intent.getIntExtra("id", 0) }; if (a != null) Ringer.start(this, a) }
         }
         return super.onStartCommand(intent, flags, startId)
     }
@@ -663,6 +889,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        Stops.quiet()
+        Devices.detach(this)
         ChipSound.detach()
         com.mouara.music.geng.Jams.detach()
         flushListen()
@@ -694,6 +922,8 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_NEXT = "com.mouara.music.NEXT"
         const val ACTION_PREV = "com.mouara.music.PREV"
         const val ACTION_LIKE = "com.mouara.music.LIKE"
+        const val ACTION_CONNECTED = "com.mouara.music.CONNECTED"
+        const val ACTION_ALARM = "com.mouara.music.RING"
         const val CMD_LIKE = "mouara.like"
         @Volatile var instance: PlaybackService? = null
             private set

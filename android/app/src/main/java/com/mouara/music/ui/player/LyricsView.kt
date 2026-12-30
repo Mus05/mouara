@@ -210,7 +210,7 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
                     LyricLineView(
                         ln, i, active, l.synced, if (i == active) lit else fg, size * pinch, align, blurOn && Build.VERSION.SDK_INT >= 31, glow, family,
                         clock = clock, offsetMs = offset, shift = { shift.value }, weight = weight, blurBy = blurBy, pauseTo = if (dots) l.pauseAfter(i) else 0L,
-                    onLong = { NowPlaying.song.value?.let { com.mouara.music.ui.components.Actions.makePoster(it, ln.text) } }) { if (l.synced) PlayerConn.seek(com.mouara.music.playback.VideoMode.toVideo(ln.start)) }
+                    onLong = { NowPlaying.song.value?.let { lyricLineSheet(it, ln.text, if (l.synced) ln.start else 0) } }) { if (l.synced) PlayerConn.seek(com.mouara.music.playback.VideoMode.toVideo(ln.start)) }
                 }
                 item(key = "src") {
                     Text(

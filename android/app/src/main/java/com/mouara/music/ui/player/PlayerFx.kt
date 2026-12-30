@@ -317,7 +317,8 @@ fun LiveChips(fg: Color, modifier: Modifier = Modifier) {
     val speed = Prefs.speed.now(); val pitch = Prefs.pitch.now()
     val a by Loop.a.collectAsState(); val b by Loop.b.collectAsState()
     val hidden = Fx.privateSession.now()
-    if (at <= 0 && songs <= 0 && speed == 1f && pitch == 1f && a == null && !hidden) return
+    val times by NowPlaying.again.collectAsState(); val sampling by NowPlaying.sampling.collectAsState()
+    if (at <= 0 && songs <= 0 && speed == 1f && pitch == 1f && a == null && !hidden && times == 0 && !sampling) return
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         if (songs > 0) Chip(R.drawable.ic_moon, tr("$songs lagu lagi", "$songs more"), fg) { Actions.sleepTimer() }
         else if (at > 0) {
@@ -325,6 +326,8 @@ fun LiveChips(fg: Color, modifier: Modifier = Modifier) {
             LaunchedEffect(at) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
             Chip(R.drawable.ic_moon, formatTime((at - now).coerceAtLeast(0)), fg) { Actions.sleepTimer() }
         }
+        if (sampling) Chip(R.drawable.ic_fast_forward, tr("Mod cuba 30 saat", "Trying out, 30 s"), fg) { NowPlaying.sampling.value = false }
+        if (times > 0) Chip(R.drawable.ic_repeat_1, tr("$times kali lagi", "$times more times"), fg) { timesSheet() }
         if (speed != 1f || pitch != 1f) Chip(R.drawable.ic_gauge, "%.2f×".format(speed).replace("0×", "×"), fg) { Prefs.speed.value = 1f; Prefs.pitch.value = 1f; Overlay.toast(tr("Tempo dan pic asal", "Normal tempo and pitch"), R.drawable.ic_gauge) }
         a?.let { from -> Chip(R.drawable.ic_repeat, "A " + formatTime(from) + " · B " + (b?.let(::formatTime) ?: "…"), fg) { if (b == null) Loop.mark() else Loop.clear() } }
         if (hidden) Chip(R.drawable.ic_eye_off, tr("Peribadi", "Private"), fg) { Fx.privateSession.value = false; Overlay.toast(tr("Sejarah disimpan semula", "History is kept again"), R.drawable.ic_clock) }
@@ -391,6 +394,7 @@ fun marksSheet(s: Song) = Overlay.sheet { dismiss ->
             Icon(painterResource(R.drawable.ic_x), tr("Buang", "Remove"), tint = M.c.text3, modifier = Modifier.size(20.dp).pressable({ Library.unmark(s.id, m) }))
         }
     }
+    if (lib.marks.size > 1 || (lib.marks.isNotEmpty() && marks.isEmpty())) MenuItem(tr("Semua penanda", "Every moment"), R.drawable.ic_list, value = "${lib.marks.size} " + tr("lagu", "songs")) { dismiss(); com.mouara.music.ui.nav.Nav.playerOpen = false; com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.Moments) }
     if (marks.isEmpty()) Text(tr("Tandakan bahagian kegemaran, kemudian sentuh untuk terus ke situ.", "Mark a favourite part, then tap it to go straight there."), style = M.t.subhead, color = M.c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
     Spacer(Modifier.size(6.dp))
 }

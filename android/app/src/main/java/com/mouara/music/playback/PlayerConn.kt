@@ -84,6 +84,15 @@ object PlayerConn {
         // A song somebody tapped plays even if it was left out of radio and shuffle before.
         val list = filtered(songs, startSong?.id?.takeIf { !shuffle }).ifEmpty { songs }
         if (list.isEmpty()) return@run
+        // A locked queue is not replaced: what was tapped plays right away and the rest goes on after it.
+        if (Ways.queueLock.value && c.mediaItemCount > 1 && !com.mouara.music.geng.Jams.on) {
+            val at = c.currentMediaItemIndex + 1; val one = if (shuffle) list.random() else startSong ?: list[0]
+            runCatching { onStart?.invoke(one) }
+            c.addMediaItem(at, one.toMediaItem()); c.seekTo(at, 0); if (c.playbackState == Player.STATE_IDLE) c.prepare(); c.play()
+            com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Barisan dikunci. Lagu diselit sahaja.", "The queue is locked. The song was slipped in."), com.mouara.music.R.drawable.ic_lock, com.mouara.music.core.tr("Buka kunci", "Unlock")) { Ways.queueLock.value = false }
+            return@run
+        }
+        PlaybackService.instance?.remember()
         val startIdx = list.indexOfFirst { it.id == startSong?.id }.coerceAtLeast(0)
         PlaybackService.instance?.startRadio(if (radio) list.getOrNull(startIdx) else null, from ?: "")
         if (!com.mouara.music.geng.Jams.on) NowPlaying.queueName.value = from ?: ""

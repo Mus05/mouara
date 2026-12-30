@@ -42,6 +42,11 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (com.mouara.music.core.Safe.on) {
+            super.onCreate(null)
+            startActivity(Intent(this, com.mouara.music.core.SafeActivity::class.java)); finish()
+            return
+        }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val fresh = savedInstanceState == null
@@ -64,17 +69,22 @@ class MainActivity : ComponentActivity() {
                         enter = EnterTransition.None,
                         exit = fadeOut(tween(420)),
                     ) { MouaraSplash { splash = false } }
+                    if (com.mouara.music.core.Lock.locked && !pip) com.mouara.music.ui.shell.LockScreen { com.mouara.music.core.Lock.ask(this@MainActivity) }
                 }
             }
         }
 
         watchDisplayPrefs()
+        lifecycleScope.launch { com.mouara.music.core.Lock.hidden.flow.collect { com.mouara.music.core.Lock.dress(this@MainActivity, it) } }
+        if (fresh) App.scope.launch { kotlinx.coroutines.delay(20_000); com.mouara.music.ui.account.remindOverdue() }
         watchVideo()
         if (fresh) handle(intent)
         if (fresh) offerUpdate()
         if (fresh) news()
         lifecycleScope.launch { kotlinx.coroutines.delay(1500); com.mouara.music.core.Shortcuts.publish(applicationContext) }
         App.scope.launch { kotlinx.coroutines.delay(15_000); com.mouara.music.backup.Backup.weekly() }
+        App.scope.launch { kotlinx.coroutines.delay(com.mouara.music.core.Safe.EARLY); com.mouara.music.core.Safe.fine() }
+        App.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.mouara.music.core.SettingsDiary.note() } }
         App.scope.launch {
             // A login that never fetched the account name (1.0 bug): fetch it now.
             if (Prefs.ytCookie.value.isNotBlank() && Prefs.ytName.value.isBlank()) {
@@ -122,8 +132,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (isFinishing) return
         com.mouara.music.core.Phone.read(this)
         com.mouara.music.playback.VideoMode.pip.value = isInPictureInPictureMode
+        com.mouara.music.core.Lock.back(this)
         PlayerConn.connect(this)
     }
 
@@ -151,7 +163,14 @@ class MainActivity : ComponentActivity() {
         com.mouara.music.playback.VideoMode.pip.value = inPip
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == com.mouara.music.core.Lock.CODE) { if (resultCode == RESULT_OK) com.mouara.music.core.Lock.open() else com.mouara.music.core.Lock.failed() }
+    }
+
     override fun onStop() {
+        com.mouara.music.core.Lock.away()
         Library.saveSoon()
         super.onStop()
     }
@@ -189,6 +208,8 @@ class MainActivity : ComponentActivity() {
             "search" -> { Nav.playerOpen = false; if (Nav.tab != Tab.Search) Nav.select(Tab.Search) }
             "identify" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Identify) }
             "drive" -> com.mouara.music.drive.Drive.start()
+            "geng" -> { Nav.playerOpen = false; if (Nav.tab != Tab.Geng) Nav.select(Tab.Geng) }
+            "alarms" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Alarms) }
             "shuffle" -> Library.data.value.liked.let { l ->
                 if (l.isEmpty()) com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Belum ada lagu disukai", "No liked songs yet"), R.drawable.ic_heart)
                 else PlayerConn.play(l, 0, shuffle = true, from = com.mouara.music.core.tr("Lagu disukai", "Liked songs"))

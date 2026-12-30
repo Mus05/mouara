@@ -32,6 +32,8 @@ import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.account.Account
+import com.mouara.music.account.Choices
+import com.mouara.music.core.now
 import com.mouara.music.account.GoogleSheet
 import com.mouara.music.account.Keeper
 import com.mouara.music.account.Pack
@@ -198,6 +200,9 @@ fun AccountScreen() {
                 SRow(R.drawable.ic_cloud_upload, tr("Simpan sekarang", "Save now"), savedLine(), trailing = if (s.working) ({ Spinner(c.accent, 20.dp, 2.dp) }) else null) { if (s.ask != null) Unit else Saver.now() }
                 if (s.size > 0) SRow(R.drawable.ic_database, tr("Ruang digunakan", "Room used"), "${s.size * 3 / 4 / 1024} KB / ${Pack.ROOM * 3 / 4 / 1024} KB · ${lib.liked.size} " + tr("lagu disukai", "liked songs") + " · ${lib.playlists.size} playlist")
                 SToggle(R.drawable.ic_refresh_cw, tr("Simpan sendiri", "Save by itself"), Saver.on, tr("Beberapa saat selepas kau menukar sesuatu", "A few seconds after you change something")) { if (it) Saver.now() }
+                SRow(R.drawable.ic_list, tr("Apa yang disimpan", "What is kept"), Choices.parts(Choices.skip.now()).let { off -> if (off.isEmpty()) tr("Semua", "Everything") else tr("Kecuali ", "Except ") + off.joinToString { partName(it).lowercase() } }) { keptSheet() }
+                SRow(R.drawable.ic_smartphone, tr("Tetapan telefon ini sahaja", "Settings of this phone only"), Choices.here.now().let { Choices.owns() }.let { own -> if (own.isEmpty()) tr("Tiada, semua tetapan ikut akaun", "None, every setting follows the account") else own.joinToString { ownName(it) } }) { ownSheet() }
+                SRow(R.drawable.ic_rotate_ccw, tr("Salinan lama", "Older copies"), tr("Pulih lagu dan playlist seperti minggu lepas", "Bring back songs and playlists as they were last week")) { copiesSheet() }
                 SToggle(R.drawable.ic_wifi, tr("Simpan melalui Wi-Fi sahaja", "Save on Wi-Fi only"), Saver.wifiOnly, divider = lib.elsewhere.isNotEmpty())
                 if (lib.elsewhere.isNotEmpty()) SRow(R.drawable.ic_download, tr("Muat turun lagu dari telefon lain", "Download songs from your other phone"), tr("${lib.elsewhere.size} lagu dimuat turun di sana", "${lib.elsewhere.size} songs are downloaded there"), divider = false) {
                     if (Downloads.start(lib.elsewhere)) Overlay.toast(tr("Memuat turun ${lib.elsewhere.size} lagu…", "Downloading ${lib.elsewhere.size} songs…"), R.drawable.ic_download)
@@ -215,6 +220,7 @@ fun AccountScreen() {
         item(key = "account") {
             SLabel(tr("Akaun", "Account"))
             SGroup {
+                SRow(R.drawable.ic_smartphone, tr("Telefon kau", "Your phones"), tr("Sambung lagu dari telefon lain, atau log keluarkannya", "Continue from another phone, or sign it out")) { Nav.push(Route.Phones) }
                 SRow(R.drawable.ic_shield, tr("Privasi", "Privacy"), tr("Apa yang disimpan dan siapa boleh lihat", "What is kept and who can see it")) { Nav.push(Route.Privacy) }
                 if (Account.identity?.hasSecret == true) SRow(R.drawable.ic_key_round, tr("Tukar kata laluan", "Change password")) { secretSheet() }
                 SRow(R.drawable.ic_log_out, tr("Log keluar", "Sign out")) { leaveSheet() }
@@ -288,12 +294,12 @@ fun PrivacyScreen() = LargeTitleScreen(tr("Privasi", "Privacy"), actions = {}) {
     val parts = listOf(
         tr("Tanpa akaun", "Without an account") to tr("Pustaka, sejarah dan tetapan kau kekal dalam telefon ini.", "Your library, history and settings stay on this phone."),
         tr("Dengan akaun", "With an account") to tr(
-            "Mouara menyimpan e-mel, nama dan gambar profil, lagu disukai, playlist, album, artis, sejarah dengar, carian, statistik dan tetapan. Kata laluan disimpan oleh Google Firebase dalam bentuk yang tak boleh dibaca.",
-            "Mouara keeps your e-mail, name and profile picture, liked songs, playlists, albums, artists, listening history, searches, statistics and settings. Google Firebase stores your password in a form nobody can read."),
+            "Mouara menyimpan e-mel, nama dan gambar profil, lagu disukai, playlist, album, artis, sejarah dengar, carian, statistik dan tetapan, serta nama telefon kau dan lagu terakhir yang dimainkan di situ. Kau boleh memilih apa yang disimpan. Kata laluan disimpan oleh Google Firebase dalam bentuk yang tak boleh dibaca.",
+            "Mouara keeps your e-mail, name and profile picture, liked songs, playlists, albums, artists, listening history, searches, statistics and settings, and the names of your phones with the last song played on each. You can choose what is kept. Google Firebase stores your password in a form nobody can read."),
         tr("Tidak disimpan", "Never kept") to tr("Fail lagu, muzik dari telefon kau, dan log masuk YouTube Music atau Spotify.", "Song files, music from your phone, and your YouTube Music or Spotify sign-in."),
         "Geng" to tr(
-            "Ahli geng nampak nama, gambar, mesej, playlist yang kau kongsi, lagu dan artis yang paling kerap kau dengar, dan lagu yang sedang dimainkan. Kau boleh sorokkan lagu dan playlist dalam Profil geng. Gambar dan nota suara dipadam selepas 30 hari apabila app dibuka.",
-            "People in your gang see your name, picture, messages, shared playlists, your most played songs and artists, and what you are playing. You can hide songs and playlists in your gang profile. Pictures and voice notes are removed after 30 days when the app is opened."),
+            "Ahli geng nampak nama, gambar, mesej, playlist yang kau kongsi, lagu dan artis yang paling kerap kau dengar, lagu yang sedang dimainkan, status 24 jam, undian, dan sampai mana kau dah baca (boleh dimatikan). Mesej yang kau laporkan ditunjuk kepada admin bersama nama kau. Kau boleh sorokkan lagu dan playlist dalam Profil geng. Gambar dan nota suara dipadam selepas 30 hari apabila app dibuka.",
+            "People in your gang see your name, picture, messages, shared playlists, your most played songs and artists, what you are playing, your 24-hour status, votes, and how far you have read (can be switched off). A message you report is shown to the admins with your name. You can hide songs and playlists in your gang profile. Pictures and voice notes are removed after 30 days when the app is opened."),
         tr("Siapa boleh membaca", "Who can read it") to tr(
             "Simpanan dan chat berada di pelayan Google Firebase di Singapura; e-mel dan kata laluan diurus oleh Google. Data itu tidak disulitkan hujung ke hujung: pembuat Mouara boleh membaca simpanan dan chat. Jangan hantar rahsia dalam chat.",
             "What is saved and said is on Google Firebase servers in Singapore; Google handles e-mail and password. The data is not end-to-end encrypted: the maker of Mouara can read what is saved and said. Do not send secrets in the chat."),

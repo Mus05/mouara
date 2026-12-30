@@ -51,6 +51,8 @@ object Account {
     internal fun use(id: Identity, st: Store, folder: File, scope: CoroutineScope) {
         identity = id; store = st; this.scope = scope
         _state.value = if (id.uid.value != null) State.In else State.SignedOut
+        Saver.onSentAway = { signOut(false); com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Telefon ini dilog keluar dari telefon lain", "This phone was signed out from another phone"), com.mouara.music.R.drawable.ic_log_out) }
+        Saver.onElsewhere = { p -> com.mouara.music.ui.account.offerContinue(p) }
         Saver.start(st, id.uid, folder, scope)
         scope.launch { id.uid.collect { _state.value = if (it != null) State.In else State.SignedOut } }
     }
@@ -101,8 +103,8 @@ object Account {
     suspend fun signOut(clear: Boolean) {
         Jams.leave()
         Saver.stop()
-        id().uid.value?.let { if (clear) Saver.forget(it) }
-        id().signOut(); GengPrefs.forget()
+        id().uid.value?.let { u -> if (clear) Saver.forget(u); try { withTimeoutOrNull(4000) { Saver.phones?.leave(u) } } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
+        id().signOut(); GengPrefs.forget(); Saver.clean()
         if (clear) Library.adopt { d -> LibraryData(local = d.local, downloads = d.downloads) }
     }
 
@@ -115,9 +117,11 @@ object Account {
         Jams.leave()
         Geng.client?.let { c -> Line.hold { c.vanish() } }
         Saver.stop()
+        // Never a reason to keep somebody from leaving: where the database does not know these places, there is nothing in them.
+        try { store?.put(Saver.phones?.gone(u).orEmpty() + Saver.copies?.gone(u).orEmpty()) } catch (e: CloudError) { if (e.kind != CloudError.Kind.Denied) throw e }
         store?.put(mapOf(at(u) to null, "saves/$u/now" to null, "quota/$u" to null))
         id().delete()
-        Saver.forget(u); GengPrefs.forget()
+        Saver.forget(u); GengPrefs.forget(); Saver.clean()
     }
 
     private fun at(u: String) = "users/$u"

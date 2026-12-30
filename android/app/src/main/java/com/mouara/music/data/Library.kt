@@ -55,6 +55,24 @@ data class Stats(
     val firstAt: Long = 0,
 )
 
+/** What the listener wants of one song, every time it plays. Zero: as always. */
+@Serializable
+data class SongTweak(
+    /** Where it starts and ends, in ms. */
+    val from: Long = 0, val to: Long = 0,
+    val speed: Float = 0f, val pitch: Float = 0f,
+    /** Louder or quieter than the others, in percent of the volume. */
+    val gain: Int = 0,
+) { val plain: Boolean get() = this == SongTweak() }
+
+/** A queue and the place in it. */
+@Serializable
+data class QueueShot(val songs: List<Song>, val index: Int = 0, val pos: Long = 0, val name: String = "", val at: Long = System.currentTimeMillis())
+
+/** A playlist that was deleted, or one song taken out of a playlist ([song]) with its [place]. */
+@Serializable
+data class Trashed(val at: Long, val list: LocalPlaylist, val song: Boolean = false, val place: Int = 0)
+
 @Serializable
 data class LibraryData(
     val liked: List<Song> = emptyList(),
@@ -80,6 +98,17 @@ data class LibraryData(
     // 4.0
     /** Downloaded on another phone of the same account, so they can be fetched here too. */
     val elsewhere: List<Song> = emptyList(),
+    // 4.1
+    val tweaks: Map<String, SongTweak> = emptyMap(),
+    /** Song id → where a long one was left. */
+    val places: Map<String, Long> = emptyMap(),
+    /** "Listen later". */
+    val later: List<Song> = emptyList(),
+    /** Only on this phone: what was thrown away in the last 30 days, and queues kept under a name. */
+    val trash: List<Trashed> = emptyList(),
+    val queues: List<QueueShot> = emptyList(),
+    /** Sessions of listening together this phone was in, newest first. */
+    val sessions: List<com.mouara.music.geng.JamLog> = emptyList(),
 )
 
 /** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
@@ -212,7 +241,26 @@ object Library {
     }
 
     fun removeFromPlaylist(id: String, songId: String) = change { d ->
-        d.copy(playlists = d.playlists.map { p -> if (p.id == id) p.copy(songs = p.songs.filterNot { it.id == songId }) else p })
+        val p = d.playlists.firstOrNull { it.id == id }; val i = p?.songs?.indexOfFirst { it.id == songId } ?: -1
+        if (p == null || i < 0) d
+        else d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.id == songId }) else it }, trash = thrown(d, Trashed(System.currentTimeMillis(), p.copy(songs = listOf(p.songs[i])), true, i)))
+    }
+
+    // ---------------------------------------------------------------- the bin
+    const val BIN_DAYS = 30
+    private fun fresh(l: List<Trashed>, now: Long = System.currentTimeMillis()) = l.filter { now - it.at < BIN_DAYS * 24 * 3600_000L }
+    private fun thrown(d: LibraryData, t: Trashed) = (listOf(t) + fresh(d.trash)).take(200)
+    fun bin(): List<Trashed> = fresh(data.value.trash)
+    fun emptyBin() = change { it.copy(trash = emptyList()) }
+
+    /** Puts it back where it was. A song whose playlist is gone too brings that playlist back with it. */
+    fun unbin(t: Trashed) = change { d ->
+        val there = d.playlists.firstOrNull { it.id == t.list.id }
+        val lists = when {
+            there == null -> listOf(t.list.copy(updatedAt = System.currentTimeMillis())) + d.playlists
+            else -> d.playlists.map { p -> if (p.id != there.id) p else { val back = t.list.songs.filter { s -> p.songs.none { it.id == s.id } }; p.copy(songs = p.songs.toMutableList().apply { addAll(t.place.coerceIn(0, size), back) }, updatedAt = System.currentTimeMillis()) } }
+        }
+        d.copy(playlists = lists, trash = d.trash - t)
     }
 
     fun movePlaylistSong(id: String, from: Int, to: Int) = change { d ->
@@ -232,7 +280,22 @@ object Library {
     }
 
     fun renamePlaylist(id: String, name: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(name = name) else it }) }
-    fun deletePlaylist(id: String) = change { d -> d.copy(playlists = d.playlists.filterNot { it.id == id }) }
+    fun deletePlaylist(id: String) = change { d -> val p = d.playlists.firstOrNull { it.id == id }; if (p == null) d else d.copy(playlists = d.playlists - p, trash = if (p.songs.isEmpty()) d.trash else thrown(d, Trashed(System.currentTimeMillis(), p))) }
+
+    // ---------------------------------------------------------------- 4.1: one song's own ways, later, queues
+    fun tweak(id: String): SongTweak = data.value.tweaks[id] ?: SongTweak()
+    fun tweak(id: String, f: (SongTweak) -> SongTweak) = change { d -> val t = f(d.tweaks[id] ?: SongTweak()); d.copy(tweaks = if (t.plain) d.tweaks - id else d.tweaks + (id to t)) }
+    /** Null: it was heard to the end. */
+    fun leftAt(id: String, pos: Long?) = change { d -> if (pos == null) (if (id in d.places) d.copy(places = d.places - id) else d) else d.copy(places = (d.places - id + (id to pos)).let { m -> if (m.size > 60) m.entries.drop(m.size - 60).associate { it.key to it.value } else m }) }
+
+    fun isLater(id: String) = data.value.later.any { it.id == id }
+    fun later(songs: List<Song>) = change { d -> d.copy(later = (d.later + songs).distinctBy { it.id }) }
+    fun notLater(id: String) = change { d -> if (d.later.none { it.id == id }) d else d.copy(later = d.later.filterNot { it.id == id }) }
+
+    fun keepQueue(q: QueueShot) = change { d -> d.copy(queues = (listOf(q) + d.queues.filterNot { it.name.equals(q.name, true) }).take(20)) }
+    fun keepSession(l: com.mouara.music.geng.JamLog) = change { d -> d.copy(sessions = (listOf(l) + d.sessions).take(30)) }
+    fun dropSession(l: com.mouara.music.geng.JamLog) = change { d -> d.copy(sessions = d.sessions - l) }
+    fun dropQueue(q: QueueShot) = change { d -> d.copy(queues = d.queues - q) }
 
     // ---------------------------------------------------------------- history & stats
     private val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)

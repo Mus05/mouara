@@ -56,6 +56,7 @@ object Widgets {
     private fun any(ctx: Context) = listOf(NowPlayingWidgetReceiver::class.java, LyricWidgetReceiver::class.java, PillWidgetReceiver::class.java).any { ids(ctx, it).isNotEmpty() }
 
     fun refresh(ctx: Context) {
+        if (com.mouara.music.core.Safe.off(com.mouara.music.core.Safe.Part.Widgets)) return
         if (!any(ctx)) return
         job?.cancel()
         job = scope.launch {
@@ -170,6 +171,7 @@ object Widgets {
 
     /** Every few seconds while playing: move the progress bars only. */
     fun updateProgress(ctx: Context) {
+        if (com.mouara.music.core.Safe.off(com.mouara.music.core.Safe.Part.Widgets)) return
         val m = AppWidgetManager.getInstance(ctx)
         ids(ctx, NowPlayingWidgetReceiver::class.java).takeIf { it.isNotEmpty() }?.let {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_now); setTimes(rv, R.id.w_elapsed, R.id.w_progress)
@@ -183,6 +185,7 @@ object Widgets {
 
     /** New lyric line: swap the two text lines only. */
     fun refreshLyrics(ctx: Context) {
+        if (com.mouara.music.core.Safe.off(com.mouara.music.core.Safe.Part.Widgets)) return
         if (!Prefs.widgetLyrics.value) return
         val ly = ids(ctx, LyricWidgetReceiver::class.java)
         if (ly.isEmpty()) return

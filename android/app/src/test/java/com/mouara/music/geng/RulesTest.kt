@@ -193,6 +193,33 @@ class RulesTest {
         s.leave(); h.people.until { it.size == 1 }; h.leave(); assertNull(ali.cloud.get(base)); Unit
     }
 
+    /** 4.1: everything around the queue, by the app's own code. */
+    @Test fun moreThanAQueue() = runBlocking {
+        val siti = Who("siti"); val abu = Who("abu"); val (ali, g) = gang(siti, abu); val base = At.jam(g, "ali")
+        fun jam(w: Who) = JamSession(w.app, g, "ali", FakeDeck(20), CoroutineScope(scope.coroutineContext + Dispatchers.Default.limitedParallelism(1)))
+        ali.app.tell(song("a"), 0, true, Door.OPEN); val h = jam(ali); h.open(listOf(song("a"), song("b"), song("c")), 0, 0, true, true); val s = jam(siti); s.enter(); s.queue.until { it.size == 3 }; h.people.until { it.size == 2 }
+        h.extra.change { it.copy(name = "Malam", turn = 1, sing = true, fair = true) }; s.extra.set.until { it.name == "Malam" }; s.extra.say("hai semua"); h.extra.talk.until { it.size == 1 }
+        val c = s.queue.value[2].key; s.extra.heart(c); h.queue.until { it[1].key == c }; h.next(); s.extra.turn.until { it.dj == "siti" }
+        ali.cloud.put(mapOf("$base/quiz" to Quiz(1, 1, listOf("a", "b"), -1, Long.MAX_VALUE / 4).tree(), "$base/pick" to PickNext("e", listOf(song("x"))).tree())); s.extra.quiz.until { it != null }; s.extra.pick.until { it != null }; s.extra.answer(1); s.extra.choose(0); h.extra.answers.until { it.size == 1 }; h.extra.picks.until { it["siti"] == 0 }
+        siti.cloud.put(mapOf("$base/sync/siti" to JsonPrimitive(12)))
+        no("a second answer") { siti.cloud.put(mapOf("$base/answers/r1/siti" to JsonPrimitive(5))) }; no("for somebody else") { siti.cloud.put(mapOf("$base/answers/r1/ali" to JsonPrimitive(5))) }; no("siti changes the session") { siti.cloud.put(mapOf("$base/set" to JamSet("X").tree())) }; no("siti runs a quiz") { siti.cloud.put(mapOf("$base/quiz" to null)) }
+        no("abu, not in it, talks") { abu.cloud.put(mapOf("$base/talk/k" to Talk("abu", "x", 1).tree())) }; no("abu takes the turn") { abu.cloud.put(mapOf("$base/turn" to Turn(dj = "abu").tree())) }; no("in another's name") { siti.cloud.put(mapOf("$base/talk/k" to Talk("ali", "x", 1).tree())) }; h.leave(); Unit
+    }
+
+    @Test fun whatElseAGangHas() = runBlocking {
+        val siti = Who("siti"); val abu = Who("abu"); val (ali, g) = gang(siti, abu); val a = Circle(ali.app); val s = Circle(siti.app); val c = ali.app.channels(g).until { it.isNotEmpty() }.keys.first(); val p = Place(g, c); val out = Who("luar").cloud
+        s.tellStatus("tengah masak"); a.status(g).until { it["siti"]?.text == "tengah masak" }; s.tellStatus(""); a.status(g).until { it.isEmpty() }
+        val k = s.plan(g, "Album baharu", System.currentTimeMillis() + 3600_000); a.coming(g, k, true); s.plans(g).until { it[k]?.yes?.size == 2 }; no("abu calls it off") { Circle(abu.app).callOff(g, k) }; a.callOff(g, k); s.plans(g).until { it.isEmpty() }
+        s.choose(g, song("d"), "sedap"); a.choose(g, song("e"), "lambat"); assertEquals("one a day, the first counts", "d", a.daily(g).until { it.isNotEmpty() }.values.single().song?.id); no("yesterday, in siti's name") { abu.cloud.put(mapOf("daily/$g/20200101" to Daily("siti", 1, song("z")).tree())) }
+        repeat(Circle.MOMENTS + 2) { s.leave(g, "vid.eo#1", "🔥", 1000L * it) }; assertEquals("the oldest make room", Circle.MOMENTS, a.moments(g, "vid.eo#1").until { it.isNotEmpty() }.size); no("abu clears siti's") { val m = abu.cloud.get("moments/$g/videoxx") ; abu.cloud.put(mapOf("moments/$g/${Circle.safe("vid.eo#1")}/${(siti.cloud.get("moments/$g/${Circle.safe("vid.eo#1")}") as JsonObject).keys.first()}" to m)) }
+        val r = Room(siti.app, p); val m = r.say("kasar"); Circle(abu.app).report(g, c, Said(m, r.one(m)!!)); val rep = a.reports(g).until { it.size == 1 }; no("siti reads who told") { siti.cloud.get("reports/$g") }; no("abu too") { abu.cloud.get("reports/$g") }; no("siti takes it away") { s.settle(g, rep.keys.first()) }; a.settle(g, rep.keys.first())
+        s.haveRead(p); a.readers(p).until { "siti" in it }; no("read for ali") { siti.cloud.put(mapOf("reads/$g/$c/ali" to JsonPrimitive(1))) }; val dm = Place.between(g, "ali", "siti"); s.haveRead(dm); a.readers(dm).until { "siti" in it }; no("abu looks") { abu.cloud.get("dmReads/ali_siti") }
+        val q = Room(ali.app, p).ask("Bila?", listOf("Jumaat", "Sabtu", "Jumaat")); val sq = r.messages(20).until { l -> l.any { it.key == q } }.first { it.key == q }; assertEquals(listOf("Jumaat", "Sabtu"), sq.msg.poll); r.vote(sq, 1); val v = r.messages(20).until { l -> l.first { it.key == q }.reacts["v1"]?.size == 1 }.first { it.key == q }; r.vote(v, 0); r.messages(20).until { l -> l.first { it.key == q }.reacts.keys == setOf("v0") }
+        a.announce(g, c, true); siti.app.channels(g).until { it[c]?.only == true }; no("siti writes where only admins may") { r.say("hai") }; Room(ali.app, p).say("pengumuman"); r.react(q, "❤️", true); no("siti opens it") { s.announce(g, c, false) }; a.announce(g, c, false); r.say("boleh semula")
+        for (x in listOf("status", "plans", "daily", "reports")) no("a stranger reads $x") { out.get("$x/$g") }; no("and moments") { out.get("moments/$g/videoxx") }
+        s.tellStatus("sekali lagi"); siti.app.leave(g); assertNull(ali.cloud.get("status/$g/siti")); ali.app.erase(g); for (x in listOf("status", "plans", "daily", "reports", "moments", "reads")) assertNull(x, ownerReads("$x/$g"))
+    }
+
     // ---------------------------------------------------------------- accounts
 
     private fun store(name: String) = com.mouara.music.account.RestStore("http://$HOST:$PORT", ns) { com.mouara.music.account.emulatorToken(ns, name) }
@@ -218,6 +245,20 @@ class RulesTest {
             shelves[0].like("a"); shelves[1].like("b"); shelves[1].unlike("y"); listOf(0, 1).map { i -> async { k[i].sync("ali") } }.forEach { it.await() }; k[0].sync("ali"); k[1].sync("ali")
             assertEquals(setOf("a", "b", "x"), shelves[0].liked.toSet()); assertEquals(shelves[0].now, shelves[1].now)
         } finally { dirs.forEach { it.deleteRecursively() } }
+    }
+
+    /** 4.1: the phones of an account, their queues and the older copies. */
+    @Test fun phonesAndCopiesBelongToOnePerson() = runBlocking {
+        com.mouara.music.account.Phones.name.value = "Telefon Ali"; val ali = store("ali"); val phones = com.mouara.music.account.Phones(ali); val siti = Who("siti").cloud
+        ali.put(mapOf("users/ali" to Person("Ali").tree())); assertTrue("before anything is saved", phones.visit("ali", 1)); val me = com.mouara.music.account.Phones.id; val q = com.mouara.music.data.QueueShot(List(300) { song("s$it") }, 200, 5000, "Hujan")
+        no("a queue without a library") { phones.tell("ali", q) }; ali.put(mapOf("saves/ali/now" to save(1))); phones.tell("ali", q)
+        assertEquals("s200", phones.queue("ali", me)!!.let { it.songs[it.index].id }); assertEquals(5000L, phones.all("ali").single().stopped!!.pos)
+        for (p in listOf("devices/ali", "devices/ali/$me", "queues/ali/$me", "copies/ali/a", "copiesAt/ali")) { no("reads $p") { siti.get(p) }; no("removes $p") { siti.put(mapOf(p to null)) } }; no("signs ali out") { siti.put(mapOf("devices/ali/$me/out" to JsonPrimitive(true))) }
+        no("a name without end") { ali.put(mapOf("devices/ali/$me/name" to j("x".repeat(41)))) }; no("something else in it") { ali.put(mapOf("devices/ali/$me/junk" to j("x"))) }; no("a huge queue") { ali.put(mapOf("queues/ali/$me" to j("A".repeat(40_001)))) }; no("for a phone that is not there") { ali.put(mapOf("queues/ali/lain" to j("A"))) }
+        val lib = com.mouara.music.data.LibraryData(liked = listOf(song("a")), likedAt = mapOf("a" to 1L)); val c = com.mouara.music.account.Copies(ali); repeat(5) { c.keep("ali", lib, force = true) }; assertEquals(3, c.all("ali").size); assertEquals("a", c.open("ali", "b")!!.liked.single().id)
+        no("a fourth place") { ali.put(mapOf("copies/ali/d" to j("A"))) }; no("too large") { ali.put(mapOf("copies/ali/a" to j("A".repeat(200_001)))) }; no("a made-up time") { ali.put(mapOf("copiesAt/ali/a" to JsonObject(mapOf("at" to JsonPrimitive(5))))) }
+        phones.sendAway("ali", me); assertEquals("told to leave", false, phones.visit("ali")); phones.leave("ali"); assertTrue(phones.visit("ali"))
+        ali.put(phones.gone("ali") + c.gone("ali")); ali.put(mapOf("users/ali" to null, "saves/ali/now" to null, "quota/ali" to null)); for (p in listOf("devices/ali", "queues/ali", "copies/ali", "copiesAt/ali")) assertNull(p, ownerReads(p))
     }
 
     @Test fun onlySoManyPicturesADay() = runBlocking {

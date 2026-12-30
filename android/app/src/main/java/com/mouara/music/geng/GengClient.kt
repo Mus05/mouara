@@ -43,7 +43,7 @@ internal object At {
     fun jamAsk(g: String, host: String, u: String) = "asks/$g/$host/$u"
 
     /** Everything kept by gang. */
-    val whole = listOf("gangs", "members", "people", "codes", "banned", "channels", "live", "jams", "asks", "chat", "reacts", "media", "typing", "last", "pins", "lists", "listSongs", "together", "togetherSongs", "taste")
+    val whole = listOf("gangs", "members", "people", "codes", "banned", "channels", "live", "jams", "asks", "chat", "reacts", "media", "typing", "last", "pins", "moments", "plans", "status", "daily", "reports", "reads", "lists", "listSongs", "together", "togetherSongs", "taste")
 }
 
 /** One signed-in person and the gangs they are in. */
@@ -179,7 +179,7 @@ class GengClient(val cloud: Cloud, private val scope: CoroutineScope) {
     }
 
     private fun gone(g: String, u: String): Map<String, JsonElement?> = listOf(
-        At.member(g, u), At.person(g, u), At.live(g, u), At.mine(u, g), "lists/$g/$u", "listSongs/$g/$u", "taste/$g/$u",
+        At.member(g, u), At.person(g, u), At.live(g, u), At.mine(u, g), "lists/$g/$u", "listSongs/$g/$u", "taste/$g/$u", "status/$g/$u",
     ).associateWith { null }
 
     suspend fun addChannel(g: String, name: String): String {

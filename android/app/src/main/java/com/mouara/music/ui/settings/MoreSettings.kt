@@ -86,16 +86,18 @@ object SettingsIndex {
         Entry(tr("Bunyi sentuhan", "Touch sounds"), "effects"), Entry(tr("Pembukaan", "Opening"), "effects", "splash intro"), Entry(tr("Kaca cecair", "Liquid glass"), "performance", "kekuatan"), Entry(tr("Kadar segar semula tinggi", "High refresh rate"), "performance", "120hz"), Entry(tr("Uji telefon ini", "Test this phone"), "performance"),
         Entry(tr("Sumber lirik", "Lyrics sources"), "lyrics"), Entry(tr("Saiz teks lirik", "Lyrics text size"), "lyrics"), Entry(tr("Terjemah lirik", "Translate lyrics"), "lyrics"), Entry(tr("Anjakan masa lirik", "Lyrics timing"), "lyrics"), Entry(tr("Warna dan gerakan lirik", "Lyrics colour and motion"), "lyrics"),
         Entry(tr("Bateri", "Battery"), "battery", "jimat saver power kuasa 60 hz"), Entry(tr("Had bateri telefon", "Your phone's battery limits"), "battery", "latar background"),
-        Entry(tr("Akaun Mouara", "Mouara account"), "mouara", "login log masuk awan cloud simpan save sync segerak kata laluan password"),
+        Entry(tr("Penggera bangun", "Wake-up alarm"), "playback", "alarm jam bangun"), Entry(tr("Kunci barisan", "Lock the queue"), "playback"), Entry(tr("Cara rawak", "How to shuffle"), "playback", "shuffle"), Entry(tr("Ketuk fon kepala", "Headphone taps"), "playback", "headset earbuds"),
+        Entry(tr("Main bila Bluetooth disambung", "Play when Bluetooth connects"), "playback", "kereta car"), Entry(tr("Kelantangan setiap peranti", "Volume of each device"), "playback"), Entry(tr("Kunci app", "App lock"), "general", "cap jari pin fingerprint sorok hide"), Entry(tr("Akaun Mouara", "Mouara account"), "mouara", "login log masuk awan cloud simpan save sync segerak kata laluan password"),
         Entry("Dynamic Island", "island"), Entry(tr("Mod memandu", "Driving mode"), "drive", "maps kereta"), Entry("Widget", "widgets"), Entry(tr("Mod meja", "Desk mode"), "desk", "jam clock"),
-        Entry(tr("Jimat data", "Data saver"), "data"), Entry(tr("Muat turun", "Downloads"), "data", "wifi offline"), Entry(tr("Cache lagu", "Song cache"), "data", "storan storage"), Entry(tr("Sandaran", "Backup"), "data", "pulih restore export import"), Entry(tr("Set semula tetapan", "Reset settings"), "data"),
+        Entry(tr("Jimat data", "Data saver"), "data"), Entry(tr("Muat turun", "Downloads"), "data", "wifi offline"), Entry(tr("Cache lagu", "Song cache"), "data", "storan storage"), Entry(tr("Sandaran", "Backup"), "data", "pulih restore export import"), Entry(tr("Set semula tetapan", "Reset settings"), "data"), Entry(tr("Tetapan hari sebelumnya", "Settings of an earlier day"), "data", "batal undo semalam yesterday"),
+        Entry(tr("Muzik terhenti sendiri", "Music stops by itself"), "background", "latar background autostart automula hyperos bateri"), Entry(tr("Versi ujian awal", "Early test versions"), "about", "beta"),
         Entry(tr("Akaun YouTube Music dan Spotify", "YouTube Music and Spotify accounts"), "account", "login log masuk"), Entry(tr("Kemas kini", "Updates"), "about", "versi version"), Entry(tr("Apa yang baharu", "What's new"), "about"), Entry(tr("Lesen", "Licences"), "licenses"),
     )
 
     fun find(q: String): List<Entry> { val t = q.trim(); return if (t.length < 2) emptyList() else all().filter { e -> t.split(' ').all { w -> e.name.contains(w, true) || e.more.contains(w, true) } } }
     fun pageName(p: String) = when (p) {
         "general" -> tr("Umum", "General"); "playback" -> tr("Main balik", "Playback"); "appearance" -> tr("Rupa", "Appearance"); "effects" -> tr("Kesan & animasi", "Effects & animation"); "performance" -> tr("Prestasi", "Performance"); "lyrics" -> tr("Lirik", "Lyrics")
-        "battery" -> tr("Bateri", "Battery"); "mouara" -> tr("Akaun Mouara", "Mouara account"); "data" -> "Data"; "about" -> tr("Tentang", "About"); "desk" -> tr("Mod meja", "Desk mode"); "drive" -> tr("Mod memandu", "Driving mode"); "account" -> tr("Akaun", "Account"); "island" -> "Dynamic Island"; "blocked" -> tr("Umum", "General"); else -> "Widget"
+        "battery", "background" -> tr("Bateri", "Battery"); "mouara" -> tr("Akaun Mouara", "Mouara account"); "data" -> "Data"; "about" -> tr("Tentang", "About"); "desk" -> tr("Mod meja", "Desk mode"); "drive" -> tr("Mod memandu", "Driving mode"); "account" -> tr("Akaun", "Account"); "island" -> "Dynamic Island"; "blocked" -> tr("Umum", "General"); else -> "Widget"
     }
 }
 
@@ -194,11 +196,24 @@ fun localBackupsSheet() = Overlay.sheet { dismiss ->
     val fmt = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
     files.forEach { f -> MenuItem(fmt.format(Date(f.lastModified())), R.drawable.ic_rotate_ccw, value = "${f.length() / 1024} KB") {
         dismiss()
-        Overlay.confirm(tr("Pulihkan sandaran ini?", "Restore this backup?"), tr("Pustaka dan tetapan sekarang akan diganti dengan yang dari ", "Your library and settings are replaced by those of ") + fmt.format(Date(f.lastModified())) + ".", tr("Pulihkan", "Restore")) {
-            App.scope.launch { withContext(Dispatchers.IO) { runCatching { f.readText() } }.mapCatching { Backup.restore(it).getOrThrow() }.onSuccess { Overlay.toast(tr("Dipulihkan", "Restored"), R.drawable.ic_check) }.onFailure { Overlay.toast(tr("Sandaran ini rosak", "This backup is damaged"), R.drawable.ic_octagon_exclamation_point) } }
-        }
+        backupSheet(f, fmt.format(Date(f.lastModified())))
     } }
     if (files.isEmpty()) Text(tr("Belum ada sandaran.", "No backups yet."), style = M.t.subhead, color = M.c.text2, modifier = Modifier.padding(20.dp))
+    Spacer(Modifier.height(6.dp))
+}
+
+/** One backup: look inside, or take all of it back. */
+private fun backupSheet(f: File, name: String) = Overlay.sheet { dismiss ->
+    SheetTitle(name, "${f.length() / 1024} KB")
+    MenuItem(tr("Lihat isi dahulu", "Look inside first"), R.drawable.ic_search) {
+        dismiss(); App.scope.launch { withContext(Dispatchers.IO) { runCatching { com.mouara.music.core.Net.json.decodeFromString(com.mouara.music.backup.BackupFile.serializer(), f.readText()).library } }.onSuccess { com.mouara.music.ui.account.insideSheet(name, it) }.onFailure { Overlay.toast(tr("Sandaran ini rosak", "This backup is damaged"), R.drawable.ic_octagon_exclamation_point) } }
+    }
+    MenuItem(tr("Pulihkan pustaka dan tetapan", "Restore library and settings"), R.drawable.ic_rotate_ccw) {
+        dismiss()
+        Overlay.confirm(tr("Pulihkan sandaran ini?", "Restore this backup?"), tr("Pustaka dan tetapan sekarang akan diganti dengan yang dari ", "Your library and settings are replaced by those of ") + name + ".", tr("Pulihkan", "Restore")) {
+            App.scope.launch { withContext(Dispatchers.IO) { runCatching { f.readText() } }.mapCatching { Backup.restore(it).getOrThrow() }.onSuccess { Overlay.toast(tr("Dipulihkan", "Restored"), R.drawable.ic_check) }.onFailure { Overlay.toast(tr("Sandaran ini rosak", "This backup is damaged"), R.drawable.ic_octagon_exclamation_point) } }
+        }
+    }
     Spacer(Modifier.height(6.dp))
 }
 
@@ -224,9 +239,12 @@ fun newsSheet() = Overlay.sheet { dismiss ->
     val inside = com.mouara.music.account.Account.state.value != com.mouara.music.account.Account.State.SignedOut
     SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("Rupa asal kekal.", "The original look stays."))
     listOf(
-        Triple(R.drawable.ic_cloud_upload, tr("Akaun Mouara", "Mouara account"), tr("Lagu, playlist, sejarah dan tetapan disimpan, dan ikut kau ke telefon baharu", "Songs, playlists, history and settings are kept, and follow you to a new phone")),
-        Triple(R.drawable.ic_users, "Geng", tr("Berbual dan dengar lagu bersama kawan pada saat yang sama", "Talk and listen with your friends at the very same moment")),
-        Triple(R.drawable.ic_leaf, tr("Mod jimat bateri", "Battery saving"), tr("Automatik bila bateri rendah. Pilih apa yang berehat dalam Tetapan, Bateri", "Automatic when the battery is low. Choose what rests in Settings, Battery")),
+        Triple(R.drawable.ic_sunrise, tr("Penggera dengan lagu", "Wake up with songs"), tr("Bunyi naik perlahan. Dalam menu pemasa tidur", "They rise slowly. In the sleep timer's menu")),
+        Triple(R.drawable.ic_list_music, tr("Barisan lebih pintar", "A smarter queue"), tr("Cari, kunci, simpan dengan nama, dan kembali ke barisan sebelum ini", "Search it, lock it, keep it under a name, and go back to the one before")),
+        Triple(R.drawable.ic_party_popper, tr("Dengar bersama", "Listening together"), tr("Kuiz teka lagu, DJ bergilir, undi lagu, mod parti dan bilik menunggu", "Song quiz, DJs in turn, votes, party mode and a waiting room")),
+        Triple(R.drawable.ic_message_circle, "Chat", tr("Undian, stiker, status, lagu hari ini, cari, dan balas dari notifikasi", "Polls, stickers, statuses, a song of the day, search, and replies from the notification")),
+        Triple(R.drawable.ic_smartphone, tr("Semua telefon kau", "All your phones"), tr("Sambung lagu dari telefon lain, dan pulih playlist dari Tong sampah", "Continue from another phone, and get playlists back from the Bin")),
+        Triple(R.drawable.ic_shield, tr("Mod selamat", "Safe mode"), tr("Jika Mouara ranap semasa dibuka, kau masih boleh masuk dan kemas kini", "If Mouara ever crashes while opening, you can still get in and update")),
     ).forEach { (icon, a, b) -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(M.c.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = M.c.accent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(a, style = M.t.headline, color = M.c.text); Text(b, style = M.t.subhead, color = M.c.text2) }

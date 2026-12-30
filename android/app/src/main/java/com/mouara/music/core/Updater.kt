@@ -82,11 +82,13 @@ object Updater {
     }
 
     /** Null when the text is not a usable version.json. */
-    fun parse(text: String): Release? = runCatching {
-        Net.json.decodeFromString<Site>(text).android?.takeIf { it.versionCode > 0 && it.version.isNotBlank() }
+    fun parse(text: String, test: Boolean = Prefs.updateTest.value): Release? = runCatching {
+        val s = Net.json.decodeFromString<Site>(text)
+        // The version being tried out only counts for those who asked for it, and only while it is the newer one.
+        listOfNotNull(s.android, s.androidTest.takeIf { test }).filter { it.versionCode > 0 && it.version.isNotBlank() }.maxByOrNull { it.versionCode }
     }.getOrNull()
 
-    @Serializable private data class Site(val android: Release? = null)
+    @Serializable private data class Site(val android: Release? = null, val androidTest: Release? = null)
 
     // Never follow a redirect from https down to http.
     private val client: OkHttpClient by lazy { Net.okHttp.newBuilder().followSslRedirects(false).build() }

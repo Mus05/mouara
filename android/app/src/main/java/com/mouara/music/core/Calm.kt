@@ -55,7 +55,7 @@ object Phone {
         App.scope.launch {
             combine(Eco.mode.flow, Eco.below.flow, battery, charging, saver) { m, l, b, c, s -> Eco.decide(m, l, b, c, s) }.collect { Eco.on.value = it }
         }
-        App.scope.launch { combine(Eco.resting(Fx.ecoBattery), still) { e, s -> e || s }.collect { Fx.calm.value = it } }
+        App.scope.launch { combine(Eco.resting(Fx.ecoBattery), still) { e, s -> e || s || Safe.off(Safe.Part.Effects) }.collect { Fx.calm.value = it } }
         App.scope.launch {
             combine(battery, charging, com.mouara.music.playback.NowPlaying.playing, Eco.on) { b, c, p, e -> EcoMeter.feed(b, c, p, e, android.os.SystemClock.elapsedRealtime()) }.collect { }
         }

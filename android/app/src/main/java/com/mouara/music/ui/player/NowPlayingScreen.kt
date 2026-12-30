@@ -119,6 +119,9 @@ import kotlin.math.roundToInt
 
 private enum class Mode { Main, Lyrics, Queue }
 
+/** Set from the player's menu, let go by a long press. */
+internal object PlayerLock { var on by mutableStateOf(false) }
+
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit) {
     val song by NowPlaying.song.collectAsState()
@@ -208,7 +211,12 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             }
         }
         com.mouara.music.ui.geng.CheerRain()
+        com.mouara.music.ui.geng.MomentRain()
+        com.mouara.music.ui.geng.CountDown()
         CoverView(s, coverOpen) { coverOpen = false }
+        EdgeVolume(fg)
+        com.mouara.music.ui.geng.QuizHost()
+        TouchLock(PlayerLock.on) { PlayerLock.on = false }
     }
 }
 
@@ -526,16 +534,29 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
     MenuItem(tr("Hantar ke geng", "Send to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendSheet(listOf(song)) }
     MenuItem(tr("Mod memandu", "Driving mode"), R.drawable.ic_steering_wheel) { dismiss(); com.mouara.music.drive.Drive.start() }
     MenuItem(tr("Mod meja", "Desk mode"), R.drawable.ic_clock, value = tr("Jam, piring hitam, lirik", "Clock, record, lyrics")) { dismiss(); com.mouara.music.ui.desk.Desk.open = true }
+    MenuItem(tr("Kunci sentuhan", "Lock the screen touch"), R.drawable.ic_lock) { dismiss(); PlayerLock.on = true; Haptic.thump() }
     MenuItem(tr("Buat poster", "Make poster"), R.drawable.ic_image) { dismiss(); Actions.makePoster(song) }
     val hidden = Fx.privateSession.now()
     MenuItem(tr("Sesi peribadi", "Private session"), R.drawable.ic_eye_off, value = if (hidden) tr("Hidup", "On") else null) { Fx.privateSession.value = !hidden; Haptic.tap() }
     MenuItem(tr("Maklumat lagu", "Song details"), R.drawable.ic_info) { dismiss(); songInfoSheet(song) }
     MenuItem(tr("Penanda masa", "Moments"), R.drawable.ic_map_pin, value = lib.marks[song.id]?.size?.takeIf { it > 0 }?.toString()) { dismiss(); marksSheet(song) }
+    val together by com.mouara.music.geng.Jams.session.collectAsState()
+    if (together == null) {
+        MenuItem(tr("Cara lagu ini dimainkan", "How this song plays"), R.drawable.ic_sliders_horizontal, value = if (song.id in lib.tweaks) tr("Diubah", "Changed") else null) { dismiss(); songWaysSheet(song) }
+        val times by NowPlaying.again.collectAsState()
+        MenuItem(tr("Ulang beberapa kali", "Repeat a few times"), R.drawable.ic_repeat_1, value = if (times > 0) tr("$times lagi", "$times more") else null) { dismiss(); timesSheet() }
+    }
+    val later = lib.later.any { it.id == song.id }
+    MenuItem(tr("Dengar kemudian", "Listen later"), if (later) R.drawable.ic_check else R.drawable.ic_list_clock) { if (later) Library.notLater(song.id) else Library.later(listOf(song)); Haptic.tap() }
     val a by com.mouara.music.playback.Loop.a.collectAsState(); val b by com.mouara.music.playback.Loop.b.collectAsState()
     MenuItem(tr("Ulang bahagian A-B", "Repeat a part (A-B)"), R.drawable.ic_repeat, value = when { a == null -> tr("Tanda A", "Set A"); b == null -> tr("Tanda B", "Set B"); else -> tr("Matikan", "Turn off") }) {
         com.mouara.music.playback.Loop.mark()
     }
     MenuItem(tr("Jangan main lagi", "Don't play again"), R.drawable.ic_ban) { dismiss(); Actions.blockSheet(song) }
+    if (!song.isLocal && com.mouara.music.geng.Geng.client?.me != null) {
+        MenuItem(tr("Reaksi pada saat ini", "A face at this moment"), R.drawable.ic_party_popper) { dismiss(); com.mouara.music.ui.geng.faceSheet() }
+        MenuItem(tr("Hantar saat ini ke geng", "Send this moment to the gang"), R.drawable.ic_map_pin) { dismiss(); com.mouara.music.ui.geng.sendMoment(song, NowPlaying.position.value.coerceAtLeast(1)) }
+    }
     if (!song.isLocal) MenuItem(tr("Kongsi saat ini", "Share this moment"), R.drawable.ic_users) {
         dismiss(); Actions.share("${song.title} — ${song.artistText}\n${Actions.link(song)}&t=${NowPlaying.position.value / 1000}s")
     }

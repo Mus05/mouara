@@ -347,6 +347,7 @@ fun ArtistScreen(r: Route.ArtistPage) {
 private fun artistMenu(a: Artist) = com.mouara.music.ui.components.Overlay.sheet { dismiss ->
     com.mouara.music.ui.components.MenuHeader(a.title, tr("Artis", "Artist"), a.thumbnail)
     com.mouara.music.ui.components.PinItem(a.key)
+    com.mouara.music.ui.components.MenuItem(tr("Hantar ke geng", "Send to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendItem(a) }
     com.mouara.music.ui.components.MenuItem(tr("Kongsi", "Share"), R.drawable.ic_share) { dismiss(); Actions.share("${a.title}\nhttps://music.youtube.com/channel/${a.id}") }
     com.mouara.music.ui.components.MenuItem(tr("Jangan main artis ini lagi", "Don't play this artist again"), R.drawable.ic_ban) {
         dismiss(); Library.blockArtist(a.title)

@@ -89,7 +89,10 @@ fun LibraryScreen() {
                 LibRow(R.drawable.ic_heart, tr("Lagu disukai", "Liked songs"), "${lib.liked.size}") { Nav.push(Route.LibraryList("liked")) }
                 LibRow(R.drawable.ic_download, tr("Dimuat turun", "Downloads"), "${lib.downloads.size}") { Nav.push(Route.LibraryList("downloads")) }
                 LibRow(R.drawable.ic_folder, tr("Muzik tempatan", "Local music"), "${lib.local.size}") { Nav.push(Route.LibraryList("local")) }
-                LibRow(R.drawable.ic_audio_lines, tr("Lagu dikenal pasti", "Recognised songs"), "${lib.identified.size}", last = true) { Nav.push(Route.LibraryList("identified")) }
+                val bin = remember(lib.trash) { Library.bin().size }
+                LibRow(R.drawable.ic_audio_lines, tr("Lagu dikenal pasti", "Recognised songs"), "${lib.identified.size}", last = lib.later.isEmpty() && bin == 0) { Nav.push(Route.LibraryList("identified")) }
+                if (lib.later.isNotEmpty()) LibRow(R.drawable.ic_list_clock, tr("Dengar kemudian", "Listen later"), "${lib.later.size}", last = bin == 0) { Nav.push(Route.LibraryList("later")) }
+                if (bin > 0) LibRow(R.drawable.ic_trash, tr("Tong sampah", "Bin"), "$bin", last = true) { Nav.push(Route.Bin) }
             }
         }
         val recent: List<YtItem> = (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).take(12)
@@ -179,10 +182,11 @@ fun LibraryListScreen(kind: String) {
         "downloads" -> tr("Dimuat turun", "Downloads")
         "local" -> tr("Muzik tempatan", "Local music")
         "history" -> tr("Sejarah", "History")
+        "later" -> tr("Dengar kemudian", "Listen later")
         "identified" -> tr("Lagu dikenal pasti", "Recognised songs")
         else -> Smart.title(kind)
     }
-    val base = when (kind) { "liked" -> lib.liked; "downloads" -> lib.downloads; "local" -> lib.local; "history" -> lib.history.map { it.song }; else -> if (kind.startsWith("smart-")) remember(lib) { Smart.songs(kind, lib) } else emptyList() }
+    val base = when (kind) { "liked" -> lib.liked; "downloads" -> lib.downloads; "local" -> lib.local; "later" -> lib.later; "history" -> lib.history.map { it.song }; else -> if (kind.startsWith("smart-")) remember(lib) { Smart.songs(kind, lib) } else emptyList() }
     val look = remember(kind) { ListLook(sortOf(kind)) { keepSort(kind, it) } }
     val songs = remember(base, look.query, look.sort) { look.of(base) }
     val keys = remember(songs) { com.mouara.music.ui.components.keysOf(songs, kind) }
@@ -195,7 +199,7 @@ fun LibraryListScreen(kind: String) {
     }) {
         when (kind) {
             "history" -> history(lib.history, look)
-            "liked", "downloads", "local", "smart-top", "smart-lost", "smart-new" -> {
+            "liked", "downloads", "local", "later", "smart-top", "smart-lost", "smart-new" -> {
                 if (kind == "downloads") item(key = "dl-head") { DownloadsHead(lib.downloads) }
                 if (kind == "local") item(key = "local-actions") {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

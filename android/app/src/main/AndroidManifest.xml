@@ -17,6 +17,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Alarm clock with songs (playback/Alarms.kt), and music that starts with a Bluetooth device. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Installing Mouara's own updates from its website (core/Updater.kt); the user confirms every time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -87,6 +94,16 @@
                 <data android:host="youtu.be" />
             </intent-filter>
         </activity>
+
+        <!-- Shown instead of the app when it closed by itself twice while opening (core/Safe.kt). -->
+        <activity
+            android:name=".core.SafeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:excludeFromRecents="false"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":safe"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <!-- Launcher icons the user can choose from (core/IconSwitcher.kt). Exactly one is enabled. -->
         <activity-alias
@@ -209,6 +226,39 @@
             android:name=".geng.BellJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".geng.Answer"
+            android:exported="false" />
+        <receiver
+            android:name=".geng.PlanReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".playback.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".playback.BluetoothReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".ui.alarm.AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Mouara"
+            android:turnScreenOn="true" />
 
         <!-- Quick settings tiles (core/Shortcuts.kt). -->
         <service

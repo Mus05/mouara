@@ -43,6 +43,9 @@ MEDIA = "newData.child('data').isString() && newData.child('data').val().length 
 COUNTED = "(data.exists() || (root.child('full').val() !== true && newData.root().child('quota/' + auth.uid + '/key').val() === $m && root.child('quota/' + auth.uid + '/key').val() !== $m))"
 A_DAY = 40  # Room.A_DAY
 ROOM = 700000  # Pack.ROOM
+COPY = 200000  # Copies.ROOM
+QUEUE = 40000  # Phones.QUEUE
+SAVED = "root.child('saves/' + $u + '/now').exists()"  # there is a library to go with it: nothing is kept for made-up accounts
 PERSON = "newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('photo').exists() || newData.child('photo').val().length <= 60000) && (!newData.child('bio').exists() || newData.child('bio').val().length <= 120)"
 DAY = "(now - now % 86400000)"
 
@@ -96,6 +99,10 @@ rules = {
         "queue": {"$k": {".write": f"{JAM} && ({GONE} || (data.exists() ? newData.child('by').val() === data.child('by').val() : newData.child('by').val() === auth.uid))"}},
         "votes": {"$e": {"$u": {".write": f"{SELF} && {JAM}"}}},
         "cheers": {"$k": {".write": f"{JAM} && !data.exists() && newData.child('by').val() === auth.uid", ".validate": "newData.child('what').isString() && newData.child('what').val().length <= 16"}},
+        # 4.1: what makes a session more than a queue. "set", "quiz" and "count" are the host's alone (the rule above).
+        "hearts": {"$k": {"$u": {".write": f"{SELF} && {JAM}"}}}, "picks": {"$e": {"$u": {".write": f"{SELF} && {JAM}", ".validate": "newData.isNumber()"}}}, "answers": {"$n": {"$u": {".write": f"{SELF} && {JAM} && !data.exists()", ".validate": "newData.isNumber()"}}},
+        "sync": {"$u": {".write": f"{SELF} && {JAM}", ".validate": "newData.isNumber()"}}, "turn": {".write": JAM}, "pick": {".write": JAM},
+        "talk": {"$k": {".write": f"{JAM} && !data.exists() && newData.child('by').val() === auth.uid", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 200"}},
         "people": {"$u": {".write": f"{SELF} && ({GONE} || (root.child('members/' + $g + '/' + $u).exists() && (root.child('live/' + $g + '/' + $h + '/door').val() === 'open' || root.child('asks/' + $g + '/' + $h + '/' + $u).val() === 'yes')))"}},
     }}},
     "asks": {"$g": {".write": ENDS, "$h": {
@@ -106,8 +113,19 @@ rules = {
         },
     }}},
 
+    # ---- the gang's other things (4.1). Each belongs to whoever made it; whoever runs the gang may take it away.
+    "moments": {"$g": {".write": ENDS, "$s": {".read": IN, "$m": {".write": said(IN, RUNS), ".validate": "newData.child('what').isString() && newData.child('what').val().length <= 16 && newData.child('pos').isNumber()"}}}},
+    "plans": {"$g": {".read": IN, ".write": ENDS, "$m": {".write": said(IN, RUNS), ".validate": "newData.child('title').isString() && newData.child('title').val().length <= 80 && newData.child('time').isNumber()",
+        "yes": {"$u": {".write": f"{SELF} && {IN}"}}}}},
+    "status": {"$g": {".read": IN, ".write": ENDS, "$u": {".write": OWN, ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 80 && newData.child('at').val() <= now"}}},
+    "daily": {"$g": {".read": IN, ".write": ENDS, "$m": {".write": said(IN, RUNS), ".validate": "$m.matches(/^[0-9]{8}$/) && (!newData.child('note').exists() || newData.child('note').val().length <= 120)"}}},
+    # Told to whoever runs the gang, and to nobody else.
+    "reports": {"$g": {".read": RUNS, ".write": ENDS, "$m": {".write": f"({IN} && !data.exists() && newData.child('by').val() === auth.uid) || ({GONE} && {RUNS})", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 300"}}},
+    "reads": {"$g": {".write": ENDS, "$c": {".read": IN, "$u": {".write": f"{SELF} && ({GONE} || {IN})", ".validate": "newData.val() <= now"}}}},
+    "dmReads": {"$pair": {".read": PAIR, "$u": {".write": f"{SELF} && {PAIR}", ".validate": "newData.val() <= now"}}},
+
     # ---- talking
-    "chat": {"$g": {".write": ENDS, "$c": {".read": IN, "$m": {".write": said(IN, RUNS), ".validate": MESSAGE}}}},
+    "chat": {"$g": {".write": ENDS, "$c": {".read": IN, "$m": {".write": said(f"{IN} && (root.child('channels/' + $g + '/' + $c + '/only').val() !== true || {RUNS})", RUNS), ".validate": MESSAGE}}}},
     "reacts": {"$g": {".write": ENDS, "$c": {".read": IN, "$m": {"$e": {"$u": {".write": f"{SELF} && {IN}"}}}}}},
     "media": {"$g": {".write": ENDS, "$c": {"$m": {".read": IN, ".write": f"({said(IN, RUNS)}) && ({GONE} || {COUNTED})", ".validate": MEDIA}}}},
     "typing": {"$g": {".write": ENDS, "$c": {".read": IN, "$u": {".write": f"{SELF} && ({GONE} || {IN})"}}}},
@@ -136,6 +154,18 @@ rules = {
 
     # ---- accounts
     "users": {"$u": {".read": SELF, ".write": SELF, ".validate": PERSON}},
+    # The phones of an account, and the queue each of them left. A phone is asked to leave with "out"; it does so by itself.
+    "devices": {"$u": {".read": SELF, ".write": f"{SELF} && {GONE}", "$d": {
+        ".write": SELF,
+        "name": {".validate": "newData.isString() && newData.val().length <= 40"}, "at": {".validate": "newData.isNumber()"}, "app": {".validate": "newData.isNumber()"}, "out": {".validate": "newData.isBoolean()"},
+        "play": {"at": {".validate": "newData.isNumber()"}, "pos": {".validate": "newData.isNumber()"}, "title": {".validate": "newData.isString() && newData.val().length <= 120"}, "artist": {".validate": "newData.isString() && newData.val().length <= 120"}, "$other": {".validate": False}},
+        "$other": {".validate": False},
+    }}},
+    "queues": {"$u": {".read": SELF, ".write": f"{SELF} && {GONE}", "$d": {".write": f"{SELF} && ({GONE} || {SAVED})", ".validate": f"newData.isString() && newData.val().length <= {QUEUE} && root.child('devices/' + $u + '/' + $d).exists()"}}},
+    # Three older copies, each in a place of its own.
+    "copies": {"$u": {".read": SELF, "$s": {".write": f"{SELF} && ({GONE} || ({SAVED} && root.child('full').val() !== true))", ".validate": f"$s.matches(/^[abc]$/) && newData.isString() && newData.val().length <= {COPY}"}}},
+    "copiesAt": {"$u": {".read": SELF, "$s": {".write": f"{SELF} && ({GONE} || {SAVED})", ".validate": "$s.matches(/^[abc]$/) && newData.child('at').val() === now && (!newData.child('phone').exists() || newData.child('phone').val().length <= 40)",
+        "at": {}, "phone": {}, "songs": {".validate": "newData.isNumber()"}, "lists": {".validate": "newData.isNumber()"}, "$other": {".validate": False}}}},
     # The saved library. Only the next number is taken: a phone that has not read the newest one is refused (Keeper.sync).
     "saves": {"$u": {
         ".read": SELF,

@@ -28,7 +28,7 @@ data class Member(val role: String = MEMBER, val at: Long = 0, val code: String 
 data class Invite(val gang: String = "", val name: String = "", val tone: Int = 0)
 
 @Serializable
-data class Channel(val name: String = "", val at: Long = 0)
+data class Channel(val name: String = "", val at: Long = 0, /** Only those who run the gang may write. */ val only: Boolean = false)
 
 /** Who may come and listen along. */
 object Door { const val OPEN = "open"; const val ASK = "ask"; const val SHUT = "shut" }

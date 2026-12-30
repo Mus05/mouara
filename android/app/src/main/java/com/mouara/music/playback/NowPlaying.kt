@@ -37,6 +37,12 @@ object NowPlaying {
     val sleepEndOfSong = MutableStateFlow(false)
     /** Stop after this many more songs, the current one included. 0 = off. */
     val sleepSongs = MutableStateFlow(0)
+    /** How often the current song still comes again before the queue goes on. 0 = as the repeat button says. */
+    val again = MutableStateFlow(0)
+    /** Trying songs out: thirty seconds of each. */
+    val sampling = MutableStateFlow(false)
+    /** The queue that was there before the present one. */
+    val before = MutableStateFlow<com.mouara.music.data.QueueShot?>(null)
     val stream = MutableStateFlow<ResolvedStream?>(null)
 
     fun onStreamResolved(videoId: String, s: ResolvedStream) {

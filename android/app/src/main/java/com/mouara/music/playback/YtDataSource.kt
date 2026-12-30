@@ -66,6 +66,9 @@ object Quality {
         if (MediaCache.isDownloaded(id)) Choice(forDownload(), "a:$id") else current().let { Choice(it, "s:$id:${it.name}") }
     }
 
+    /** After failures: the smallest stream, which YouTube gives out most readily, in a file of its own. */
+    fun modest(id: String) { if (!MediaCache.isDownloaded(id)) chosen[id] = Choice(StreamQuality.DataSaver, "s:$id:${StreamQuality.DataSaver.name}") }
+
     fun forSong(id: String): StreamQuality = choice(id).quality
     fun cacheKey(id: String): String = choice(id).key
     fun keepOnly(ids: Set<String>) { chosen.keys.retainAll(ids) }

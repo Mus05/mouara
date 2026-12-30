@@ -10,6 +10,7 @@ import coil.memory.MemoryCache
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Net
 import com.mouara.music.core.Prefs
+import com.mouara.music.core.Safe
 import com.mouara.music.data.Library
 import com.mouara.music.lyrics.LyricsRepo
 import com.mouara.music.playback.Quality
@@ -21,19 +22,34 @@ class App : Application(), ImageLoaderFactory {
         super.onCreate()
         instance = this
         CrashLog.install(this)
-        Prefs.init(this)
-        Library.init(this)
+        Safe.begin(this)
+        // The page for when nothing else opens needs the language and the updater, and must not touch the rest.
+        if (Safe.ownProcess(this)) { runCatching { Prefs.init(this) }; return }
+        if (Safe.on) { begin(true); return }
+        begin(false)
+    }
+
+    /** [careful]: after crashes at the start. Every step may fail without taking the others along, so a widget can still play music. */
+    private fun begin(careful: Boolean) {
+        fun step(what: String, block: () -> Unit) { if (!careful) block() else runCatching(block).onFailure { CrashLog.note(what, it) } }
+        step("prefs") { Prefs.init(this) }
+        step("library") { Library.init(this) }
+        step("parts") { parts() }
+        step("youtube") { applyLocale(); restoreAccount() }
+        // Accounts and gangs are extras: whatever goes wrong there, the music opens.
+        if (!careful && !Safe.off(Safe.Part.Account)) runCatching { com.mouara.music.account.Account.start(this) }.onFailure { CrashLog.note("account", it) }
+    }
+
+    private fun parts() {
         com.mouara.music.core.Pace.install()
         com.mouara.music.core.Phone.watch(this)
+        // What Android was told is lost when the app is stopped by force.
+        if (com.mouara.music.playback.Alarms.pref.value.isNotEmpty()) runCatching { com.mouara.music.playback.Alarms.schedule(this) }
         Quality.appContext = this
-        com.mouara.music.ui.player.HdWeb.install()
+        if (!Safe.off(Safe.Part.Video)) com.mouara.music.ui.player.HdWeb.install()
         LyricsRepo.cacheDir = cacheDir
         Streams.store = Prefs.keyValue
         Streams.log = { tag, msg -> if (BuildConfig.DEBUG) android.util.Log.d("Mouara/$tag", msg) }
-        applyLocale()
-        restoreAccount()
-        // Accounts and gangs are extras: whatever goes wrong there, the music opens.
-        runCatching { com.mouara.music.account.Account.start(this) }.onFailure { CrashLog.note("account", it) }
     }
 
     fun applyLocale() {

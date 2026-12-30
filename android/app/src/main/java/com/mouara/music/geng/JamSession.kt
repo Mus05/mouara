@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -30,7 +31,7 @@ data class JamNow(val entry: String = "", val pos: Long = 0, val stamp: Long = 0
 
 /** A song in the shared queue. Lower [rank] comes first; a song put between two others gets a rank between theirs. */
 @Serializable
-data class Slot(val song: Song, val by: String = "", val rank: Double = 0.0)
+data class Slot(val song: Song, val by: String = "", val rank: Double = 0.0, /** A few words with it. */ val note: String = "")
 
 data class Queued(val key: String, val slot: Slot) { val song: Song get() = slot.song }
 
@@ -104,7 +105,16 @@ class JamSession(
     val over: StateFlow<Boolean> get() = _over
     val cheers: SharedFlow<Cheer> get() = _cheers
 
-    val mayControl: Boolean get() = mine || _free.value
+    /** What 4.1 added: turns, votes, talk, the quiz. */
+    val extra = JamExtras(this, cloud, base, me, mine)
+    val mayControl: Boolean get() = mine || (if (extra.set.value.turn > 0) extra.turn.value.dj == me else _free.value)
+    /** A party: only the host's phone sounds, the others are its remote controls. */
+    private val mute: Boolean get() = !mine && extra.set.value.party
+    private val still: Boolean get() = _held.value || mute
+    /** How much later this phone's sound comes out (a Bluetooth speaker), in ms: it plays that much ahead. */
+    var lag = 0L
+        set(v) { field = v; tries = 0; eager = true }
+    private fun JamNow.here(time: Long) = at(time).let { if (playing) it + lag else it }.coerceAtLeast(0)
     val current: Queued? get() = _now.value?.entry?.let { k -> _queue.value.firstOrNull { it.key == k } }
     /** How far this phone is off, in ms, when last looked at. */
     @Volatile var off = 0L; private set
@@ -124,6 +134,7 @@ class JamSession(
                 "$base/now" to JamNow(keys[0], pos, cloud.now(), playing, me).tree(),
                 "$base/free" to JsonPrimitive(free),
                 "$base/votes" to null, "$base/cheers" to null,
+                *JamExtras.fresh.map { "$base/$it" to null }.toTypedArray(),
                 At.jamPerson(gang, host, me) to Cloud.NOW,
             ),
         )
@@ -157,7 +168,7 @@ class JamSession(
             var seen = false
             cloud.watch("$base/now").orNull().collect { e ->
                 val n = e.read<JamNow>()
-                if (n == null) { if (seen && !_over.value) { _over.value = true; deck.tempo(1f) } } else { seen = true; _over.value = false; _now.value = n; awaiting = null; countVotes(); apply() }
+                if (n == null) { if (seen && !_over.value) { _over.value = true; deck.tempo(1f) } } else { seen = true; _over.value = false; val other = _now.value?.entry != n.entry; _now.value = n; awaiting = null; countVotes(); apply(); if (other) extra.onSong(n.entry) }
             }
         }
         scope.launch { cloud.watch("$base/people").orNull().collect { p -> _people.value = p.children<Long>().entries.sortedWith(compareBy({ it.value }, { it.key })).map { it.key }; countVotes(); topUp() } }
@@ -172,8 +183,18 @@ class JamSession(
             var was = true
             cloud.online.collect { on -> if (on && !was) runCatching { cloud.whenGone(mapOf(At.jamPerson(gang, host, me) to null)); cloud.put(mapOf(At.jamPerson(gang, host, me) to Cloud.NOW)) }.onFailure { if (it is CancellationException) throw it }; was = on }
         }
-        scope.launch { while (isActive) { val wait = correct(); delay(wait) } }
+        scope.launch { while (isActive) { val wait = correct(); extra.tend(off, !still && deck.ready); delay(wait) } }
+        extra.follow(scope)
+        scope.launch { extra.set.map { it.party }.distinctUntilChanged().collect { if (_now.value != null) { if (mute) { deck.pause(); setTempo(1f) }; apply() } } }
     }
+
+    internal fun doing(block: suspend () -> Unit) = act(block)
+    internal suspend fun putNext(s: Song, by: String = me): String = insert(listOf(s), true, by = by).first()
+    internal suspend fun playEntry(key: String, pos: Long) = go(null, key, pos)
+    internal suspend fun halt() = alter { it.copy(playing = false) }
+    internal suspend fun begin() = alter { it.copy(playing = true) }
+    internal suspend fun suggest(last: Song, have: Set<String>) = more(last, have)
+    internal val leads: Boolean get() = keeper
 
     // ---------------------------------------------------------------- following
 
@@ -192,16 +213,16 @@ class JamSession(
         catching?.cancel()
         // The others are a moment ahead and the next song is already waiting here: let this one end as it should.
         val left = deck.duration - deck.position
-        if (deck.key != n.entry && deck.nextKey == n.entry && deck.duration > 0 && left in 0..PATIENCE && n.at(cloud.now()) < PATIENCE && !_held.value) {
+        if (deck.key != n.entry && deck.nextKey == n.entry && deck.duration > 0 && left in 0..PATIENCE && n.at(cloud.now()) < PATIENCE && !still) {
             catching = scope.launch { delay(left + 120); if (deck.key != n.entry) apply() }
             return
         }
         val fresh = deck.key != n.entry
         // In the middle of a song the others move on while it loads here; at its beginning nothing may be cut off.
-        val at = n.at(cloud.now()); val running = n.playing && !_held.value && at > 1500
+        val at = n.here(cloud.now()); val running = n.playing && !still && at > 1500
         deck.arrange(q, i, if (!fresh) -1 else if (running) at + lead else at)
         if (fresh) { tries = 0; judging = running; setTempo(1f) }
-        if (_held.value) return
+        if (still) { topUp(); return }
         if (n.playing) deck.play() else {
             deck.pause()
             if (abs(deck.position - n.pos) > 250) deck.seek(n.pos)
@@ -213,8 +234,8 @@ class JamSession(
     /** Brings this phone back in step. Returns how long until the next look. */
     private fun correct(): Long {
         val n = _now.value
-        if (n == null || _over.value || _held.value || !n.playing || deck.key != n.entry || !deck.ready) { setTempo(1f); return 700 }
-        val want = n.at(cloud.now())
+        if (n == null || _over.value || still || !n.playing || deck.key != n.entry || !deck.ready) { setTempo(1f); return 700 }
+        val want = n.here(cloud.now())
         if (deck.duration > 0 && want > deck.duration - 400) { setTempo(1f); return 700 } // the end takes care of itself
         val d = deck.position - want
         off = d
@@ -274,12 +295,14 @@ class JamSession(
     // ---------------------------------------------------------------- what the buttons do
 
     fun play() {
+        // The deck of a remote control stands still, so its button always says "play".
+        if (mute && _now.value?.playing == true) { pause(); return }
         if (_held.value) { _held.value = false; if (_now.value?.playing == true || !mayControl) { rejoin(); return } }
         if (mayControl) act { alter { it.copy(playing = true) } }
     }
 
     /** For everybody, or only here for guests who may not. */
-    fun pause() { if (mayControl) act { alter { it.copy(playing = false) } } else hold() }
+    fun pause() { if (mute && !mayControl) return; if (mayControl) act { alter { it.copy(playing = false) } } else hold() }
 
     /** Silence on this phone alone: headphones pulled out, a call, or a guest's pause button. */
     fun hold() { if (!_held.value) { _held.value = true; deck.pause(); setTempo(1f) } }
@@ -306,19 +329,27 @@ class JamSession(
     fun jump(key: String) { val n = _now.value ?: return; if (mayControl && _queue.value.any { it.key == key }) act { go(n.entry, key) } }
 
     /** Adds to the end, or right after the current song. Everybody may. Returns how many can be shared. */
-    fun add(songs: List<Song>, next: Boolean = false): Int {
-        val list = songs.mapNotNull { it.shareable() }.take(LONGEST)
-        if (list.isNotEmpty()) act { insert(list, next) }
+    fun add(songs: List<Song>, next: Boolean = false, note: String = ""): Int {
+        val list = extra.allowed(songs.mapNotNull { it.shareable() }.take(LONGEST))
+        if (list.isNotEmpty()) act { if (extra.set.value.fair) list.forEach { insert(listOf(it), false, fair = true, note = note) } else insert(list, next, note = note) }
         return list.size
     }
 
-    private suspend fun insert(list: List<Song>, next: Boolean): List<String> {
+    private suspend fun insert(list: List<Song>, next: Boolean, fair: Boolean = false, note: String = "", by: String = me): List<String> {
         val q = _queue.value; val i = q.indexOfFirst { it.key == _now.value?.entry }
+        if (fair && i >= 0) {
+            val at = i + 1 + fairPlace(q.drop(i + 1).map { it.slot.by }, by)
+            if (at < q.size) {
+                val low = q[at - 1].slot.rank; val high = q[at].slot.rank; val k = cloud.newKey(); val s = Slot(list[0], by, (low + high) / 2, note)
+                cloud.put(mapOf("$base/queue/$k" to s.tree())); _queue.value = q.toMutableList().apply { add(at, Queued(k, s)) }
+                return listOf(k)
+            }
+        }
         val low = if (next && i >= 0) q[i].slot.rank else q.lastOrNull()?.slot?.rank ?: 0.0
         val high = if (next) q.getOrNull(i + 1)?.slot?.rank ?: (low + STEP * (list.size + 1)) else low + STEP * (list.size + 1)
         val keys = list.map { cloud.newKey() }
         val gap = (high - low) / (list.size + 1)
-        cloud.put(list.mapIndexed { n, s -> "$base/queue/${keys[n]}" to Slot(s, me, low + gap * (n + 1)).tree() }.toMap())
+        cloud.put(list.mapIndexed { n, s -> "$base/queue/${keys[n]}" to Slot(s, by, low + gap * (n + 1), note).tree() }.toMap())
         return keys
     }
 
@@ -370,6 +401,13 @@ class JamSession(
         val v = (allVotes?.get(n.entry) as? JsonObject)?.keys.orEmpty().filter { it in _people.value }.toSet()
         _votes.value = v
         if (keeper && v.isNotEmpty() && v.size * 2 > _people.value.size) _queue.value.let { q -> q.getOrNull(q.indexOfFirst { it.key == n.entry } + 1) }?.let { to -> act { go(n.entry, to.key) } }
+    }
+
+    /** Puts what is still to come into the order of [keys], with the places it already has. */
+    internal suspend fun reorder(keys: List<String>) {
+        val q = _queue.value; val rest = q.drop(q.indexOfFirst { it.key == _now.value?.entry } + 1); val ranks = rest.map { it.slot.rank }.sorted()
+        val new = keys.mapIndexedNotNull { i, k -> val was = rest.firstOrNull { it.key == k } ?: return; if (was.slot.rank == ranks.getOrNull(i)) null else "$base/queue/$k/rank" to JsonPrimitive(ranks[i]) }
+        if (new.isNotEmpty() && keys.size == rest.size) cloud.put(new.toMap())
     }
 
     private var extending = false

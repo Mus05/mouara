@@ -16,6 +16,7 @@ object CrashLog {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             write("thread ${t.name}", e)
+            runCatching { Safe.crashed() }
             prev?.uncaughtException(t, e)
         }
     }

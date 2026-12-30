@@ -54,6 +54,15 @@ data class Msg(
     val wave: String = "",
     val edited: Boolean = false,
     val to: Map<String, Boolean> = emptyMap(),
+    // 4.1. Each comes with a [text] that says the same to a phone that does not know it.
+    /** Choices to vote on; the votes are reactions "v0", "v1"… */
+    val poll: List<String> = emptyList(),
+    /** Number of one of Mouara's stickers, from 1 on. */
+    val sticker: Int = 0,
+    /** With a song: the moment it is about, in ms. */
+    val pos: Long = 0,
+    /** A line sung at that moment. */
+    val line: String = "",
 )
 
 data class Said(val key: String, val msg: Msg, val reacts: Map<String, Set<String>> = emptyMap())
@@ -83,11 +92,21 @@ class Room(private val client: GengClient, val place: Place) {
 
     suspend fun one(key: String): Msg? = cloud.get("${place.chat}/$key").read<Msg>()
 
-    suspend fun say(text: String, re: String = "", card: Card? = null, to: Set<String> = emptySet()): String {
+    suspend fun say(text: String, re: String = "", card: Card? = null, to: Set<String> = emptySet(), pos: Long = 0, line: String = ""): String {
         val t = text.trim().take(LONGEST)
         require(t.isNotEmpty() || card != null)
-        return send(Msg(me, text = t, re = re, card = card, to = to.associateWith { true }), null)
+        return send(Msg(me, text = t, re = re, card = card, to = to.associateWith { true }, pos = pos, line = line.take(200)), null)
     }
+
+    suspend fun ask(question: String, choices: List<String>): String {
+        val c = choices.map { it.trim().take(60) }.filter { it.isNotEmpty() }.distinct().take(MOST_CHOICES)
+        require(question.isNotBlank() && c.size >= 2)
+        return send(Msg(me, text = "📊 " + question.trim().take(200), poll = c), null)
+    }
+    /** One vote each: the one before is taken back. The same again takes it back too. */
+    suspend fun vote(s: Said, i: Int) { val at = "${place.reacts}/${s.key}"; cloud.put(s.msg.poll.indices.associate { n -> "$at/v$n/$me" to if (n == i && me !in s.reacts["v$n"].orEmpty()) JsonPrimitive(true) else null }) }
+
+    suspend fun stick(n: Int, face: String, re: String = ""): String = send(Msg(me, text = face, sticker = n, re = re), null)
 
     /** A picture (JPEG or WebP) or a voice note, already made small. */
     suspend fun sayMedia(kind: String, base64: String, text: String = "", re: String = "", ratio: Float = 1f, ms: Long = 0, wave: String = ""): String {
@@ -158,6 +177,18 @@ class Room(private val client: GengClient, val place: Place) {
     val typers: Flow<Map<String, Long>> get() = cloud.watch(place.typing).orNull().map { it.children<Long>() - me }
 
     suspend fun read() = cloud.put(mapOf("seen/$me/${place.mark}" to Cloud.NOW))
+    /** Up to where it was read before. 0: never here. */
+    suspend fun seen(): Long = (cloud.get("seen/$me/${place.mark}") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0
+
+    /** Everything that is kept here, newest first, a few hundred at a time: for searching and collecting. */
+    suspend fun back(most: Int = 1500, each: suspend (List<Said>) -> Unit) {
+        var before = "\uf8ff"; var n = 0
+        while (n < most) {
+            val l = cloud.before(place.chat, before, 200); if (l.isEmpty()) return
+            each(l.asReversed().mapNotNull { e -> e.value.read<Msg>()?.takeIf { it.by.isNotEmpty() }?.let { Said(e.key, it) } }); n += l.size; before = l.first().key
+            if (l.size < 200) return
+        }
+    }
 
     companion object {
         const val PIC = "pic"; const val VOICE = "voice"
@@ -165,6 +196,7 @@ class Room(private val client: GengClient, val place: Place) {
         const val A_DAY = 40
         private const val DAY = 24 * 3600_000L
         const val LONGEST = 2000
+        const val MOST_CHOICES = 8
         /** Base64 of about 450 kB. */
         const val HEAVIEST = 600_000
         const val TYPING = 5000L
@@ -204,8 +236,9 @@ class Inbox(private val client: GengClient) {
 }
 
 /** "@Siti hai" → who is meant. The longest name wins, so "@Siti Aminah" is not read as "@Siti". */
-internal fun mentioned(text: String, people: Map<String, String>): Set<String> {
+internal fun mentioned(text: String, people: Map<String, String>, everybody: Boolean = false): Set<String> {
     var rest = text; val out = LinkedHashSet<String>()
+    if (Regex("@(semua|all)(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(text) && everybody) return people.keys
     people.entries.filter { it.value.isNotBlank() }.sortedByDescending { it.value.length }.forEach { (id, name) ->
         val r = Regex("@" + Regex.escape(name) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         if (r.containsMatchIn(rest)) { out += id; rest = r.replace(rest, " ") }

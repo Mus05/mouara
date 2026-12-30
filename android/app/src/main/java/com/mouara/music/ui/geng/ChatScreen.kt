@@ -57,7 +57,9 @@ import com.mouara.music.core.Lang
 import com.mouara.music.core.formatTime
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
+import com.mouara.music.core.now
 import com.mouara.music.geng.Card
+import com.mouara.music.geng.ChatPrefs
 import com.mouara.music.geng.Friend
 import com.mouara.music.geng.Geng
 import com.mouara.music.geng.Lists
@@ -126,8 +128,14 @@ fun GengChatScreen(place: Place, title: String) {
     // The bar makes room for what is being written.
     LaunchedEffect(place) { Chrome.collapsed = true; com.mouara.music.geng.Bell.quiet(place) }
     DisposableEffect(place) { onDispose { VoicePlayer.stop() } }
-    val newest = shown.lastOrNull()
-    LaunchedEffect(newest?.key) { if (newest != null) { runCatching { room.read() }; if (newest.msg.by == me || list.firstVisibleItemIndex < 3) list.animateScrollToItem(0) } }
+    val newest = shown.lastOrNull(); val scope = rememberCoroutineScope()
+    val circle = remember(client) { com.mouara.music.geng.Circle(client) }; val readers by remember(place) { circle.readers(place) }.collectAsState(emptyMap()); val shows = ChatPrefs.showsReads.now()
+    val channels by remember(place.gang) { client.channels(place.gang) }.collectAsState(emptyMap()); val only = channels[place.channel]?.only == true; val mayWrite = !only || who[me]?.member?.runs == true
+    // Where reading stopped last time, asked before this visit counts as read.
+    var stopped by remember(place) { mutableStateOf<Long?>(null) }; var toNew by remember(place) { mutableStateOf(true) }
+    val old = stopped; val waiting = if (old == null || old == 0L) 0 else shown.count { it.msg.at > old && it.msg.by != me }
+    ChatPrefs.blocked.now()
+    LaunchedEffect(newest?.key) { if (newest != null) { if (stopped == null) stopped = runCatching { room.seen() }.getOrDefault(0L); runCatching { room.read(); if (shows) circle.haveRead(place) }; if (newest.msg.by == me || list.firstVisibleItemIndex < 3) list.animateScrollToItem(0) } }
     val oldest by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(oldest, shown.size) { if (shown.size >= count && oldest > shown.size - 12 && count < 900) count += 60 }
 
@@ -136,7 +144,8 @@ fun GengChatScreen(place: Place, title: String) {
     var composer by remember { mutableIntStateOf(0) }
     val below = if (typing) with(density) { ime.toDp() } + 6.dp else LocalChromePadding.current + 2.dp
 
-    Box(Modifier.fillMaxSize()) {
+    val sky = skyOf(place.mark)
+    Box(Modifier.fillMaxSize().then(if (sky != null) Modifier.background(sky) else Modifier)) {
         LazyColumn(
             state = list, reverseLayout = true, modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
             contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp, bottom = below - (if (typing) 0.dp else 66.dp) + with(density) { composer.toDp() } + 10.dp),
@@ -148,17 +157,29 @@ fun GengChatScreen(place: Place, title: String) {
                 val first = day || before!!.msg.by != s.msg.by || s.msg.at - before.msg.at > TOGETHER || s.msg.re.isNotEmpty()
                 Column(Modifier.animateItem()) {
                     if (day) DayLine(s.msg.at)
-                    Message(room, s, first, who, me, shown.firstOrNull { it.key == s.msg.re }?.msg, onMore = { messageSheet(room, s, who, me, s.key in pins, { answering = s; editing = null }) { editing = s; answering = null } }) { answering = s; editing = null }
+                    if (waiting > 0 && old != null && s.msg.at > old && (before == null || before.msg.at <= old)) NewLine()
+                    if (ChatPrefs.has(ChatPrefs.blocked, s.msg.by)) Text(tr("Mesej daripada orang yang kau sekat", "A message from somebody you blocked"), style = M.t.caption, color = c.text3, modifier = Modifier.padding(horizontal = 66.dp, vertical = 6.dp))
+                    else Message(room, s, first, who, me, shown.firstOrNull { it.key == s.msg.re }?.msg, onMore = { messageSheet(room, s, who, me, s.key in pins, { answering = s; editing = null }) { editing = s; answering = null } }, mayWrite) { answering = s; editing = null }
+                    // Under the last message each of them has seen.
+                    if (shows) { val at = new.getOrNull(i - 1)?.msg?.at ?: Long.MAX_VALUE; val seen = readers.filter { (u, t) -> u != me && t >= s.msg.at && t < at }.keys.mapNotNull { who[it]?.person }; if (seen.isNotEmpty() && i < 12) Row(Modifier.fillMaxWidth().padding(end = 16.dp, top = 2.dp), horizontalArrangement = Arrangement.End) { Avatars(seen, 17.dp, c.bg, most = 6) } }
                 }
             }
             if (said == null && shown.isEmpty()) item { Loading() }
             else if (new.isEmpty()) item { EmptyState(if (place.private_) R.drawable.ic_message_circle else R.drawable.ic_hash, if (place.private_) title else tr("Selamat datang ke #$title", "Welcome to #$title"), tr("Hantar mesej pertama, atau kongsi lagu.", "Say something first, or share a song.")) }
         }
         TopBlurBar(backdrop, { 1f }, if (place.private_) title else "# $title", true) {
-            if (pins.isNotEmpty()) GlassIconButton(R.drawable.ic_pin, { pinsSheet(pins, who) }, size = 40.dp, iconSize = 18.dp, contentDescription = tr("Pin", "Pins"))
-            else if (place.private_) who[place.other(me)]?.let { f -> Avatar(f.person, 36.dp, Modifier.pressable({ Nav.push(Route.GengFriend(place.gang, f.id)) }), live = f.live) }
+            GlassIconButton(R.drawable.ic_ellipsis, { chatMenu(room, title, who, only, pins.size) { pinsSheet(pins, who) } }, size = 40.dp, iconSize = 18.dp, contentDescription = tr("Pilihan", "Options"))
+            if (place.private_) Spacer(Modifier.width(8.dp))
+            if (place.private_) who[place.other(me)]?.let { f -> Avatar(f.person, 36.dp, Modifier.pressable({ Nav.push(Route.GengFriend(place.gang, f.id)) }), live = f.live) }
         }
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        // A long way up to where the new ones begin.
+        AnimatedVisibility(toNew && waiting > 12 && oldest < waiting, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp), enter = fadeIn(), exit = fadeOut()) {
+            Row(Modifier.clip(Capsule()).background(c.accent).pressable({ toNew = false; Haptic.tap(); if (count < waiting + 20) count = (waiting + 60).coerceAtMost(900); scope.launch { list.animateScrollToItem(waiting.coerceAtMost(new.size)) } }).padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_arrow_up), null, tint = c.onAccent, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(7.dp)); Text(tr("$waiting mesej baharu", "$waiting new messages"), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = c.onAccent)
+            }
+        }
+        if (!mayWrite) Text(tr("Hanya admin boleh menulis di sini", "Only admins may write here"), style = M.t.footnote, color = c.text2, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = below + 14.dp).restOnChrome())
+        else CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Composer(
                 room, friends.filter { it.id != me }, answering, editing, who, { answering = null; editing = null },
                 Modifier.align(Alignment.BottomCenter).padding(bottom = below).then(if (typing) Modifier else Modifier.restOnChrome()).onSizeChanged { composer = it.height },
@@ -166,6 +187,9 @@ fun GengChatScreen(place: Place, title: String) {
         }
     }
 }
+
+@Composable
+private fun NewLine() { val c = M.c; Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).height(1.dp).background(c.accent.copy(alpha = 0.6f))); Text(tr("Baharu", "New"), style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.padding(start = 10.dp)) } }
 
 private fun sameDay(a: Long, b: Long): Boolean { val f = SimpleDateFormat("yyyyMMdd", Locale.US); return f.format(Date(a)) == f.format(Date(b)) }
 
@@ -179,11 +203,11 @@ private fun DayLine(at: Long) {
 }
 
 @Composable
-private fun Message(room: Room, s: Said, first: Boolean, who: Map<String, Friend>, me: String, re: Msg?, onMore: () -> Unit, onAnswer: () -> Unit) {
+private fun Message(room: Room, s: Said, first: Boolean, who: Map<String, Friend>, me: String, re: Msg?, onMore: () -> Unit, mayWrite: Boolean, onAnswer: () -> Unit) {
     val c = M.c; val m = s.msg; val f = who[m.by]; val name = f?.person?.name ?: tr("Bekas ahli", "Former member")
     val forMe = m.to.containsKey(me)
     Column(
-        Modifier.fillMaxWidth().then(if (forMe) Modifier.background(c.accent.copy(alpha = 0.10f)) else Modifier).pressable({}, { Haptic.thump(); onMore() })
+        Modifier.fillMaxWidth().pullToAnswer(s.key, mayWrite, onAnswer).then(if (forMe) Modifier.background(c.accent.copy(alpha = 0.10f)) else Modifier).pressable({}, { Haptic.thump(); onMore() })
             .padding(start = 14.dp, end = 16.dp, top = if (first) 9.dp else 1.5.dp, bottom = 1.5.dp),
     ) {
         if (m.re.isNotEmpty()) Row(Modifier.padding(start = 52.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,19 +222,24 @@ private fun Message(room: Room, s: Said, first: Boolean, who: Map<String, Friend
                     Text(name, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = tone(f?.person?.tone ?: 7).first, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(8.dp)); Text(clockOf(m.at), style = M.t.caption, color = c.text3)
                 }
-                if (m.text.isNotEmpty()) {
+                val scale = ChatPrefs.textSize.now() / 100f
+                if (m.sticker in 1..Sticker.all.size) Box(Modifier.padding(vertical = 4.dp)) { StickerView(m.sticker, 118.dp) }
+                // The words next to a moment or a line only stand there for older versions.
+                else if (m.text.isNotEmpty() && !(m.card?.item is Song && m.pos > 0)) {
                     // A few emoji alone are shown large.
                     val big = m.text.length <= 12 && m.text.none { it.isLetterOrDigit() || it in "?!.,()@#:;-_/\\\"'" }
                     Text(
                         remember(m.text, who, m.edited, c.accent) { dressed(m.text, who.values.map { it.person.name }, c.accent, if (m.edited) tr("  (diedit)", "  (edited)") else null, c.text3) },
-                        style = M.t.body.copy(lineHeight = if (big) 44.sp else 22.sp, fontSize = if (big) 36.sp else M.t.body.fontSize), color = c.text,
+                        style = M.t.body.copy(lineHeight = if (big) 44.sp else 22.sp * scale, fontSize = if (big) 36.sp else M.t.body.fontSize * scale), color = c.text,
                     )
                 }
                 if (m.media == Room.PIC) PictureOf(room, s)
                 if (m.media == Room.VOICE) VoiceOf(room, s)
-                m.card?.let { CardOf(it) }
-                if (s.reacts.isNotEmpty()) Row(Modifier.padding(top = 5.dp, bottom = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    s.reacts.entries.sortedByDescending { it.value.size }.forEach { (e, by) ->
+                m.card?.let { if (it.item is Song && m.pos > 0) MomentOf(it, m.pos, m.line) else CardOf(it) }
+                if (m.poll.size >= 2) PollOf(room, s, me)
+                val shown = if (m.poll.isEmpty()) s.reacts else s.reacts.filterKeys { !it.matches(Regex("v\\d")) }
+                if (shown.isNotEmpty()) Row(Modifier.padding(top = 5.dp, bottom = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    shown.entries.sortedByDescending { it.value.size }.forEach { (e, by) ->
                         val mine = me in by
                         Row(Modifier.clip(Capsule()).background(if (mine) c.accent.copy(alpha = 0.18f) else c.chip).then(if (mine) Modifier.border(1.dp, c.accent.copy(alpha = 0.6f), Capsule()) else Modifier).pressable({ Haptic.tick(); attempt { room.react(s.key, e, !mine) } }).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(e, fontSize = 14.sp); Spacer(Modifier.width(5.dp)); Text("${by.size}", style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = if (mine) c.accent else c.text2)
@@ -251,7 +280,9 @@ private fun VoiceOf(room: Room, s: Said) {
             Icon(painterResource(if (on) R.drawable.io_pause else R.drawable.io_play), if (on) tr("Jeda", "Pause") else tr("Main", "Play"), tint = c.onAccent, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(10.dp)); Wave(s.msg.wave.ifEmpty { "3".repeat(40) }, { if (on) part.value else 0f }, c.accent, c.text3.copy(alpha = 0.55f), Modifier.weight(1f).height(26.dp))
-        Text(formatTime(s.msg.ms), style = M.t.caption, color = c.text2, modifier = Modifier.padding(horizontal = 8.dp))
+        val speed by VoicePlayer.speed.collectAsState()
+        if (on) Text("${speed}×".replace(".0×", "×"), style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.pressable({ Haptic.tick(); VoicePlayer.faster() }).padding(horizontal = 9.dp, vertical = 8.dp))
+        else Text(formatTime(s.msg.ms), style = M.t.caption, color = c.text2, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
 
@@ -301,7 +332,10 @@ private fun Typing(room: Room, who: Map<String, Friend>) {
 @Composable
 private fun Composer(room: Room, others: List<Friend>, answering: Said?, editing: Said?, who: Map<String, Friend>, done: () -> Unit, modifier: Modifier) {
     val c = M.c; val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-    var text by rememberSaveable(room.place.mark) { mutableStateOf("") }
+    var text by rememberSaveable(room.place.mark) { mutableStateOf(ChatPrefs.draft(room.place.mark)) }
+    val kept by rememberUpdatedState(if (editing == null) text else null)
+    LaunchedEffect(text) { if (editing == null) { kotlinx.coroutines.delay(700); ChatPrefs.draft(room.place.mark, text) } }
+    DisposableEffect(room.place.mark) { val m = room.place.mark; onDispose { kept?.let { ChatPrefs.draft(m, it) } } }
     val focus = remember { FocusRequester() }
     LaunchedEffect(editing?.key) { editing?.let { text = it.msg.text; runCatching { focus.requestFocus() } } }
     LaunchedEffect(answering?.key) { if (answering != null) runCatching { focus.requestFocus() } }
@@ -311,7 +345,7 @@ private fun Composer(room: Room, others: List<Friend>, answering: Said?, editing
     fun send() {
         val t = text.trim(); if (t.isEmpty()) return
         val e = editing; val re = answering?.key.orEmpty(); text = ""; done(); Haptic.tap()
-        attempt { if (e != null) room.edit(e.key, t) else room.say(t, re, to = mentioned(t, others.associate { it.id to it.person.name })) }
+        attempt { if (e != null) room.edit(e.key, t) else room.say(t, re, to = mentioned(t, others.associate { it.id to it.person.name }, who[com.mouara.music.geng.Geng.client?.me]?.member?.runs == true)) }
     }
     fun finish(keep: Boolean) { val n = rec.stop(keep); recording = false; if (n != null) { val re = answering?.key.orEmpty(); done(); attempt { room.sayMedia(Room.VOICE, n.base64, re = re, ms = n.ms, wave = n.wave) } } else if (keep) Overlay.toast(tr("Terlalu pendek", "Too short")) }
     fun record() { VoicePlayer.stop(); if (rec.start(ctx) { finish(true) }) { recording = true; Haptic.thump() } else Overlay.toast(tr("Mikrofon tak dapat dibuka", "The microphone could not be opened")) }
@@ -346,7 +380,7 @@ private fun Composer(room: Room, others: List<Friend>, answering: Said?, editing
                     }
                     RoundButton(R.drawable.ic_arrow_up, tr("Hantar", "Send"), c.accent, c.onAccent) { finish(true) }
                 } else {
-                    RoundButton(R.drawable.ic_plus, tr("Tambah", "Add"), c.chip, c.text) { addSheet(room, { pick.launch("image/*") }) }
+                    RoundButton(R.drawable.ic_plus, tr("Tambah", "Add"), c.chip, c.text) { addSheet(room, answering?.key.orEmpty(), done) { pick.launch("image/*") } }
                     Box(Modifier.weight(1f).heightIn(min = 42.dp).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
                         if (text.isEmpty()) Text(tr("Mesej", "Message"), style = M.t.body, color = c.text3)
                         BasicTextField(text, { text = it.take(Room.LONGEST); if (it.isNotBlank() && editing == null) attemptQuietly { room.typing() } }, maxLines = 6, textStyle = M.t.body.copy(color = c.text), cursorBrush = SolidColor(c.accent), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth().focusRequester(focus))
@@ -366,11 +400,14 @@ private fun RoundButton(icon: Int, label: String, bg: Color, ink: Color, onClick
     Box(Modifier.size(42.dp).clip(CircleShape).background(bg).pressable(onClick), contentAlignment = Alignment.Center) { Icon(painterResource(icon), label, tint = ink, modifier = Modifier.size(19.dp)) }
 }
 
-private fun addSheet(room: Room, picture: () -> Unit) = Overlay.sheet { dismiss ->
+private fun addSheet(room: Room, re: String, done: () -> Unit, picture: () -> Unit) = Overlay.sheet { dismiss ->
     val song by NowPlaying.song.collectAsState(); val lib by Library.data.collectAsState()
     SheetTitle(tr("Tambah ke chat", "Add to the chat"))
     MenuItem(tr("Gambar", "Picture"), R.drawable.ic_image) { dismiss(); picture() }
+    MenuItem(tr("Stiker", "Sticker"), R.drawable.ic_droplet) { dismiss(); stickerSheet(room, re, done) }
+    MenuItem(tr("Undian", "Poll"), R.drawable.ic_chart_column) { dismiss(); pollSheet(room) }
     song?.shareable()?.let { s -> MenuItem(tr("Lagu sekarang", "The current song"), R.drawable.ic_disc_3, value = s.title.take(20)) { dismiss(); attempt { room.say("", card = Card(s)) } } }
+    song?.shareable()?.let { s -> val pos by NowPlaying.position.collectAsState(); MenuItem(tr("Saat lagu ini", "This moment of it"), R.drawable.ic_map_pin, value = formatTime(pos)) { dismiss(); val at = NowPlaying.position.value; attempt { room.say("🎵 ${formatTime(at)}", card = Card(s), pos = at.coerceAtLeast(1)) } } }
     MenuItem(tr("Playlist aku", "One of my playlists"), R.drawable.ic_list_music) {
         dismiss(); Overlay.sheet { close ->
             SheetTitle(tr("Kongsi playlist", "Share a playlist"))
@@ -391,16 +428,18 @@ private fun messageSheet(room: Room, s: Said, who: Map<String, Friend>, me: Stri
     val c = M.c; var all by remember { mutableStateOf(false) }
     val runs = who[me]?.member?.runs == true
     @Composable fun faces(l: List<String>) = Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        l.forEach { e -> val mine = me in s.reacts[e].orEmpty(); Box(Modifier.size(48.dp).clip(CircleShape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.chip).pressable({ Haptic.tap(); dismiss(); attempt { room.react(s.key, e, !mine) } }), contentAlignment = Alignment.Center) { Text(e, fontSize = 23.sp) } }
+        l.forEach { e -> val mine = me in s.reacts[e].orEmpty(); Box(Modifier.size(48.dp).clip(CircleShape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.chip).pressable({ Haptic.tap(); dismiss(); if (!mine) ChatPrefs.used(e); attempt { room.react(s.key, e, !mine) } }), contentAlignment = Alignment.Center) { Text(e, fontSize = 23.sp) } }
     }
-    faces(quick)
+    faces(remember { ChatPrefs.favourites(quick) })
     if (all) moreFaces.chunked(6).forEach { faces(it) } else Text(tr("Lagi", "More"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.accent, modifier = Modifier.align(Alignment.CenterHorizontally).pressable({ all = true }).padding(8.dp))
     MenuDivider()
     MenuItem(tr("Balas", "Reply"), R.drawable.ic_reply) { dismiss(); onAnswer() }
     if (s.msg.text.isNotEmpty()) MenuItem(tr("Salin", "Copy"), R.drawable.ic_copy) { dismiss(); Actions.copy(s.msg.text) }
     if (s.msg.by == me && s.msg.text.isNotEmpty()) MenuItem("Edit", R.drawable.ic_pencil) { dismiss(); onEdit() }
     if (!room.place.private_) MenuItem(if (pinned) tr("Buang pin", "Unpin") else "Pin", R.drawable.ic_pin) { dismiss(); attempt(if (pinned) tr("Pin dibuang", "Unpinned") else tr("Dipin", "Pinned")) { room.pin(s, !pinned) } }
-    s.reacts.forEach { (e, by) -> Text("$e  " + by.joinToString(", ") { who[it]?.person?.name ?: "?" }, style = M.t.footnote, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) }
+    if (s.msg.by != me && !room.place.private_) MenuItem(tr("Lapor kepada admin", "Report to the admins"), R.drawable.ic_octagon_exclamation_point) { dismiss(); Overlay.confirm(tr("Lapor mesej ini?", "Report this message?"), tr("Admin geng nampak mesej ini dan nama kau.", "The gang's admins see this message and your name."), tr("Lapor", "Report")) { attempt(tr("Dilaporkan", "Reported")) { com.mouara.music.geng.Circle(com.mouara.music.geng.Geng.client!!).report(room.place.gang, room.place.channel, s) } } }
+    if (s.msg.by != me) who[s.msg.by]?.let { BlockItem(it, dismiss) }
+    s.reacts.filterKeys { s.msg.poll.isEmpty() || !it.matches(Regex("v\\d")) }.forEach { (e, by) -> Text("$e  " + by.joinToString(", ") { who[it]?.person?.name ?: "?" }, style = M.t.footnote, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) }
     if (s.msg.by == me || (runs && !room.place.private_)) MenuItem(tr("Padam", "Delete"), R.drawable.ic_trash, danger = true) { dismiss(); Overlay.confirm(tr("Padam mesej?", "Delete the message?"), tr("Ia hilang untuk semua orang.", "It is gone for everybody."), tr("Padam", "Delete")) { attempt { room.delete(s) } } }
 }
 

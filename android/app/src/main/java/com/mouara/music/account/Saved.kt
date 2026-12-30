@@ -30,7 +30,7 @@ data class Saved(val library: LibraryData = LibraryData(), val prefs: Map<String
         fun clean(d: LibraryData): LibraryData {
             val gone = d.liked.filter { it.isLocal }.mapTo(HashSet()) { it.id }
             return d.copy(
-                liked = d.liked.filterNot { it.isLocal }, likedAt = if (gone.isEmpty()) d.likedAt else d.likedAt - gone, local = emptyList(),
+                liked = d.liked.filterNot { it.isLocal }, likedAt = if (gone.isEmpty()) d.likedAt else d.likedAt - gone, local = emptyList(), trash = emptyList(), queues = emptyList(), sessions = emptyList(), later = d.later.filterNot { it.isLocal },
                 playlists = d.playlists.map { p -> if (p.songs.any { it.isLocal }) p.copy(songs = p.songs.filterNot { it.isLocal }) else p },
                 history = d.history.filterNot { it.song.isLocal }, blocked = d.blocked.filterNot { it.isLocal },
                 downloads = (d.downloads + d.elsewhere).filterNot { it.isLocal }.distinctBy { it.id }, elsewhere = emptyList(),
@@ -52,6 +52,7 @@ data class Saved(val library: LibraryData = LibraryData(), val prefs: Map<String
                 history = if (old.history.none { it.song.isLocal }) new.history else (new.history + old.history.filter { it.song.isLocal }).sortedByDescending { it.at }.take(HISTORY),
                 blocked = new.blocked + old.blocked.filter { it.isLocal },
                 // Whether a file is here only this phone knows.
+                trash = old.trash, queues = old.queues, sessions = old.sessions, later = new.later + old.later.filter { it.isLocal },
                 downloads = old.downloads, elsewhere = new.downloads.filterNot { it.id in here },
             )
         }
@@ -65,13 +66,13 @@ data class Saved(val library: LibraryData = LibraryData(), val prefs: Map<String
  * together, so one account gets [ROOM]; what does not fit is left out from the oldest history on.
  */
 object Pack {
-    const val FORMAT = 1
+    const val FORMAT = 2
     /** Characters of base64, about 500 kB zipped. The same number stands in firebase/make_rules.py. */
     const val ROOM = 700_000
 
     @Serializable
     private data class Sheet(
-        val v: Int = FORMAT,
+        val v: Int = 1,
         val songs: List<Song> = emptyList(),
         val liked: List<Int> = emptyList(), val likedAt: List<Long> = emptyList(),
         val lists: List<Listing> = emptyList(),
@@ -82,6 +83,8 @@ object Pack {
         val stats: Stats = Stats(), val marks: Map<String, List<Long>> = emptyMap(),
         val blockedArtists: List<String> = emptyList(), val pins: List<String> = emptyList(),
         val prefs: Map<String, String> = emptyMap(),
+        // format 2
+        val tweaks: Map<String, com.mouara.music.data.SongTweak> = emptyMap(), val places: Map<String, Long> = emptyMap(), val later: List<Int> = emptyList(),
     )
 
     @Serializable
@@ -95,7 +98,9 @@ object Pack {
         val songs = LinkedHashMap<String, Pair<Int, Song>>()
         fun n(x: Song): Int { val old = songs[x.id]; if (old != null) { if (old.second.thumbnail == null && x.thumbnail != null) songs[x.id] = old.first to x; return old.first }; songs[x.id] = songs.size to x; return songs.size - 1 }
         val d = s.library
+        // 4.0 knows nothing of these and would drop them for everybody. It only has to be kept out once there are any.
         val sheet = Sheet(
+            v = if (d.tweaks.isEmpty() && d.places.isEmpty() && d.later.isEmpty()) 1 else 2, tweaks = d.tweaks, places = d.places, later = d.later.map(::n),
             liked = d.liked.map(::n), likedAt = d.liked.map { d.likedAt[it.id] ?: 0L },
             lists = d.playlists.map { p -> Listing(p.id, p.name, p.songs.map(::n), p.source, p.sourceRef, p.createdAt, p.updatedAt) },
             plays = d.history.map { listOf(n(it.song).toLong(), it.at, it.ms) },
@@ -120,7 +125,7 @@ object Pack {
                 history = x.plays.mapNotNull { p -> if (p.size < 3) null else at(p[0].toInt())?.let { PlayEvent(it, p[1], p[2]) } },
                 downloads = x.downloads.mapNotNull(::at), blocked = x.blocked.mapNotNull(::at),
                 albums = x.albums, artists = x.artists, savedPlaylists = x.saved, searches = x.searches, identified = x.identified, stats = x.stats, marks = x.marks,
-                blockedArtists = x.blockedArtists, pins = x.pins,
+                blockedArtists = x.blockedArtists, pins = x.pins, tweaks = x.tweaks, places = x.places, later = x.later.mapNotNull(::at),
             ),
             x.prefs,
         )

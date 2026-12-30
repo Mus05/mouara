@@ -64,6 +64,7 @@ import com.mouara.music.sync.YtMusicSync
 import com.mouara.music.ui.components.Actions
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.pressable
+import com.mouara.music.playback.Ways
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.screens.LargeTitleScreen
@@ -99,6 +100,7 @@ fun SettingsScreen() {
     LargeTitleScreen(tr("Tetapan", "Settings"), actions = {}) {
         item(key = "find") { SettingsSearch(query) { query = it } }
         if (query.trim().length >= 2) { item(key = "hits") { SettingsHits(query) }; return@LargeTitleScreen }
+        item(key = "off") { SwitchedOffRow() }
         item(key = "mouara") {
             val st by com.mouara.music.account.Account.state.collectAsState(); val me by com.mouara.music.geng.GengPrefs.name.flow.collectAsState()
             val inside = st == com.mouara.music.account.Account.State.In
@@ -222,6 +224,7 @@ fun SettingsPage(page: String) {
         "desk" -> DeskSettings()
         "performance" -> PerformanceSettings()
         "battery" -> BatteryScreen()
+        "background" -> BackgroundScreen()
         "mouara" -> com.mouara.music.ui.account.AccountScreen()
         "lyrics" -> LyricsSettings()
         "widgets" -> WidgetSettings()
@@ -289,6 +292,15 @@ private fun GeneralSettings() {
                 SRow(R.drawable.ic_ban, tr("Takkan dimainkan", "Left out"), "${lib.blocked.size + lib.blockedArtists.size} " + tr("lagu dan artis", "songs and artists")) { Nav.push(Route.SettingsPage("blocked")) }
                 SToggle(R.drawable.ic_vibrate, tr("Maklum balas haptik", "Haptic feedback"), Prefs.haptics, divider = false)
             }
+            SLabel(tr("Kunci", "Lock"))
+            SGroup {
+                val locks = com.mouara.music.core.Lock.on.now()
+                SToggle(R.drawable.ic_lock, tr("Kunci app", "App lock"), com.mouara.music.core.Lock.on, tr("Buka dengan cap jari, muka atau PIN telefon. Muzik terus dimainkan.", "Open with the phone's fingerprint, face or PIN. Music goes on playing.")) {
+                    if (it && !com.mouara.music.core.Lock.possible(ctx)) { com.mouara.music.core.Lock.on.value = false; Overlay.toast(tr("Telefon ini belum ada kunci skrin. Pasang dahulu dalam tetapan telefon.", "This phone has no screen lock yet. Set one up in the phone's settings."), R.drawable.ic_lock) }
+                }
+                if (locks) SChoice(R.drawable.ic_timer, tr("Kunci semula", "Lock again"), com.mouara.music.core.Lock.after, listOf(0 to tr("Serta-merta", "At once"), 60 to tr("Selepas 1 minit", "After 1 minute"), 300 to tr("Selepas 5 minit", "After 5 minutes"), 1800 to tr("Selepas 30 minit", "After 30 minutes")))
+                SToggle(R.drawable.ic_eye_off, tr("Sorok dalam app terkini", "Hide in recent apps"), com.mouara.music.core.Lock.hidden, if (android.os.Build.VERSION.SDK_INT >= 33) null else tr("Tangkapan skrin Mouara juga dihalang di telefon ini", "On this phone it also blocks screenshots of Mouara"), divider = false)
+            }
             SLabel(tr("Kemudahan akses", "Accessibility"))
             SGroup {
                 SToggle(R.drawable.ic_type, tr("Teks tebal", "Bold text"), Fx.boldText)
@@ -337,6 +349,10 @@ private fun PlaybackSettings() {
                 SToggle(R.drawable.ic_infinity, tr("Autoplay (radio tanpa henti)", "Autoplay (endless radio)"), Prefs.autoRadio)
                 SToggle(R.drawable.ic_users, tr("Elak artis sama berturut-turut", "Not the same artist twice in a row"), Fx.varyArtists, tr("Untuk lagu yang ditambah oleh radio", "For the songs radio adds"))
                 SToggle(R.drawable.ic_list_restart, tr("Ingat barisan", "Remember queue"), Prefs.persistQueue)
+                SToggle(R.drawable.ic_lock, tr("Kunci barisan", "Lock the queue"), Ways.queueLock, tr("Lagu yang diketik diselit, barisan tidak diganti", "Tapped songs are slipped in, the queue is not replaced"))
+                SRow(R.drawable.ic_shuffle, tr("Cara rawak", "How to shuffle"), com.mouara.music.ui.player.shuffleName(Ways.shuffleKind.now())) { com.mouara.music.ui.player.shuffleSheet() }
+                SToggle(R.drawable.ic_clock, tr("Sambung lagu panjang", "Go on in long songs"), Ways.resumeLong, tr("Lagu 10 minit ke atas bermula di tempat kau berhenti", "Songs of 10 minutes and more start where you left them"))
+                SToggle(R.drawable.ic_list_clock, tr("Buang dari Dengar kemudian selepas habis", "Off the Listen later list when heard"), Ways.laterGone)
                 SToggle(R.drawable.io_play, tr("Sambung main bila buka app", "Resume when the app opens"), Prefs.resumeOnStart)
                 SToggle(R.drawable.ic_headphones, tr("Jeda bila fon kepala dicabut", "Pause when headphones unplug"), Prefs.pauseOnNoisy)
                 SToggle(R.drawable.ic_x, tr("Henti muzik bila app ditutup", "Stop music when the app is closed"), Prefs.stopOnSwipe, tr("Bila Mouara dileret keluar dari senarai app terkini", "When Mouara is swiped away from recent apps"), divider = false)
@@ -345,8 +361,10 @@ private fun PlaybackSettings() {
             SGroup {
                 SToggle(R.drawable.ic_rotate_cw, tr("Butang lompat", "Jump buttons"), Fx.jumpButtons, tr("Undur dan maju beberapa saat, untuk podcast dan set panjang", "Back and forward a few seconds, for podcasts and long sets"))
                 SChoice(R.drawable.ic_timer_reset, tr("Jarak lompat", "Jump length"), Fx.jumpSecs, listOf(5, 10, 15, 30).map { it to "$it " + tr("saat", "seconds") })
-                SToggle(R.drawable.ic_skip_back, tr("Butang sebelum mengulang lagu", "Previous restarts the song"), Fx.prevRestart, tr("Mati: terus ke lagu sebelumnya", "Off: goes straight to the song before"), divider = false)
+                SToggle(R.drawable.ic_skip_back, tr("Butang sebelum mengulang lagu", "Previous restarts the song"), Fx.prevRestart, tr("Mati: terus ke lagu sebelumnya", "Off: goes straight to the song before"))
+                SToggle(R.drawable.ic_volume_2, tr("Leret tepi kanan untuk kelantangan", "Swipe the right edge for volume"), Ways.edgeVolume, divider = false)
             }
+            HeadphoneSettings()
             SLabel(tr("Peralihan dan gerak isyarat", "Transitions and gestures"))
             SGroup {
                 SToggle(R.drawable.ic_volume_1, tr("Jeda lembut", "Soft pause"), Fx.softPause, tr("Bunyi turun dan naik sekejap bila dijeda dan disambung", "The sound sinks and rises for a moment when you pause and play"))
@@ -358,6 +376,14 @@ private fun PlaybackSettings() {
             SGroup {
                 SRow(R.drawable.ic_moon, tr("Pemasa tidur", "Sleep timer")) { Actions.sleepTimer() }
                 SToggle(R.drawable.ic_waves_horizontal, tr("Pudar perlahan", "Fade out gently"), Prefs.sleepFade)
+                SToggle(R.drawable.ic_smartphone, tr("Angkat telefon untuk tambah 5 minit", "Pick the phone up for 5 more minutes"), Ways.lift, tr("Dalam minit terakhir pemasa", "In the timer's last minute"))
+                val plan = Ways.planOn.now()
+                SToggle(R.drawable.ic_cloud_moon, tr("Pemasa sendiri pada waktu malam", "Timer by itself at night"), Ways.planOn, tr("Bermula sekali semalam bila muzik dimainkan", "Starts once a night when music plays"))
+                if (plan) {
+                    val hours = (0..23).map { it to "%02d:00".format(it) }
+                    SChoice(null, tr("Dari", "From"), Ways.planFrom, hours); SChoice(null, tr("Hingga", "Until"), Ways.planTo, hours); SChoice(null, tr("Tempoh", "Length"), Ways.planMinutes, listOf(15, 30, 45, 60, 90, 120).map { it to "$it " + tr("minit", "minutes") })
+                }
+                SRow(R.drawable.ic_sunrise, tr("Penggera bangun", "Wake-up alarm"), com.mouara.music.playback.Alarms.pref.now().let { com.mouara.music.playback.Alarms.upcoming()?.let { android.text.format.DateFormat.format("EEE HH:mm", it.first).toString() } ?: tr("Bangun dengan lagu kau", "Wake up with your songs") }) { Nav.push(Route.Alarms) }
                 SChoice(R.drawable.ic_headphones, tr("Peringatan rehat telinga", "Ear rest reminder"), Fx.earRest, listOf(0 to tr("Mati", "Off"), 1 to tr("Selepas 1 jam", "After 1 hour"), 2 to tr("Selepas 2 jam", "After 2 hours"), 3 to tr("Selepas 3 jam", "After 3 hours")), divider = false)
             }
             SLabel(tr("Cache", "Cache"))
@@ -627,6 +653,7 @@ private fun DataSettings() {
                 SRow(R.drawable.ic_search, tr("Kosongkan sejarah carian", "Clear search history"), "${lib.searches.size}") { Library.clearSearches() }
                 SRow(R.drawable.ic_audio_lines, tr("Kosongkan lagu dikenal pasti", "Clear recognised songs"), "${lib.identified.size}", divider = false) { Library.clearIdentified() }
             }
+            SGroup { SRow(R.drawable.ic_calendar, tr("Guna tetapan hari sebelumnya", "Use the settings of an earlier day"), tr("Batalkan perubahan yang kau tak ingat", "Take back changes you don't remember"), divider = false) { settingsDiarySheet() } }
             SGroup { SRow(R.drawable.ic_rotate_ccw, tr("Set semula tetapan", "Reset settings"), tr("Lagu dan akaun tidak disentuh", "Songs and accounts are not touched"), chevron = false, danger = true, divider = false) { resetSettings() } }
         }
     }
@@ -650,6 +677,7 @@ private fun AboutSettings() {
                 val update by Updater.state.collectAsState()
                 SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
                 SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
+                SToggle(R.drawable.ic_zap, tr("Versi ujian awal", "Early test versions"), Prefs.updateTest, tr("Dapat versi baharu lebih awal. Ia mungkin ada pepijat.", "Get new versions sooner. They may have bugs.")) { Updater.check() }
                 SRow(R.drawable.ic_sparkles, tr("Apa yang baharu", "What's new"), tr("Versi ", "Version ") + BuildConfig.VERSION_NAME) { newsSheet() }
                 SRow(R.drawable.ic_shield, tr("Privasi", "Privacy")) { Nav.push(Route.Privacy) }
                 SRow(R.drawable.ic_scroll_text, tr("Lesen sumber terbuka", "Open-source licences")) { Nav.push(Route.SettingsPage("licenses")) }

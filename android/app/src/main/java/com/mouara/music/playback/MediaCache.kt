@@ -95,6 +95,9 @@ object MediaCache {
         return len > 0 && c.isCached("a:$id", 0, len)
     }
 
+    /** Forgets what was fetched of one song, downloads excepted. */
+    fun dropPlayback(id: String) { val c = playback ?: return; runCatching { c.keys.filter { it.startsWith("s:$id:") }.forEach { c.removeResource(it) } } }
+
     fun playbackBytes(): Long = playback?.cacheSpace ?: 0L
     fun downloadBytes(): Long = downloads?.cacheSpace ?: 0L
 

@@ -79,7 +79,7 @@ internal fun BatteryScreen() {
         item(key = "phone") {
             SGroup {
                 SRow(R.drawable.ic_shield, tr("Had bateri telefon", "Your phone's battery limits"), if (free) tr("Mouara dibenarkan berjalan di latar", "Mouara may run in the background") else tr("Jika muzik berhenti sendiri, pilih \"Tiada sekatan\" untuk Mouara", "If music stops by itself, choose \"No restrictions\" for Mouara"), divider = false) {
-                    runCatching { App.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))) }
+                    com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.SettingsPage("background"))
                 }
             }
         }

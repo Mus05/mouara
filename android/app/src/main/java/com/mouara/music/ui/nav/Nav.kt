@@ -24,6 +24,12 @@ sealed interface Route {
     data object Account : Route
     data object SignIn : Route
     data object Privacy : Route
+    data object Phones : Route
+    data object Bin : Route
+    data object Alarms : Route
+    data object Moments : Route
+    data object Queues : Route
+    data object Sessions : Route
     data object Search : Route
     data class AlbumPage(val id: String, val seed: Album? = null) : Route
     data class ArtistPage(val id: String, val seed: Artist? = null) : Route
