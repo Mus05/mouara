@@ -1,30 +1,32 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "4.1",
-    "versionCode": 28,
+    "version": "5.0",
+    "versionCode": 30,
     "date": "2026-12-30",
-    "size": 22066162,
-    "url": "https://github.com/Mus05/mouara/releases/download/v4.1/Mouara-4.1.apk",
-    "sha256": "711ac9e9643de63d54ac4860b22cc5e0059a98ed47af38273cc67ff766ed9bc3",
+    "size": 22887968,
+    "url": "https://github.com/Mus05/mouara/releases/download/v5.0/Mouara-5.0.apk",
+    "sha256": "fe409c5ba4bc0621d09275b1f96e5610b5ebe12a357d09b73f12a3783f1ba1ce",
     "notes": {
       "ms": [
-        "Penggera dengan lagu, dengan bunyi yang naik perlahan",
-        "Barisan boleh dicari, dikunci dan disimpan dengan nama",
-        "Dengar bersama: kuiz teka lagu, DJ bergilir, undi lagu, mod parti dan bilik menunggu",
-        "Chat: undian, 24 stiker, status 24 jam, lagu hari ini, cari, dan balas dari notifikasi",
-        "Akaun: sambung lagu dari telefon lain, salinan lama, dan tong sampah 30 hari",
-        "Mod selamat jika app ranap semasa dibuka, dan kunci app dengan cap jari",
-        "Guna akaun di beberapa telefon? Kemas kini semuanya. Rupa asal kekal"
+        "Rupa baharu: kaca cecair di atas hitam, disinari cahaya daripada cover lagu. Tema cerah tiada lagi",
+        "Pemain jadi cakera kaca. Seret ke tepi untuk tukar lagu, tarik ke bawah untuk tutup",
+        "Ikon baharu, titisan kaca dalam enam warna",
+        "Folder, tag, bintang, playlist pintar, dan import daripada senarai lain",
+        "Karaoke skrin penuh, sunting dan selaraskan lirik, dan kad lirik",
+        "Equalizer parametrik, AutoEq, had kelantangan, dan bunyi hujan atau ombak",
+        "Lima widget baharu, Android Auto, profil, dan mod kanak-kanak",
+        "Guna akaun di beberapa telefon? Kemas kini semuanya"
       ],
       "en": [
-        "Alarms with your songs, rising slowly",
-        "A queue you can search, lock and keep under a name",
-        "Listening together: song quiz, DJs in turn, votes, party mode and a waiting room",
-        "Chat: polls, 24 stickers, 24-hour statuses, a song of the day, search, and replies from the notification",
-        "Account: continue from another phone, older copies, and a 30-day bin",
-        "Safe mode if the app crashes while opening, and an app lock with your fingerprint",
-        "Your account on several phones? Update all of them. The original look stays"
+        "A new look: liquid glass over black, lit by the cover of the song. The light theme is gone",
+        "The player is a disc of glass. Turn it sideways to change songs, pull it down to close",
+        "New icons, a drop of glass in six colours",
+        "Folders, tags, stars, smart playlists, and imports from other lists",
+        "Full-screen karaoke, editing and timing lyrics, and lyrics cards",
+        "Parametric equalizer, AutoEq, a volume limit, and the sound of rain or waves",
+        "Five new widgets, Android Auto, profiles, and a kids mode",
+        "Your account on several phones? Update all of them"
       ]
     }
   },
