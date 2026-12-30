@@ -1,30 +1,30 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "4.0.1",
-    "versionCode": 27,
+    "version": "4.1",
+    "versionCode": 28,
     "date": "2026-12-30",
-    "size": 21672314,
-    "url": "https://github.com/Mus05/mouara/releases/download/v4.0.1/Mouara-4.0.1.apk",
-    "sha256": "9e1902b8da3813b52ab78cf6e1ca5fb72aba098d627015d77d6b9bfa8e103d2c",
+    "size": 22066162,
+    "url": "https://github.com/Mus05/mouara/releases/download/v4.1/Mouara-4.1.apk",
+    "sha256": "711ac9e9643de63d54ac4860b22cc5e0059a98ed47af38273cc67ff766ed9bc3",
     "notes": {
       "ms": [
-        "Dibaiki: Mouara 4.0 tertutup sendiri setiap kali dibuka",
-        "Akaun Mouara percuma: lagu, playlist, sejarah dan tetapan disimpan, dan ikut kau ke telefon baharu",
-        "Geng: berbual dan dengar lagu bersama kawan pada saat yang sama",
-        "Mod jimat bateri, automatik bila bateri rendah",
-        "Muat turun semula lagu dari telefon lain dengan satu sentuhan",
-        "Halaman Privasi: apa yang disimpan dan cara memadamnya",
-        "Tanpa akaun, semuanya berfungsi seperti biasa. Rupa asal kekal"
+        "Penggera dengan lagu, dengan bunyi yang naik perlahan",
+        "Barisan boleh dicari, dikunci dan disimpan dengan nama",
+        "Dengar bersama: kuiz teka lagu, DJ bergilir, undi lagu, mod parti dan bilik menunggu",
+        "Chat: undian, 24 stiker, status 24 jam, lagu hari ini, cari, dan balas dari notifikasi",
+        "Akaun: sambung lagu dari telefon lain, salinan lama, dan tong sampah 30 hari",
+        "Mod selamat jika app ranap semasa dibuka, dan kunci app dengan cap jari",
+        "Guna akaun di beberapa telefon? Kemas kini semuanya. Rupa asal kekal"
       ],
       "en": [
-        "Fixed: Mouara 4.0 closed by itself every time it was opened",
-        "A free Mouara account: songs, playlists, history and settings are kept, and follow you to a new phone",
-        "Gangs: talk and listen with your friends at the very same moment",
-        "Battery saving, automatic when the battery is low",
-        "Fetch the songs you downloaded on another phone with one tap",
-        "A Privacy page: what is kept and how to delete it",
-        "Without an account everything works as before. The original look stays"
+        "Alarms with your songs, rising slowly",
+        "A queue you can search, lock and keep under a name",
+        "Listening together: song quiz, DJs in turn, votes, party mode and a waiting room",
+        "Chat: polls, 24 stickers, 24-hour statuses, a song of the day, search, and replies from the notification",
+        "Account: continue from another phone, older copies, and a 30-day bin",
+        "Safe mode if the app crashes while opening, and an app lock with your fingerprint",
+        "Your account on several phones? Update all of them. The original look stays"
       ]
     }
   },
