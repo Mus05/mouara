@@ -118,10 +118,10 @@ fun qualitySheet() = Overlay.sheet { dismiss ->
         Icon(painterResource(R.drawable.ic_gem), null, tint = fg, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.ExtraBold), color = fg)
+            Text("Superb", style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg)
             Text(tr("Kualiti tertinggi, output 32-bit dan bunyi yang lebih terbuka", "Highest quality, 32-bit output and a more open sound"), style = M.t.footnote, color = fg.copy(alpha = 0.85f))
         }
-        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.Bold), color = fg)
+        Text(if (superb) tr("Hidup", "On") else tr("Hidupkan", "Turn on"), style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 
     Text(
@@ -156,7 +156,7 @@ internal fun Choice(name: String, detail: String, on: Boolean, onClick: () -> Un
     val c = M.c
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = c.text)
+            Text(name, style = M.t.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = c.text)
             Text(detail, style = M.t.footnote, color = c.text2)
         }
         Box(Modifier.size(22.dp).clip(Capsule()).background(if (on) c.accent else Color.Transparent).border(1.5.dp, if (on) c.accent else c.text3, Capsule()), contentAlignment = Alignment.Center) {

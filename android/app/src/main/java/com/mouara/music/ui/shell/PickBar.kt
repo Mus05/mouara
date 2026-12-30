@@ -70,22 +70,34 @@ internal fun PickBar() {
             val n = Pick.songs.size
             Row(
                 Modifier.navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp).widthIn(max = 620.dp).fillMaxWidth().height(64.dp)
-                    .glass(Capsule(), tint = if (c.dark) androidx.compose.ui.graphics.Color(0xFF1C1C20).copy(0.86f) else androidx.compose.ui.graphics.Color.White.copy(0.88f), blur = 22.dp).padding(start = 8.dp, end = 10.dp),
+                    .glass(Capsule(), tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(0.58f), blur = 22.dp).padding(start = 8.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Act(R.drawable.ic_x, tr("Tutup", "Close"), true) { Pick.close() }
-                Text(if (n == 0) tr("Pilih lagu", "Choose songs") else "$n " + tr("dipilih", "chosen"), style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                Text(if (n == 0) tr("Pilih lagu", "Choose songs") else "$n " + tr("dipilih", "chosen"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
                 Act(R.drawable.io_play, tr("Main", "Play"), n > 0) { val l = Pick.songs.toList(); Pick.close(); PlayerConn.play(l, 0, from = tr("Pilihan kau", "Your choice")) }
                 Act(R.drawable.ic_list_ordered, tr("Main seterusnya", "Play next"), n > 0) { val l = Pick.songs.toList(); Pick.close(); PlayerConn.playNext(l); Overlay.toast(tr("${l.size} lagu dimain seterusnya", "${l.size} songs play next"), R.drawable.ic_list_ordered) }
                 Act(R.drawable.ic_list_plus, tr("Tambah ke playlist", "Add to playlist"), n > 0) { val l = Pick.songs.toList(); Pick.close(); Actions.addToPlaylist(l) }
-                val from = Pick.playlist
+                Act(R.drawable.ic_ellipsis, tr("Lagi", "More"), n > 0) { val l = Pick.songs.toList(); Pick.close(); pickMore(l) }
+                val from = Pick.playlist?.takeIf { Library.playlist(it)?.rule == null }
                 if (from != null) Act(R.drawable.ic_trash, tr("Buang dari playlist", "Remove from playlist"), n > 0) {
-                    val l = Pick.songs.toList(); Pick.close(); l.forEach { Library.removeFromPlaylist(from, it.id) }
-                    Overlay.toast(tr("${l.size} lagu dibuang", "${l.size} songs removed"), R.drawable.ic_trash, tr("Batal", "Undo")) { Library.addToPlaylist(from, l) }
+                    val l = Pick.songs.toList(); Pick.close(); if (!com.mouara.music.ui.library.free(from)) return@Act
+                    Library.editPlaylist(from) { p -> p.copy(songs = p.songs.filterNot { s -> l.any { it.id == s.id } }) }
+                    Overlay.toast(tr("${l.size} lagu dibuang", "${l.size} songs removed"), R.drawable.ic_trash, tr("Batal", "Undo")) { Library.undoList(from) }
                 } else Act(R.drawable.ic_download, tr("Muat turun", "Download"), n > 0) { val l = Pick.songs.toList(); Pick.close(); if (Downloads.start(l)) Overlay.toast(tr("Memuat turun ${l.size} lagu…", "Downloading ${l.size} songs…"), R.drawable.ic_download) }
             }
         }
     }
+}
+
+private fun pickMore(l: List<com.mouara.music.yt.Song>) = Overlay.sheet { dismiss ->
+    com.mouara.music.ui.components.SheetTitle("${l.size} " + tr("lagu", "songs"))
+    com.mouara.music.ui.components.MenuItem("Tag", R.drawable.ic_tag) { dismiss(); com.mouara.music.ui.library.tagSheet(l) }
+    com.mouara.music.ui.components.MenuItem(tr("Radio daripada lagu ini", "Radio from these songs"), R.drawable.ic_radio) { dismiss(); Nav.push(Route.RadioMaker(l.filter { !it.isLocal }.take(5))) }
+    com.mouara.music.ui.components.MenuItem(tr("Tambah ke barisan", "Add to queue"), R.drawable.ic_list_music) { dismiss(); PlayerConn.enqueue(l); Overlay.toast(tr("Ditambah ke barisan", "Added to queue"), R.drawable.ic_list_music) }
+    com.mouara.music.ui.components.MenuItem(tr("Dengar kemudian", "Listen later"), R.drawable.ic_list_clock) { dismiss(); Library.later(l); Overlay.toast(tr("Ditambah ke Dengar kemudian", "Added to Listen later"), R.drawable.ic_list_clock) }
+    com.mouara.music.ui.components.MenuItem(tr("Muat turun", "Download"), R.drawable.ic_download) { dismiss(); if (Downloads.start(l)) Overlay.toast(tr("Memuat turun ${l.size} lagu…", "Downloading ${l.size} songs…"), R.drawable.ic_download) }
+    Spacer(Modifier.size(6.dp))
 }
 
 @Composable
@@ -114,7 +126,7 @@ internal fun OfflineNote() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(off && !hidden, enter = slideInVertically(spring(0.7f, 360f)) { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
             Row(
-                Modifier.statusBarsPadding().padding(top = 8.dp, start = 20.dp, end = 20.dp).glass(Capsule(), tint = if (c.dark) androidx.compose.ui.graphics.Color(0xFF2A2A2F).copy(0.8f) else androidx.compose.ui.graphics.Color.White.copy(0.8f))
+                Modifier.statusBarsPadding().padding(top = 8.dp, start = 20.dp, end = 20.dp).glass(Capsule(), tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(0.58f))
                     .pressable({ hidden = true; if (Nav.tab != Tab.Library) Nav.select(Tab.Library); Nav.push(Route.LibraryList("downloads")) }).padding(horizontal = 16.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

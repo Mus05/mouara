@@ -43,17 +43,28 @@ object Devices {
         fun here() = runCatching { key(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type to it.productName?.toString().orEmpty() }) }.getOrNull()
         fun look() {
             val k = here(); if (k == at) return
-            at = k; settled = android.os.SystemClock.elapsedRealtime() + 2500
+            SoundShot.moved(at ?: com.mouara.music.core.Opt.lastDevice.value, k); at = k; com.mouara.music.core.Profiles.deviceNow.value = k; com.mouara.music.core.Profiles.check(k); settled = android.os.SystemClock.elapsedRealtime() + 2500
+            Handler(Looper.getMainLooper()).postDelayed({ limit(ctx) }, 1000)
             if (!Ways.deviceVolume.value || k == null) return
             val v = Ways.volumeOf(k) ?: return
             Handler(Looper.getMainLooper()).postDelayed({ if (at == k) runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, v.coerceIn(0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0) } }, 900)
         }
-        at = here()
+        at = here(); SoundShot.moved(com.mouara.music.core.Opt.lastDevice.value, at); com.mouara.music.core.Profiles.deviceNow.value = at; com.mouara.music.core.Profiles.check(at)
         ears = object : AudioDeviceCallback() { override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>?) = look(); override fun onAudioDevicesRemoved(r: Array<out AudioDeviceInfo>?) = look() }
             .also { e -> runCatching { am.registerAudioDeviceCallback(e, Handler(Looper.getMainLooper())) } }
         knob = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) { val k = at; if (Ways.deviceVolume.value && k != null && android.os.SystemClock.elapsedRealtime() > settled) Ways.keepVolume(k, am.getStreamVolume(AudioManager.STREAM_MUSIC)) }
+            override fun onReceive(c: Context?, i: Intent?) { limit(ctx); val k = at; if (Ways.deviceVolume.value && k != null && android.os.SystemClock.elapsedRealtime() > settled) Ways.keepVolume(k, am.getStreamVolume(AudioManager.STREAM_MUSIC)) }
         }.also { runCatching { ContextCompat.registerReceiver(ctx, it, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_NOT_EXPORTED) } }
+    }
+
+    /** The loudest step of [max] that is allowed; null when there is no limit for this device. */
+    internal fun most(max: Int, cap: Int, onlyWorn: Boolean, device: String?): Int? = if (cap >= 100 || (onlyWorn && (device == null || device == "speaker"))) null else (max * cap / 100f).let { Math.round(it) }.coerceAtLeast(1)
+    /** Turns the phone down to the limit, but only while Mouara itself plays. */
+    fun limit(ctx: Context) {
+        if (!NowPlaying.playing.value) return
+        val am = ctx.getSystemService(AudioManager::class.java) ?: return
+        val most = most(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), com.mouara.music.core.Opt.volumeCap.value, com.mouara.music.core.Opt.capWorn.value, at) ?: return
+        if (am.getStreamVolume(AudioManager.STREAM_MUSIC) > most) runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, most, 0) }
     }
 
     fun detach(ctx: Context) {
@@ -73,9 +84,10 @@ object Devices {
 /** One of the chosen Bluetooth devices has connected: the last queue goes on. */
 class BluetoothReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
-        if (i.action != BluetoothDevice.ACTION_ACL_CONNECTED || !Ways.btPlay.value) return
+        if (i.action != BluetoothDevice.ACTION_ACL_CONNECTED || (!Ways.btPlay.value && com.mouara.music.drive.DrivePrefs.autoOn.value.isBlank())) return
         val d = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-        if (d?.address !in Devices.chosen() || NowPlaying.playing.value) return
+        com.mouara.music.drive.AutoDrive.connected(ctx, d?.address)
+        if (!Ways.btPlay.value || d?.address !in Devices.chosen() || NowPlaying.playing.value) return
         // Nothing to go on with: starting would only show an empty notification.
         if (PlaybackService.instance == null && !File(ctx.filesDir, "queue.json").exists()) return
         runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, PlaybackService::class.java).setAction(PlaybackService.ACTION_CONNECTED)) }

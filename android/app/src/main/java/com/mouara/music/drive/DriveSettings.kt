@@ -41,7 +41,11 @@ fun DriveSettingsScreen() {
         item(key = "main") {
             SGroup {
                 SRow(R.drawable.ic_steering_wheel, tr("Buka mod memandu", "Open driving mode"), tr("Juga ada di Utama dan menu pemain", "Also on Home and in the player menu")) { Drive.start() }
-                SToggle(R.drawable.ic_sun, tr("Skrin sentiasa menyala", "Keep the screen on"), DrivePrefs.keepOn, tr("Hanya semasa mod memandu dibuka", "Only while driving mode is open"), divider = false)
+                SToggle(R.drawable.ic_sun, tr("Skrin sentiasa menyala", "Keep the screen on"), DrivePrefs.keepOn, tr("Hanya semasa mod memandu dibuka", "Only while driving mode is open"))
+                SToggle(R.drawable.ic_maximize, tr("Butang lebih besar", "Larger buttons"), DrivePrefs.bigger)
+                AutoRow()
+                SChoice(R.drawable.ic_volume_2, tr("Sebut nama lagu", "Say the song's name"), DrivePrefs.speakSongs, listOf("off" to tr("Mati", "Off"), "drive" to tr("Dalam mod memandu", "In driving mode"), "always" to tr("Sentiasa", "Always")))
+                SToggle(R.drawable.ic_message_circle, tr("Bacakan mesej geng", "Read gang messages aloud"), DrivePrefs.readChat, tr("Hanya dalam mod memandu. Orang dalam kereta akan dengar.", "Only in driving mode. Everybody in the car will hear."), divider = false)
             }
         }
         item(key = "maps") {
@@ -61,10 +65,13 @@ fun DriveSettingsScreen() {
             SGroup {
                 SRow(R.drawable.ic_house, tr("Rumah", "Home"), home.ifBlank { unset }) { ask(tr("Alamat rumah", "Home address"), DrivePrefs.home) }
                 SRow(R.drawable.ic_briefcase, tr("Kerja", "Work"), work.ifBlank { unset }) { ask(tr("Alamat kerja", "Work address"), DrivePrefs.work) }
+                val faves = DrivePrefs.places.flow.collectAsState().value.let { DrivePrefs.favourites() }
+                faves.forEach { (n, p) -> SRow(R.drawable.ic_star, n, p) { favouriteSheet(n, p) } }
+                SRow(R.drawable.ic_plus, tr("Tambah tempat kegemaran", "Add a favourite place"), chevron = false) { Overlay.prompt(tr("Nama tempat", "Name of the place"), tr("Contoh: Kampung", "For example: Parents")) { n -> Overlay.prompt(n, tr("Alamat atau nama tempat", "Address or place name")) { DrivePrefs.favourite(n, it) } } }
                 SRow(R.drawable.ic_trash, tr("Padam semua destinasi", "Delete all places"), chevron = false, danger = true, divider = false) {
-                    if (home.isBlank() && work.isBlank() && recent.isBlank()) Overlay.toast(tr("Tiada destinasi disimpan", "No places saved"))
+                    if (home.isBlank() && work.isBlank() && recent.isBlank() && faves.isEmpty()) Overlay.toast(tr("Tiada destinasi disimpan", "No places saved"))
                     else Overlay.confirm(tr("Padam semua destinasi?", "Delete all places?"), tr("Rumah, kerja dan destinasi terkini akan dipadam dari telefon ini.", "Home, work and recent places will be removed from this phone."), tr("Padam", "Delete")) {
-                        DrivePrefs.home.reset(); DrivePrefs.work.reset(); DrivePrefs.recent.reset()
+                        DrivePrefs.home.reset(); DrivePrefs.work.reset(); DrivePrefs.recent.reset(); DrivePrefs.places.reset()
                     }
                 }
             }
@@ -74,4 +81,19 @@ fun DriveSettingsScreen() {
             )
         }
     }
+}
+
+/** The car's Bluetooth: which of the paired devices is it? */
+@androidx.compose.runtime.Composable
+private fun AutoRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val n = DrivePrefs.autoOn.flow.collectAsState().value.split(',').count { it.isNotBlank() }
+    fun choose() { val p = com.mouara.music.playback.Devices.permission; if (p != null && !com.mouara.music.playback.Devices.mayAsk(ctx)) com.mouara.music.ui.shell.Ask.permission(p) { ok -> if (ok) carSheet(ctx) else Overlay.toast(tr("Tanpa kebenaran itu, Mouara tak tahu peranti mana yang disambung", "Without that permission Mouara cannot tell which device connects")) } else carSheet(ctx) }
+    SRow(R.drawable.ic_bluetooth, tr("Buka sendiri di dalam kereta", "Open by itself in the car"), if (n == 0) tr("Bila Bluetooth kereta disambung", "When the car's Bluetooth connects") else tr("$n peranti dipilih", "$n devices chosen")) { choose() }
+}
+
+private fun carSheet(ctx: android.content.Context) = Overlay.sheet { _ ->
+    DrivePrefs.autoOn.flow.collectAsState().value; val on = AutoDrive.chosen(); val all = com.mouara.music.playback.Devices.paired(ctx)
+    com.mouara.music.ui.components.SheetTitle(tr("Bluetooth kereta", "The car's Bluetooth"), tr("Tanpa kebenaran \"Papar atas app lain\", Mouara menunjukkan notifikasi untuk diketik.", "Without \"Display over other apps\" Mouara shows a notification to tap."))
+    all.forEach { (a, name) -> com.mouara.music.ui.components.MenuItem(name, if (a in on) R.drawable.ic_check else null, tint = com.mouara.music.ui.theme.M.c.accent) { com.mouara.music.core.Haptic.tick(); DrivePrefs.autoOn.value = (if (a in on) on - a else on + a).joinToString(",") } }
+    if (all.isEmpty()) com.mouara.music.ui.components.EmptyState(R.drawable.ic_bluetooth, tr("Tiada peranti berpasangan", "No paired devices"), tr("Pasangkan telefon dengan kereta dahulu.", "Pair the phone with the car first."))
 }

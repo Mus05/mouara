@@ -68,6 +68,23 @@ object YouTube {
         parseSectionPage(call { it.browse(client, browseId = "FEmusic_charts") })
     }
 
+    /** Charts of one country (ISO code, ZZ for the whole world). The library's own request cannot carry the choice, so this one is written out; it goes without an account. */
+    suspend fun chartsOf(country: String): Page = withContext(Dispatchers.IO) {
+        require(Regex("[A-Z]{2}").matches(country)); val loc = tube.locale
+        val body = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"${client.clientVersion}","gl":"${loc.gl}","hl":"${loc.hl}"}},"browseId":"FEmusic_charts","formData":{"selectedValues":["$country"]}}"""
+        val text = Net.postJson("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body, mapOf("Origin" to "https://music.youtube.com")) ?: throw YtException("charts")
+        parseSectionPage(Net.json.parseToJsonElement(text))
+    }
+
+    /** Who performed, wrote and produced a song, as far as the label told YouTube. */
+    suspend fun credits(videoId: String): List<Pair<String, List<String>>> = withContext(Dispatchers.IO) {
+        if (videoId.length != 11) return@withContext emptyList()
+        call { it.browse(client, browseId = "MPTC$videoId") }.findAll("dismissableDialogContentSectionRenderer").mapNotNull { x ->
+            val names = x["subtitle"].runs.mapNotNull { r -> r["text"].str?.trim()?.takeIf { it.isNotEmpty() } }; val role = x["title"].text ?: return@mapNotNull null
+            if (names.isEmpty()) null else role to names
+        }
+    }
+
     suspend fun moodsAndGenres(): Page = withContext(Dispatchers.IO) {
         parseSectionPage(call { it.browse(client, browseId = "FEmusic_moods_and_genres") })
     }
@@ -151,6 +168,38 @@ object YouTube {
 
     /** Endless radio seeded from a song (YouTube Music "Start radio"). */
     suspend fun radio(videoId: String): NextResult = next(videoId, playlistId = "RDAMVM$videoId", params = "wAEB")
+
+    /** Everything about songs of which only the ids are known, in the same order. Those that are gone are missing, see [lookUp]. */
+    suspend fun songs(ids: List<String>): List<Song> = lookUp(ids).first
+
+    private fun missing(e: Throwable) = generateSequence(e) { it.cause }.take(4).any { val m = it.message.orEmpty(); "HTTP 404" in m || "HTTP 400" in m || "HTTP 500" in m }
+
+    /** The songs behind [ids], and the ids YouTube will not play here. Up to fifty go in one request. */
+    suspend fun lookUp(ids: List<String>): Pair<List<Song>, Set<String>> = withContext(Dispatchers.IO) {
+        val found = LinkedHashMap<String, Song>(); val gone = HashSet<String>(); var failed: Exception? = null
+        suspend fun ask(some: List<String>) {
+            // One id that no longer exists spoils the whole answer (404 or 500): ask for each half, until only that one is left.
+            val j = try { call { it.getQueue(client, videoIds = some, playlistId = null) } } catch (e: Exception) {
+                if (!missing(e)) throw e
+                failed = e
+                if (some.size == 1) gone += some else { ask(some.take(some.size / 2)); ask(some.drop(some.size / 2)) }
+                return
+            }
+            val got = j["queueDatas"].arr
+            got.forEachIndexed { i, q ->
+                val r = q.at("content", "playlistPanelVideoRenderer") ?: q.at("content", "playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer") ?: return@forEachIndexed
+                val s = parsePanelVideo(r) ?: return@forEachIndexed
+                // A song can come back under the id of its present upload; the place tells which one was asked for.
+                val asked = if (s.id in some) s.id else some.getOrNull(i)?.takeIf { got.size == some.size } ?: return@forEachIndexed
+                if (r["unplayableText"] != null) gone += asked else found[asked] = s
+            }
+            some.forEach { if (it !in found) gone += it }
+        }
+        ids.distinct().chunked(50).forEach { ask(it) }
+        // Not one of many: that is YouTube having a bad day, not a list of dead songs.
+        failed?.let { if (found.isEmpty() && ids.size > 3) throw it }
+        ids.mapNotNull { found[it] } to gone
+    }
 
     suspend fun lyricsYouTube(lyricsBrowseId: String): String? = withContext(Dispatchers.IO) {
         val j = call { it.browse(client, browseId = lyricsBrowseId) }

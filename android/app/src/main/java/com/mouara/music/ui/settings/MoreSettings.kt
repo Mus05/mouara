@@ -1,5 +1,6 @@
 package com.mouara.music.ui.settings
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,13 @@ object SettingsIndex {
         Entry(tr("Bateri", "Battery"), "battery", "jimat saver power kuasa 60 hz"), Entry(tr("Had bateri telefon", "Your phone's battery limits"), "battery", "latar background"),
         Entry(tr("Penggera bangun", "Wake-up alarm"), "playback", "alarm jam bangun"), Entry(tr("Kunci barisan", "Lock the queue"), "playback"), Entry(tr("Cara rawak", "How to shuffle"), "playback", "shuffle"), Entry(tr("Ketuk fon kepala", "Headphone taps"), "playback", "headset earbuds"),
         Entry(tr("Main bila Bluetooth disambung", "Play when Bluetooth connects"), "playback", "kereta car"), Entry(tr("Kelantangan setiap peranti", "Volume of each device"), "playback"), Entry(tr("Kunci app", "App lock"), "general", "cap jari pin fingerprint sorok hide"), Entry(tr("Akaun Mouara", "Mouara account"), "mouara", "login log masuk awan cloud simpan save sync segerak kata laluan password"),
+        Entry(tr("Had ruang muat turun", "Download limit"), "data", "gb storan storage penuh"), Entry(tr("Kad SD", "Memory card"), "data", "sd card muat turun download"), Entry(tr("Muat turun lagu yang disukai", "Download songs you like"), "data", "automatik automatic offline"),
+        Entry(tr("Baris lirik dalam notifikasi", "Lyric line in the notification"), "lyrics", "kereta bluetooth"), Entry(tr("Gulung lirik tanpa masa", "Roll lyrics without times"), "lyrics", "autoscroll laju speed"), Entry(tr("Lirik untuk lagu dimuat turun", "Lyrics for downloaded songs"), "lyrics", "offline luar talian"), Entry(tr("Cari lagu melalui liriknya", "Find a song by its lyrics"), "lyrics"), Entry(tr("Baris disimpan", "Kept lines"), "lyrics"),
+        Entry(tr("Had kelantangan", "Volume limit"), "playback", "telinga maksimum studio bunyi"), Entry("Mono", "playback", "satu telinga one ear studio bunyi"), Entry(tr("Bunyi latar", "Background sounds"), "playback", "hujan ombak kipas rain waves fan tidur sleep"), Entry("AutoEq", "playback", "equalizer parametric studio bunyi"), Entry(tr("Bunyi ikut peranti", "Sound of each device"), "playback", "equalizer fon kepala kereta"),
+        Entry(tr("Susun Utama", "Arrange Home"), "appearance", "susunan order bahagian semat pinned"), Entry(tr("Radio tanpa lagu disukai", "Radio without liked songs"), "playback"),
+        Entry(tr("Butang dalam notifikasi", "Buttons in the notification"), "widgets"), Entry(tr("Pautan dari app lain", "Links from other apps"), "widgets", "kongsi share barisan queue"), Entry(tr("Penyelamat skrin", "Screen saver"), "widgets", "jam clock cas charge dream"), Entry("Tasker", "widgets", "automasi automation macrodroid"), Entry("Android Auto", "widgets", "kereta car"), Entry(tr("Notifikasi muat turun siap", "Downloads finished notification"), "widgets"),
+        Entry(tr("Sebut nama lagu", "Say the song's name"), "drive", "suara voice tts"), Entry(tr("Bacakan mesej geng", "Read gang messages aloud"), "drive"), Entry(tr("Buka sendiri di dalam kereta", "Open by itself in the car"), "drive", "bluetooth automatik"), Entry(tr("Pemasa fokus", "Focus timer"), "desk", "pomodoro 25 5"), Entry(tr("Jam flip", "Flip clock"), "desk"),
+        Entry(tr("Profil tetapan", "Settings profiles"), "general", "rumah kereta malam home car night"), Entry(tr("Baru ditukar", "Recently changed"), "general", "batal undo"), Entry(tr("Mod kanak-kanak", "Kids mode"), "general", "anak children"), Entry(tr("Arahan suara", "Voice commands"), "general", "cakap speak mikrofon"), Entry(tr("Kongsi rupa dengan kod QR", "Share this look as a QR code"), "appearance"), Entry(tr("Semakan app", "App check"), "about", "sambungan kebenaran masalah problem permission"), Entry(tr("Panduan ciri baharu", "Guide to what's new"), "about"),
         Entry("Dynamic Island", "island"), Entry(tr("Mod memandu", "Driving mode"), "drive", "maps kereta"), Entry("Widget", "widgets"), Entry(tr("Mod meja", "Desk mode"), "desk", "jam clock"),
         Entry(tr("Jimat data", "Data saver"), "data"), Entry(tr("Muat turun", "Downloads"), "data", "wifi offline"), Entry(tr("Cache lagu", "Song cache"), "data", "storan storage"), Entry(tr("Sandaran", "Backup"), "data", "pulih restore export import"), Entry(tr("Set semula tetapan", "Reset settings"), "data"), Entry(tr("Tetapan hari sebelumnya", "Settings of an earlier day"), "data", "batal undo semalam yesterday"),
         Entry(tr("Muzik terhenti sendiri", "Music stops by itself"), "background", "latar background autostart automula hyperos bateri"), Entry(tr("Versi ujian awal", "Early test versions"), "about", "beta"),
@@ -104,7 +112,7 @@ object SettingsIndex {
 @Composable
 fun SettingsSearch(query: String, set: (String) -> Unit) {
     val c = M.c
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(46.dp).clip(Capsule()).background(c.card).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(46.dp).pane(Capsule()).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_search), null, tint = c.text3, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(tr("Cari tetapan", "Search settings"), style = M.t.body, color = c.text3)
@@ -143,7 +151,7 @@ fun BlockedScreen() {
         if (lib.blocked.isNotEmpty()) {
             item { SLabel(tr("Lagu", "Songs")) }
             items(lib.blocked, key = { "s-${it.id}" }) { s -> Row(rowMotion().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Artwork(s.thumbnail, Modifier.size(46.dp), com.kyant.shapes.RoundedRectangle(8.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+                Artwork(s.thumbnail, Modifier.size(46.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text(s.title, style = M.t.body, color = c.text, maxLines = 1); Text(s.artistText, style = M.t.subhead, color = c.text2, maxLines = 1) }
                 Text(tr("Benarkan", "Allow"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.accent, modifier = Modifier.pressable({ Haptic.tap(); Library.unblock(s) }))
             } }
@@ -223,34 +231,24 @@ fun resetSettings() = Overlay.confirm(tr("Set semula tetapan?", "Reset settings?
     Haptic.thump(); Overlay.toast(tr("Tetapan ditetapkan semula", "Settings reset"), R.drawable.ic_check)
 }
 
-/** Parts of Home, each with a switch. */
-fun homePartsSheet() = Overlay.sheet { _ ->
-    val hidden = Fx.homeHidden.flow.collectAsState().value.split(',').filter { it.isNotBlank() }.toSet()
-    SheetTitle(tr("Bahagian Utama", "Parts of Home"), tr("Sentuh untuk tunjuk atau sorok", "Tap to show or hide"))
-    com.mouara.music.ui.screens.homeParts.forEach { (k, name) ->
-        val on = k !in hidden
-        MenuItem(name, if (on) R.drawable.ic_check else null, tint = M.c.accent) { Haptic.tick(); Fx.homeHidden.value = (if (on) hidden + k else hidden - k).joinToString(",") }
-    }
-    Spacer(Modifier.height(6.dp))
-}
-
 /** Shown once after an update, and from About. */
 fun newsSheet() = Overlay.sheet { dismiss ->
     val inside = com.mouara.music.account.Account.state.value != com.mouara.music.account.Account.State.SignedOut
-    SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("Rupa asal kekal.", "The original look stays."))
+    SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("Rupa baharu. Semua ciri lama masih ada.", "A new look. Everything from before is still here."))
     listOf(
-        Triple(R.drawable.ic_sunrise, tr("Penggera dengan lagu", "Wake up with songs"), tr("Bunyi naik perlahan. Dalam menu pemasa tidur", "They rise slowly. In the sleep timer's menu")),
-        Triple(R.drawable.ic_list_music, tr("Barisan lebih pintar", "A smarter queue"), tr("Cari, kunci, simpan dengan nama, dan kembali ke barisan sebelum ini", "Search it, lock it, keep it under a name, and go back to the one before")),
-        Triple(R.drawable.ic_party_popper, tr("Dengar bersama", "Listening together"), tr("Kuiz teka lagu, DJ bergilir, undi lagu, mod parti dan bilik menunggu", "Song quiz, DJs in turn, votes, party mode and a waiting room")),
-        Triple(R.drawable.ic_message_circle, "Chat", tr("Undian, stiker, status, lagu hari ini, cari, dan balas dari notifikasi", "Polls, stickers, statuses, a song of the day, search, and replies from the notification")),
-        Triple(R.drawable.ic_smartphone, tr("Semua telefon kau", "All your phones"), tr("Sambung lagu dari telefon lain, dan pulih playlist dari Tong sampah", "Continue from another phone, and get playlists back from the Bin")),
-        Triple(R.drawable.ic_shield, tr("Mod selamat", "Safe mode"), tr("Jika Mouara ranap semasa dibuka, kau masih boleh masuk dan kemas kini", "If Mouara ever crashes while opening, you can still get in and update")),
+        Triple(R.drawable.ic_droplet, tr("Kaca cecair", "Liquid glass"), tr("Gelap sepenuhnya, dengan cahaya daripada cover lagu di belakang kaca", "Dark throughout, with the light of the cover behind the glass")),
+        Triple(R.drawable.ic_disc_3, tr("Cakera pemain", "The player's disc"), tr("Seret cakera ke tepi untuk tukar lagu, tarik ke bawah untuk tutup", "Turn the disc sideways to change songs, pull it down to close")),
+        Triple(R.drawable.ic_app_window, tr("Ikon baharu", "New icons"), tr("Titisan kaca dengan bar bunyi, enam warna. Pilih di Tetapan > Rupa", "A drop of glass with bars of sound, in six colours. Settings > Appearance")),
+        Triple(R.drawable.ic_search, tr("Carian yang mengembang", "Search that grows"), tr("Butang cari dalam bar bawah menjadi kotak carian", "The search button in the bar turns into the search field")),
+        Triple(R.drawable.ic_mic_vocal, tr("Halaman artis", "Artist pages"), tr("Sentuh gambar untuk besarkan, skrol untuk lihat ia cair", "Tap the picture to open it, scroll and watch it melt")),
+        Triple(R.drawable.ic_sliders_horizontal, tr("Ikut mata kau", "To your eyes"), tr("Tetapan > Rupa: kaca jernih atau berkabus, dan kekuatan cahaya", "Settings > Appearance: clear or frosted glass, and how bright the light is")),
     ).forEach { (icon, a, b) -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(M.c.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = M.c.accent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(a, style = M.t.headline, color = M.c.text); Text(b, style = M.t.subhead, color = M.c.text2) }
     } }
     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentButton(tr("Okey", "OK"), null, { dismiss() }, Modifier.weight(1f), filled = inside)
+        AccentButton(tr("Okey", "OK"), null, { dismiss() }, Modifier.weight(1f), filled = false)
+        if (inside) AccentButton(tr("Lihat semua", "See everything"), null, { dismiss(); Nav.playerOpen = false; Nav.push(Route.Guide) }, Modifier.weight(1f))
         if (!inside) AccentButton(tr("Log masuk", "Sign in"), null, { dismiss(); Nav.playerOpen = false; Nav.push(Route.SignIn) }, Modifier.weight(1f))
     }
 }

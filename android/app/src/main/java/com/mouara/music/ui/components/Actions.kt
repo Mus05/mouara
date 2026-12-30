@@ -135,7 +135,10 @@ object Actions {
             MenuItem(tr("Hantar ke geng", "Send to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendSheet(listOf(song)) }
             val later = Library.data.collectAsState().value.later.any { it.id == song.id }
             MenuItem(if (later) tr("Buang dari Dengar kemudian", "Remove from Listen later") else tr("Dengar kemudian", "Listen later"), if (later) R.drawable.ic_check else R.drawable.ic_list_clock) { dismiss(); if (later) Library.notLater(song.id) else { Library.later(listOf(song)); Overlay.toast(tr("Ditambah ke Dengar kemudian", "Added to Listen later"), R.drawable.ic_list_clock) } }
+            val note = Library.data.collectAsState().value.notes[song.id]
+            MenuItem(tr("Bintang, tag dan nota", "Stars, tags and note"), if (note == null) R.drawable.ic_star else R.drawable.io_star, value = note?.let { n -> listOfNotNull(n.stars.takeIf { it > 0 }?.let { "$it" }, n.tags.firstOrNull()?.let { "#$it" }).joinToString(" ").take(16) }) { dismiss(); com.mouara.music.ui.library.songNoteSheet(song) }
             MenuItem(tr("Pilih beberapa lagu", "Choose several songs"), R.drawable.ic_circle_dot) { dismiss(); Pick.start(song, playlistId?.takeIf { it.startsWith("mp_") }) }
+            MenuItem(tr("Halaman lagu", "Song page"), R.drawable.ic_file_music) { dismiss(); Nav.push(Route.SongPage(song)) }
             MenuItem(tr("Maklumat lagu", "Song details"), R.drawable.ic_info) { dismiss(); com.mouara.music.ui.player.songInfoSheet(song) }
             if (!song.isLocal) {
                 MenuItem(tr("Pergi ke album", "Go to album"), R.drawable.ic_disc_3) { dismiss(); goAlbum(song) }
@@ -147,7 +150,7 @@ object Actions {
             extra?.let { (label, icon, act) -> MenuItem(label, icon, danger = true) { dismiss(); act() } }
             if (playlistId != null && playlistId.startsWith("mp_")) {
                 MenuItem(tr("Buang dari playlist", "Remove from playlist"), R.drawable.ic_trash, danger = true) {
-                    dismiss(); Library.removeFromPlaylist(playlistId, song.id); Overlay.toast(tr("Dibuang dari playlist", "Removed from the playlist"), R.drawable.ic_trash, tr("Batal", "Undo")) { Library.bin().firstOrNull { it.song && it.list.id == playlistId && it.list.songs.firstOrNull()?.id == song.id }?.let(Library::unbin) }
+                    dismiss(); if (com.mouara.music.ui.library.free(playlistId)) { Library.removeFromPlaylist(playlistId, song.id); Overlay.toast(tr("Dibuang dari playlist", "Removed from the playlist"), R.drawable.ic_trash, tr("Batal", "Undo")) { Library.bin().firstOrNull { it.song && it.list.id == playlistId && it.list.songs.firstOrNull()?.id == song.id }?.let(Library::unbin) } }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -184,12 +187,14 @@ object Actions {
         MenuItem(tr("Salin ke playlist saya", "Copy to my playlist"), R.drawable.ic_copy) { dismiss(); Library.createPlaylist(p.title, songs); Overlay.toast(tr("Playlist disalin", "Playlist copied"), R.drawable.ic_check) }
         if (songs.isNotEmpty()) MenuItem(tr("Kongsi senarai lagu", "Share the song list"), R.drawable.ic_scroll_text) { dismiss(); share(songs.mapIndexed { i, s -> "${i + 1}. ${s.title} — ${s.artistText}" }.joinToString("\n", prefix = p.title + "\n\n"), p.title) }
         if (p.local) {
-            if (songs.size > 1) MenuItem(tr("Susun semula lagu", "Rearrange songs"), R.drawable.ic_arrow_up_down) { dismiss(); Nav.push(Route.Rearrange(p.id)) }
-            MenuItem(tr("Buang lagu berulang", "Remove repeated songs"), R.drawable.ic_layers) { dismiss(); val n = Library.dedupePlaylist(p.id); Overlay.toast(if (n == 0) tr("Tiada lagu berulang", "No repeated songs") else tr("$n lagu berulang dibuang", "$n repeated songs removed"), R.drawable.ic_check) }
-            MenuItem(tr("Gabung dengan playlist lain", "Merge with another playlist"), R.drawable.ic_blend) { dismiss(); mergeSheet(p, songs) }
-            MenuItem(tr("Tukar nama", "Rename"), R.drawable.ic_pencil) { dismiss(); Overlay.prompt(tr("Nama playlist", "Playlist name"), "", p.title) { Library.renamePlaylist(p.id, it) } }
+            val self = Library.playlist(p.id)?.rule != null; fun free() = com.mouara.music.ui.library.free(p.id)
+            MenuItem(tr("Lagi untuk playlist ini", "More for this playlist"), R.drawable.ic_sliders_horizontal) { dismiss(); com.mouara.music.ui.library.playlistMoreSheet(p.id) }
+            if (songs.size > 1 && !self) MenuItem(tr("Susun semula lagu", "Rearrange songs"), R.drawable.ic_arrow_up_down) { dismiss(); if (free()) Nav.push(Route.Rearrange(p.id)) }
+            if (!self) MenuItem(tr("Buang lagu berulang", "Remove repeated songs"), R.drawable.ic_layers) { dismiss(); if (!free()) return@MenuItem; val n = Library.dedupePlaylist(p.id); Overlay.toast(if (n == 0) tr("Tiada lagu berulang", "No repeated songs") else tr("$n lagu berulang dibuang", "$n repeated songs removed"), R.drawable.ic_check) }
+            if (!self) MenuItem(tr("Gabung dengan playlist lain", "Merge with another playlist"), R.drawable.ic_blend) { dismiss(); if (free()) mergeSheet(p, songs) }
+            MenuItem(tr("Tukar nama", "Rename"), R.drawable.ic_pencil) { dismiss(); if (free()) Overlay.prompt(tr("Nama playlist", "Playlist name"), "", p.title) { Library.renamePlaylist(p.id, it) } }
             MenuItem(tr("Padam playlist", "Delete playlist"), R.drawable.ic_trash, danger = true) {
-                dismiss(); Overlay.confirm(tr("Padam playlist?", "Delete playlist?"), p.title + tr(". Boleh dipulih dari Tong sampah dalam Pustaka selama 30 hari.", ". It can be restored from the Bin in the Library for 30 days."), tr("Padam", "Delete")) { Library.deletePlaylist(p.id); Nav.pop() }
+                dismiss(); if (free()) Overlay.confirm(tr("Padam playlist?", "Delete playlist?"), p.title + tr(". Boleh dipulih dari Tong sampah dalam Pustaka selama 30 hari.", ". It can be restored from the Bin in the Library for 30 days."), tr("Padam", "Delete")) { Library.deletePlaylist(p.id); if (Nav.current == Route.LocalPlaylistPage(p.id)) Nav.pop() }
             }
         } else MenuItem(tr("Kongsi", "Share"), R.drawable.ic_share) { dismiss(); share("${p.title}\nhttps://music.youtube.com/playlist?list=${p.id}") }
         if (!p.local) MenuItem(tr("Tulis ke tag NFC", "Write to NFC tag"), R.drawable.ic_nfc) { dismiss(); writeNfc(com.mouara.music.nfc.NfcTags.WriteJob(p.title, p.author ?: "Playlist", com.mouara.music.nfc.NfcTags.playlistLink(p.id))) }
@@ -197,7 +202,7 @@ object Actions {
     }
 
     fun addToPlaylist(songs: List<Song>) = Overlay.sheet { dismiss ->
-        val lists = Library.data.collectAsState().value.playlists
+        val lists = Library.data.collectAsState().value.let { d -> d.playlists.filter { it.rule == null && "playlist:${it.id}" !in d.archived } }
         SheetTitle(tr("Tambah ke playlist", "Add to playlist"), if (songs.size == 1) songs.first().title else "${songs.size} " + tr("lagu", "songs"))
         MenuItem(tr("Playlist baharu…", "New playlist…"), R.drawable.ic_plus, tint = M.c.accent) {
             dismiss()
@@ -206,7 +211,7 @@ object Actions {
             }
         }
         lists.forEach { p ->
-            MenuItem(p.name, null, value = "${p.songs.size}") { dismiss(); Library.addToPlaylist(p.id, songs); Overlay.toast(tr("Ditambah ke ${p.name}", "Added to ${p.name}")) }
+            MenuItem(p.name, if (p.locked) R.drawable.ic_lock else null, value = "${p.songs.size}", tint = M.c.text3) { dismiss(); if (!com.mouara.music.ui.library.free(p.id)) return@MenuItem; Library.addToPlaylist(p.id, songs); Overlay.toast(tr("Ditambah ke ${p.name}", "Added to ${p.name}")) }
         }
         Spacer(Modifier.height(6.dp))
     }

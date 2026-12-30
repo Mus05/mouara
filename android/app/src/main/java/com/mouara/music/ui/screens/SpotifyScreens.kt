@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -187,7 +188,7 @@ fun SpotifyLoginScreen() {
                 // Errors sit inside the page box, where the mini player can't cover them.
                 error?.let { msg ->
                     Column(
-                        Modifier.align(Alignment.Center).padding(20.dp).clip(RoundedRectangle(20.dp)).background(c.card).padding(18.dp),
+                        Modifier.align(Alignment.Center).padding(20.dp).pane(RoundedRectangle(20.dp)).padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(msg, style = M.t.subhead, color = c.danger)
@@ -289,7 +290,7 @@ fun SpotifyScreen() {
                         Modifier.size(54.dp).clip(RoundedRectangle(8.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4A2FBD), Color(0xFF9BB8C9)))),
                         contentAlignment = Alignment.Center,
                     ) { Icon(painterResource(R.drawable.io_heart), null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-                    else Artwork(p.image, Modifier.size(54.dp), RoundedRectangle(8.dp), hdSize = 226)
+                    else Artwork(p.image, Modifier.size(54.dp), RoundedRectangle(15.dp), hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

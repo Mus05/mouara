@@ -1,5 +1,6 @@
 package com.mouara.music.ui.geng
 
+import com.mouara.music.ui.glass.pane
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -175,7 +176,7 @@ fun GengChatScreen(place: Place, title: String) {
         // A long way up to where the new ones begin.
         AnimatedVisibility(toNew && waiting > 12 && oldest < waiting, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp), enter = fadeIn(), exit = fadeOut()) {
             Row(Modifier.clip(Capsule()).background(c.accent).pressable({ toNew = false; Haptic.tap(); if (count < waiting + 20) count = (waiting + 60).coerceAtMost(900); scope.launch { list.animateScrollToItem(waiting.coerceAtMost(new.size)) } }).padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_arrow_up), null, tint = c.onAccent, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(7.dp)); Text(tr("$waiting mesej baharu", "$waiting new messages"), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = c.onAccent)
+                Icon(painterResource(R.drawable.ic_arrow_up), null, tint = c.onAccent, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(7.dp)); Text(tr("$waiting mesej baharu", "$waiting new messages"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.onAccent)
             }
         }
         if (!mayWrite) Text(tr("Hanya admin boleh menulis di sini", "Only admins may write here"), style = M.t.footnote, color = c.text2, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = below + 14.dp).restOnChrome())
@@ -189,7 +190,7 @@ fun GengChatScreen(place: Place, title: String) {
 }
 
 @Composable
-private fun NewLine() { val c = M.c; Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).height(1.dp).background(c.accent.copy(alpha = 0.6f))); Text(tr("Baharu", "New"), style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.padding(start = 10.dp)) } }
+private fun NewLine() { val c = M.c; Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f).height(1.dp).background(c.accent.copy(alpha = 0.6f))); Text(tr("Baharu", "New"), style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, modifier = Modifier.padding(start = 10.dp)) } }
 
 private fun sameDay(a: Long, b: Long): Boolean { val f = SimpleDateFormat("yyyyMMdd", Locale.US); return f.format(Date(a)) == f.format(Date(b)) }
 
@@ -219,7 +220,7 @@ private fun Message(room: Room, s: Said, first: Boolean, who: Map<String, Friend
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (first) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = tone(f?.person?.tone ?: 7).first, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(name, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = tone(f?.person?.tone ?: 7).first, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(8.dp)); Text(clockOf(m.at), style = M.t.caption, color = c.text3)
                 }
                 val scale = ChatPrefs.textSize.now() / 100f
@@ -242,7 +243,7 @@ private fun Message(room: Room, s: Said, first: Boolean, who: Map<String, Friend
                     shown.entries.sortedByDescending { it.value.size }.forEach { (e, by) ->
                         val mine = me in by
                         Row(Modifier.clip(Capsule()).background(if (mine) c.accent.copy(alpha = 0.18f) else c.chip).then(if (mine) Modifier.border(1.dp, c.accent.copy(alpha = 0.6f), Capsule()) else Modifier).pressable({ Haptic.tick(); attempt { room.react(s.key, e, !mine) } }).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(e, fontSize = 14.sp); Spacer(Modifier.width(5.dp)); Text("${by.size}", style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = if (mine) c.accent else c.text2)
+                            Text(e, fontSize = 14.sp); Spacer(Modifier.width(5.dp)); Text("${by.size}", style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = if (mine) c.accent else c.text2)
                         }
                     }
                 }
@@ -256,7 +257,7 @@ private fun gist(m: Msg) = m.text.ifEmpty { when { m.card != null -> "♪ " + m.
 /** Names that are called stand out, and links too. */
 private fun dressed(text: String, names: List<String>, accent: Color, edited: String?, faint: Color): AnnotatedString = buildAnnotatedString {
     append(text)
-    names.filter { it.isNotBlank() }.forEach { n -> Regex("@" + Regex.escape(n) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).findAll(text).forEach { addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold, background = accent.copy(alpha = 0.14f)), it.range.first, it.range.last + 1) } }
+    names.filter { it.isNotBlank() }.forEach { n -> Regex("@" + Regex.escape(n) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).findAll(text).forEach { addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold, background = accent.copy(alpha = 0.14f)), it.range.first, it.range.last + 1) } }
     Regex("https?://\\S+").findAll(text).forEach { m -> addLink(androidx.compose.ui.text.LinkAnnotation.Url(m.value, androidx.compose.ui.text.TextLinkStyles(SpanStyle(color = accent))), m.range.first, m.range.last + 1) }
     if (edited != null) { val at = length; append(edited); addStyle(SpanStyle(color = faint, fontSize = 11.sp), at, length) }
 }
@@ -275,13 +276,13 @@ private fun PictureOf(room: Room, s: Said) {
 @Composable
 private fun VoiceOf(room: Room, s: Said) {
     val c = M.c; val now by VoicePlayer.key.collectAsState(); val part = VoicePlayer.part.collectAsState(); val on = now == s.key
-    Row(Modifier.padding(top = 6.dp).widthIn(max = 280.dp).fillMaxWidth().clip(RoundedRectangle(22.dp)).background(c.card).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 6.dp).widthIn(max = 280.dp).fillMaxWidth().pane(RoundedRectangle(22.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent).pressable({ VoicePlayer.toggle(s.key, { room.media(s.key) }) { Overlay.toast(tr("Nota suara ini dah dipadam", "This voice note has been cleared")) } }), contentAlignment = Alignment.Center) {
             Icon(painterResource(if (on) R.drawable.io_pause else R.drawable.io_play), if (on) tr("Jeda", "Pause") else tr("Main", "Play"), tint = c.onAccent, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(10.dp)); Wave(s.msg.wave.ifEmpty { "3".repeat(40) }, { if (on) part.value else 0f }, c.accent, c.text3.copy(alpha = 0.55f), Modifier.weight(1f).height(26.dp))
         val speed by VoicePlayer.speed.collectAsState()
-        if (on) Text("${speed}×".replace(".0×", "×"), style = M.t.caption.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.pressable({ Haptic.tick(); VoicePlayer.faster() }).padding(horizontal = 9.dp, vertical = 8.dp))
+        if (on) Text("${speed}×".replace(".0×", "×"), style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent, modifier = Modifier.pressable({ Haptic.tick(); VoicePlayer.faster() }).padding(horizontal = 9.dp, vertical = 8.dp))
         else Text(formatTime(s.msg.ms), style = M.t.caption, color = c.text2, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
@@ -297,7 +298,7 @@ internal fun CardOf(card: Card, modifier: Modifier = Modifier) {
         else -> Unit
     } }
     val current by NowPlaying.song.collectAsState(); val here = i is Song && current?.id == i.id
-    Row(modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth().clip(RoundedRectangle(20.dp)).background(c.card).pressable({ open() }, { if (i is Song) Actions.songMenu(i) }).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).pressable({ open() }, { if (i is Song) Actions.songMenu(i) }).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
         ItemArt(if (i is Playlist) i.copy(local = false) else i, Modifier.size(56.dp), if (i is Artist) CircleShape else RoundedRectangle(13.dp), 226); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(i.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (here) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -361,7 +362,7 @@ private fun Composer(room: Room, others: List<Friend>, answering: Said?, editing
                 hits.forEach { f -> Row(Modifier.clip(Capsule()).pressable({ text = text.substringBeforeLast('@') + "@${f.person.name} " }).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(f.person, 28.dp); Spacer(Modifier.width(7.dp)); Text(f.person.name, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text) } }
             }
         }
-        Column(Modifier.fillMaxWidth().glass(RoundedRectangle(26.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.66f) else Color.White.copy(0.70f), blur = 20.dp)) {
+        Column(Modifier.fillMaxWidth().glass(RoundedRectangle(26.dp), tint = Color(0xFF0B0D13).copy(0.5f), blur = 11.dp)) {
             val about = editing ?: answering
             AnimatedVisibility(about != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

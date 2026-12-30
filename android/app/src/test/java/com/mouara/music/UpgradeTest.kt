@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-/** Installed over 2.2.3, 3.0 or 3.1: the original look comes back, and nothing of the user's is lost. */
+/** Installed over any older version: 5.0 starts with its own player once, and nothing of the user's is lost. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 class UpgradeTest {
@@ -34,15 +34,17 @@ class UpgradeTest {
     @Test fun fromThreeOne() {
         from("look_version" to 4, "accent" to "pearl", "app_icon" to "Drop", "player_style" to "card", "theme" to "dark", "language" to "ms")
         assertEquals("artwork", Prefs.accent.value); assertEquals("Default", Prefs.appIcon.value)
-        assertEquals("card chosen in 3.1 stays", "card", Prefs.playerStyle.value)
+        assertEquals("5.0 starts with the disc", "disc", Prefs.playerStyle.value)
         assertEquals("dark", Prefs.theme.value); assertEquals("ms", Prefs.language.value)
-        assertEquals(R.drawable.icon_fg_drop, IconSwitcher.current().fg); assertEquals(R.drawable.icon_bg_mouara, IconSwitcher.current().bg)
+        assertEquals(R.drawable.icon5_default_fg, IconSwitcher.current().fg); assertEquals(R.drawable.icon5_default_bg, IconSwitcher.current().bg)
     }
 
     @Test fun fromThreeOhAndFromTheOriginal() {
-        from("look_version" to 3, "player_style" to "card"); assertEquals("immersive", Prefs.playerStyle.value)
+        from("look_version" to 3, "player_style" to "card"); assertEquals("disc", Prefs.playerStyle.value)
         from("player_style" to "card", "accent" to "ocean", "app_icon" to "Ocean")
-        assertEquals("card", Prefs.playerStyle.value); assertEquals("ocean", Prefs.accent.value); assertEquals("Ocean", Prefs.appIcon.value)
+        assertEquals("disc", Prefs.playerStyle.value); assertEquals("ocean", Prefs.accent.value); assertEquals("Ocean", Prefs.appIcon.value)
+        // Chosen again in 5.0 it stays, also after the next start.
+        Prefs.playerStyle.value = "card"; Prefs.init(ctx); assertEquals("card", Prefs.playerStyle.value)
     }
 
     /** Android remembers which entry was switched on, also across an update. Whichever it was must still open Mouara. */

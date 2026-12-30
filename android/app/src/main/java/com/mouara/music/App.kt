@@ -45,9 +45,12 @@ class App : Application(), ImageLoaderFactory {
         com.mouara.music.core.Phone.watch(this)
         // What Android was told is lost when the app is stopped by force.
         if (com.mouara.music.playback.Alarms.pref.value.isNotEmpty()) runCatching { com.mouara.music.playback.Alarms.schedule(this) }
+        runCatching { com.mouara.music.data.Covers.init(this) }.onFailure { CrashLog.note("covers", it) }
+        com.mouara.music.core.Changes.start()
+        if (com.mouara.music.core.Opt.releaseNotes.value) runCatching { com.mouara.music.data.Releases.schedule(this) }
         Quality.appContext = this
         if (!Safe.off(Safe.Part.Video)) com.mouara.music.ui.player.HdWeb.install()
-        LyricsRepo.cacheDir = cacheDir
+        LyricsRepo.cacheDir = cacheDir; LyricsRepo.filesDir = filesDir
         Streams.store = Prefs.keyValue
         Streams.log = { tag, msg -> if (BuildConfig.DEBUG) android.util.Log.d("Mouara/$tag", msg) }
     }

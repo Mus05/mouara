@@ -34,8 +34,18 @@ data class LocalPlaylist(
     val sourceRef: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    // 4.2
+    /** What the listener wrote about it. */
+    val about: String = "",
+    /** Nobody changes it by accident. */
+    val locked: Boolean = false,
+    /** Fills itself; [songs] is then what the rule last gave on this phone. */
+    val rule: SmartRule? = null,
+    /** Artists whose liked songs come in by themselves. */
+    val grow: List<String> = emptyList(),
 ) {
-    val cover: String? get() = songs.firstOrNull { it.thumbnail != null }?.thumbnail
+    /** A picture chosen from the gallery, or the first cover there is. */
+    val cover: String? get() = Covers.of(id) ?: songs.firstOrNull { it.thumbnail != null }?.thumbnail
     fun asPlaylist() = Playlist(id = id, title = name, author = "Mouara", thumbnail = cover, countLabel = "${songs.size} songs", local = true)
 }
 
@@ -63,6 +73,8 @@ data class SongTweak(
     val speed: Float = 0f, val pitch: Float = 0f,
     /** Louder or quieter than the others, in percent of the volume. */
     val gain: Int = 0,
+    /** Lyrics of this song: this much later (ms), and always from this source. */
+    val words: Int = 0, val source: String = "",
 ) { val plain: Boolean get() = this == SongTweak() }
 
 /** A queue and the place in it. */
@@ -109,6 +121,17 @@ data class LibraryData(
     val queues: List<QueueShot> = emptyList(),
     /** Sessions of listening together this phone was in, newest first. */
     val sessions: List<com.mouara.music.geng.JamLog> = emptyList(),
+    // 4.2
+    /** Song id → stars, tags and a note. */
+    val notes: Map<String, SongNote> = emptyMap(),
+    /** Key of a playlist ("playlist:…") → the folder it lies in. */
+    val folders: Map<String, String> = emptyMap(),
+    /** Keys of playlists put away, out of the ordinary list. */
+    val archived: List<String> = emptyList(),
+    val lines: List<KeptLine> = emptyList(),
+    /** Only on this phone: playlists as they were before their last change, and when a song was heard for the first time. */
+    val before: List<LocalPlaylist> = emptyList(),
+    val first: Map<String, Long> = emptyMap(),
 )
 
 /** Everything the user keeps on the device. One JSON file, saved a moment after each change. */
@@ -186,7 +209,7 @@ object Library {
     fun setLiked(song: Song, liked: Boolean) = change { d ->
         if (liked) {
             if (d.likedAt.containsKey(song.id)) d
-            else d.copy(liked = listOf(song) + d.liked, likedAt = d.likedAt + (song.id to System.currentTimeMillis()))
+            else grown(d.copy(liked = listOf(song) + d.liked, likedAt = d.likedAt + (song.id to System.currentTimeMillis())), listOf(song))
         } else d.copy(liked = d.liked.filterNot { it.id == song.id }, likedAt = d.likedAt - song.id)
     }
 
@@ -195,8 +218,14 @@ object Library {
         val have = d.likedAt.keys
         val add = remote.filter { it.id !in have }
         val now = System.currentTimeMillis()
-        d.copy(liked = d.liked + add, likedAt = d.likedAt + add.mapIndexed { i, s -> s.id to now - i })
+        grown(d.copy(liked = d.liked + add, likedAt = d.likedAt + add.mapIndexed { i, s -> s.id to now - i }), add)
     }
+
+    /** Playlists that take in what is liked of some artists. */
+    private fun grown(d: LibraryData, songs: List<Song>): LibraryData = if (songs.isEmpty() || d.playlists.none { it.grow.isNotEmpty() && !it.locked }) d else d.copy(playlists = d.playlists.map { p ->
+        val new = if (p.grow.isEmpty() || p.locked) emptyList() else songs.filter { s -> s.artists.any { a -> p.grow.any { it.equals(a.name, true) } } && p.songs.none { it.id == s.id } }
+        if (new.isEmpty()) p else p.copy(songs = p.songs + new, updatedAt = System.currentTimeMillis())
+    })
 
     // ---------------------------------------------------------------- saved items
     fun isAlbumSaved(id: String) = data.value.albums.any { it.browseId == id }
@@ -226,7 +255,8 @@ object Library {
 
     fun upsertImported(name: String, songs: List<Song>, source: String, ref: String) = change { d ->
         val existing = d.playlists.firstOrNull { it.source == source && it.sourceRef == ref && ref.isNotBlank() }
-        if (existing != null) d.copy(playlists = d.playlists.map {
+        if (existing?.locked == true) d
+        else if (existing != null) d.copy(playlists = d.playlists.map {
             if (it.id == existing.id) it.copy(name = name, songs = songs.distinctBy { s -> s.id }, updatedAt = System.currentTimeMillis()) else it
         })
         else d.copy(playlists = listOf(LocalPlaylist(name = name, songs = songs.distinctBy { it.id }, source = source, sourceRef = ref)) + d.playlists)
@@ -234,16 +264,28 @@ object Library {
 
     fun playlist(id: String) = data.value.playlists.firstOrNull { it.id == id }
 
-    fun addToPlaylist(id: String, songs: List<Song>) = change { d ->
-        d.copy(playlists = d.playlists.map { p ->
-            if (p.id == id) p.copy(songs = (p.songs + songs).distinctBy { it.id }, updatedAt = System.currentTimeMillis()) else p
-        })
+    fun isLocked(id: String) = playlist(id)?.locked == true
+
+    /** One playlist changed. What it was stays for [undoList]; a locked one is left alone. */
+    private fun edit(d: LibraryData, id: String, f: (LocalPlaylist) -> LocalPlaylist): LibraryData {
+        val p = d.playlists.firstOrNull { it.id == id } ?: return d
+        if (p.locked) return d
+        val n = f(p); if (n == p) return d
+        return d.copy(playlists = d.playlists.map { if (it.id == id) n.copy(updatedAt = System.currentTimeMillis()) else it }, before = (listOf(p) + d.before.filterNot { it.id == id }).take(10))
     }
+    fun editPlaylist(id: String, f: (LocalPlaylist) -> LocalPlaylist) = change { edit(it, id, f) }
+    fun lockPlaylist(id: String, on: Boolean) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(locked = on) else it }) }
+
+    fun canUndoList(id: String) = data.value.let { d -> d.before.any { it.id == id } && d.playlists.any { it.id == id && !it.locked } }
+    /** Back to what it was before the last change. Once more: back to the change. */
+    fun undoList(id: String) = change { d -> d.before.firstOrNull { it.id == id }?.let { was -> edit(d, id) { was } } ?: d }
+
+    fun addToPlaylist(id: String, songs: List<Song>) = change { d -> edit(d, id) { p -> p.copy(songs = (p.songs + songs).distinctBy { it.id }) } }
 
     fun removeFromPlaylist(id: String, songId: String) = change { d ->
         val p = d.playlists.firstOrNull { it.id == id }; val i = p?.songs?.indexOfFirst { it.id == songId } ?: -1
-        if (p == null || i < 0) d
-        else d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.id == songId }) else it }, trash = thrown(d, Trashed(System.currentTimeMillis(), p.copy(songs = listOf(p.songs[i])), true, i)))
+        if (p == null || i < 0 || p.locked) d
+        else edit(d, id) { it.copy(songs = it.songs.filterNot { s -> s.id == songId }) }.copy(trash = thrown(d, Trashed(System.currentTimeMillis(), p.copy(songs = listOf(p.songs[i])), true, i)))
     }
 
     // ---------------------------------------------------------------- the bin
@@ -264,10 +306,7 @@ object Library {
     }
 
     fun movePlaylistSong(id: String, from: Int, to: Int) = change { d ->
-        d.copy(playlists = d.playlists.map { p ->
-            if (p.id != id || from !in p.songs.indices || to !in p.songs.indices) p
-            else p.copy(songs = p.songs.toMutableList().apply { add(to, removeAt(from)) })
-        })
+        edit(d, id) { p -> if (from !in p.songs.indices || to !in p.songs.indices) p else p.copy(songs = p.songs.toMutableList().apply { add(to, removeAt(from)) }) }
     }
 
     /** Removes songs that are in it twice, also as another upload of the same title. Returns how many went. */
@@ -275,12 +314,13 @@ object Library {
         val p = playlist(id) ?: return 0
         val once = p.songs.distinctBy { (it.title.lowercase().substringBefore(" (").trim() to it.artists.firstOrNull()?.name?.lowercase()) }
         val gone = p.songs.size - once.size
-        if (gone > 0) change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(songs = once, updatedAt = System.currentTimeMillis()) else it }) }
+        if (p.locked) return 0
+        if (gone > 0) change { d -> edit(d, id) { it.copy(songs = once) } }
         return gone
     }
 
-    fun renamePlaylist(id: String, name: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(name = name) else it }) }
-    fun deletePlaylist(id: String) = change { d -> val p = d.playlists.firstOrNull { it.id == id }; if (p == null) d else d.copy(playlists = d.playlists - p, trash = if (p.songs.isEmpty()) d.trash else thrown(d, Trashed(System.currentTimeMillis(), p))) }
+    fun renamePlaylist(id: String, name: String) = change { d -> edit(d, id) { it.copy(name = name) } }
+    fun deletePlaylist(id: String) = change { d -> val p = d.playlists.firstOrNull { it.id == id }; if (p == null || p.locked) d else d.copy(playlists = d.playlists - p, trash = if (p.songs.isEmpty()) d.trash else thrown(d, Trashed(System.currentTimeMillis(), p))) }
 
     // ---------------------------------------------------------------- 4.1: one song's own ways, later, queues
     fun tweak(id: String): SongTweak = data.value.tweaks[id] ?: SongTweak()
@@ -296,6 +336,47 @@ object Library {
     fun keepSession(l: com.mouara.music.geng.JamLog) = change { d -> d.copy(sessions = (listOf(l) + d.sessions).take(30)) }
     fun dropSession(l: com.mouara.music.geng.JamLog) = change { d -> d.copy(sessions = d.sessions - l) }
     fun dropQueue(q: QueueShot) = change { d -> d.copy(queues = d.queues - q) }
+
+    // ---------------------------------------------------------------- 4.2: stars, tags, notes, folders, lists that fill themselves
+    fun note(id: String): SongNote? = data.value.notes[id]
+    fun note(s: Song, f: (SongNote) -> SongNote) = change { d -> val n = f(d.notes[s.id] ?: SongNote(s)).copy(at = System.currentTimeMillis()); d.copy(notes = if (n.empty) d.notes - s.id else d.notes + (s.id to n)) }
+    fun tag(songs: List<Song>, tag: String, on: Boolean = true) = change { d ->
+        val t = tag.trim().removePrefix("#").trim().take(30); val now = System.currentTimeMillis(); val m = LinkedHashMap(d.notes)
+        if (t.isNotEmpty()) songs.forEach { s -> val n = m[s.id] ?: SongNote(s); val rest = n.tags.filterNot { it.equals(t, true) }; val x = n.copy(tags = if (on) rest + t else rest, at = now); if (x.empty) m.remove(s.id) else m[s.id] = x }
+        d.copy(notes = m)
+    }
+    /** Every tag with its songs, the largest first. */
+    fun tags(d: LibraryData = data.value): List<Pair<String, List<Song>>> {
+        val m = LinkedHashMap<String, Pair<String, MutableList<Song>>>()
+        d.notes.values.sortedByDescending { it.at }.forEach { n -> n.tags.forEach { t -> m.getOrPut(t.lowercase()) { t to ArrayList() }.second += n.song } }
+        return m.values.map { it.first to it.second.toList() }.sortedByDescending { it.second.size }
+    }
+    fun renameTag(old: String, new: String?) = change { d -> val t = new?.trim()?.removePrefix("#")?.trim()?.take(30); d.copy(notes = d.notes.mapValues { (_, n) -> if (n.tags.none { it.equals(old, true) }) n else n.copy(tags = n.tags.mapNotNull { if (it.equals(old, true)) t?.ifEmpty { null } else it }.distinctBy { it.lowercase() }, at = System.currentTimeMillis()) }.filterValues { !it.empty }) }
+
+    fun folder(key: String): String? = data.value.folders[key]
+    fun putInFolder(key: String, folder: String?) = change { d -> val f = folder?.trim()?.take(40).orEmpty(); d.copy(folders = if (f.isEmpty()) d.folders - key else d.folders + (key to f)) }
+    fun renameFolder(old: String, new: String?) = change { d -> d.copy(folders = if (new.isNullOrBlank()) d.folders.filterValues { it != old } else d.folders.mapValues { if (it.value == old) new.trim().take(40) else it.value }) }
+    fun toggleArchive(key: String) = change { d -> d.copy(archived = if (key in d.archived) d.archived - key else listOf(key) + d.archived, pins = d.pins - key) }
+
+    fun keepLine(l: KeptLine) = change { d -> if (d.lines.any { it.key == l.key }) d else d.copy(lines = (listOf(l) + d.lines).take(500)) }
+    fun dropLine(l: KeptLine) = change { d -> d.copy(lines = d.lines.filterNot { it.key == l.key }) }
+
+    /** Lists with a rule get their songs anew: [id], or all of them. */
+    fun refill(id: String? = null) {
+        if (data.value.playlists.none { it.rule != null && (id == null || it.id == id) }) return
+        val d = data.value; val new = HashMap<String, List<Song>>()
+        d.playlists.forEach { p -> if (p.rule != null && (id == null || p.id == id)) { val l = Rules.songs(p.rule, d); if (l.map { it.id } != p.songs.map { it.id }) new[p.id] = l } }
+        if (new.isNotEmpty()) change { x -> x.copy(playlists = x.playlists.map { p -> new[p.id]?.let { p.copy(songs = it) } ?: p }) }
+    }
+    fun setRule(id: String, r: SmartRule) { change { d -> d.copy(playlists = d.playlists.map { if (it.id == id && !it.locked) it.copy(rule = r, updatedAt = System.currentTimeMillis()) else it }) }; refill(id) }
+    fun createSmart(name: String, r: SmartRule): LocalPlaylist { val p = createPlaylist(name); setRule(p.id, r); return p }
+
+    /** When each song was first heard. Phones that come from an older Mouara begin with what their history still knows. */
+    fun firsts(d: LibraryData = data.value): Map<String, Long> {
+        if (d.first.isNotEmpty() || d.history.isEmpty()) return d.first
+        val m = LinkedHashMap<String, Long>(); d.history.asReversed().forEach { m.putIfAbsent(it.song.id, it.at) }
+        return m
+    }
 
     // ---------------------------------------------------------------- history & stats
     private val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
@@ -317,13 +398,16 @@ object Library {
                 firstAt = if (st.firstAt == 0L) System.currentTimeMillis() else st.firstAt,
             )
             if (!Prefs.keepHistory.value) d.copy(stats = stats)
-            else d.copy(history = (listOf(PlayEvent(song, System.currentTimeMillis(), ms)) + d.history).take(3000), stats = stats)
+            else {
+                val now = System.currentTimeMillis(); val f = firsts(d)
+                d.copy(history = (listOf(PlayEvent(song, now, ms)) + d.history).take(3000), stats = stats, first = if (song.id in f) f else (f + (song.id to now)).let { m -> if (m.size > 6000) m.entries.drop(m.size - 5000).associate { it.key to it.value } else m })
+            }
         }
     }
 
     fun recentSongs(limit: Int = 50): List<Song> = data.value.history.asSequence().map { it.song }.distinctBy { it.id }.take(limit).toList()
-    fun removeHistory(e: PlayEvent) = change { d -> d.copy(history = d.history.filterNot { it.at == e.at && it.song.id == e.song.id }) }
-    fun clearHistory() = change { it.copy(history = emptyList()) }
+    fun removeHistory(e: PlayEvent) = change { d -> val l = d.history.filterNot { it.at == e.at && it.song.id == e.song.id }; d.copy(history = l, first = if (l.none { it.song.id == e.song.id }) d.first - e.song.id else d.first) }
+    fun clearHistory() = change { it.copy(history = emptyList(), first = emptyMap()) }
 
     // ---------------------------------------------------------------- searches
     fun addSearch(q: String) {

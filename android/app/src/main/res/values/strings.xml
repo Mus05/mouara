@@ -16,4 +16,17 @@
     <string name="widget_next">Next</string>
     <string name="tile_identify">Identify a song</string>
     <string name="tile_play">Mouara: play and pause</string>
+    <string name="widget_small">Small</string>
+    <string name="widget_small_info_desc">Cover, play and next in two squares</string>
+    <string name="widget_upnext">Up next</string>
+    <string name="widget_next_info_desc">The next three songs in the queue</string>
+    <string name="widget_lists">Playlists</string>
+    <string name="widget_lists_info_desc">Your pinned playlists, one tap to play</string>
+    <string name="widget_week">This week</string>
+    <string name="widget_week_info_desc">How long you listened in the last seven days</string>
+    <string name="widget_friends">Friends</string>
+    <string name="widget_friends_info_desc">What your gang is listening to</string>
+    <string name="tile_like">Like this song</string>
+    <string name="tile_sleep">Sleep timer</string>
+    <string name="dream">Mouara clock</string>
 </resources>

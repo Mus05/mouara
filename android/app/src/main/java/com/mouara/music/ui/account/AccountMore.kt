@@ -144,7 +144,7 @@ internal fun insideSheet(name: String, old: LibraryData) = Overlay.sheet { dismi
     Text(if (gone == 0 && lists.isEmpty()) tr("Semua lagu dan playlist di sini masih ada dalam pustaka kau.", "Every song and playlist in here is still in your library.")
         else tr("Yang tiada sekarang: $gone lagu disukai, ${lists.size} playlist.", "Missing now: $gone liked songs, ${lists.size} playlists."), style = M.t.callout, color = c.text, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
     old.playlists.take(12).forEach { p -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(p.cover, Modifier.size(40.dp), RoundedRectangle(7.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+        Artwork(p.cover, Modifier.size(40.dp), RoundedRectangle(15.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
         Text(p.name, style = M.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(if (p in lists) tr("tiada sekarang", "missing now") else "${p.songs.size}", style = M.t.footnote, color = if (p in lists) c.accent else c.text2)
     } }
@@ -203,7 +203,7 @@ fun BinScreen() {
 private fun androidx.compose.foundation.lazy.LazyItemScope.BinRow(t: Trashed) {
     val c = M.c; val s = t.list.songs.firstOrNull()
     Row(rowMotion().fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(t.list.cover, Modifier.size(48.dp), RoundedRectangle(8.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+        Artwork(t.list.cover, Modifier.size(48.dp), RoundedRectangle(15.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(if (t.song) s?.title.orEmpty() else t.list.name, style = M.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (t.song) tr("Dari ${t.list.name}", "From ${t.list.name}") + " · " + ago(t.at) else "Playlist · ${t.list.songs.size} " + tr("lagu", "songs") + " · " + ago(t.at), style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)

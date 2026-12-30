@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.mouara.music.ui.shell.restOnChrome
 import com.mouara.music.ui.alive.rememberPull
@@ -105,10 +106,10 @@ fun LargeTitleScreen(
             item(key = "large-title") {
                 if (header != null) header()
                 else Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, style = M.t.largeTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (!depth) Modifier else Modifier.graphicsLayer {
+                    Text(title, style = M.t.largeTitle.copy(brush = titleLight()), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (!depth) Modifier else Modifier.graphicsLayer {
                         // Goes up more slowly than the page and gets smaller on its way.
                         val y = if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else size.height * 2f; val p = (y / (size.height * 1.7f)).coerceIn(0f, 1f)
                         translationY = y * 0.38f; scaleX = 1f - 0.22f * p; scaleY = scaleX; alpha = 1f - p; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
@@ -119,13 +120,13 @@ fun LargeTitleScreen(
             }
             content()
         }
-        TopBlurBar(backdrop, { fade.value }, title, showBack, actions)
+        TopBlurBar(backdrop, { fade.value }, title, showBack, actions = actions)
         ToTop(state, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current + 6.dp).restOnChrome())
     }
 }
 
 @Composable
-fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () -> Float, title: String, showBack: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () -> Float, title: String, showBack: Boolean, back: Boolean = showBack, actions: @Composable RowScope.() -> Unit = {}) {
     val c = M.c
     val level = glassLevel()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -149,15 +150,22 @@ fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () ->
             Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showBack) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp, contentDescription = com.mouara.music.core.tr("Balik", "Back"))
+            if (back) GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, size = 40.dp, iconSize = 22.dp, contentDescription = com.mouara.music.core.tr("Balik", "Back"))
             else Spacer(Modifier.width(40.dp))
             Text(
                 title, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer { alpha = fade() }.weight(1f).padding(horizontal = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade() }, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(Modifier.widthIn(min = 40.dp).graphicsLayer { alpha = if (showBack) 1f else fade() }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
+}
+
+/** White that takes on the light of the cover towards the end of the word. */
+@Composable
+internal fun titleLight(): Brush {
+    val l = com.mouara.music.ui.glass.LocalLight.current
+    return remember(l) { Brush.linearGradient(0f to Color.White, 0.45f to Color.White, 1f to androidx.compose.ui.graphics.lerp(l.b, l.a, 0.35f), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(620f, 90f)) }
 }
 
 /** Avatar in the top-right: opens Settings, like Apple Music's account button. */
@@ -167,10 +175,10 @@ fun ProfileButton() {
     val avatar by Prefs.ytAvatar.flow.collectAsState()
     val name by Prefs.ytName.flow.collectAsState()
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = 0.6f)))).pressable({ Nav.push(Route.Settings) }),
+        Modifier.size(44.dp).pane(CircleShape, strength = 1.2f).pressable({ Nav.push(Route.Settings) }),
         contentAlignment = Alignment.Center,
     ) {
-        if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        if (avatar.isNotBlank()) AsyncImage(avatar, null, Modifier.size(34.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else if (name.isNotBlank()) Text(name.take(1).uppercase(), style = M.t.headline, color = Color.White)
         else Icon(painterResource(R.drawable.ic_user_round), null, tint = Color.White, modifier = Modifier.size(19.dp))
     }
@@ -182,7 +190,7 @@ fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, si
 /** Simple padded column used by settings-like pages inside LazyColumn items. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(com.kyant.shapes.RoundedRectangle(22.dp)).background(M.c.card)) { content() }
+    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(com.kyant.shapes.RoundedRectangle(28.dp))) { content() }
 }
 
 @Composable

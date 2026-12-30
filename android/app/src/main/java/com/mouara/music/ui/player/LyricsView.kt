@@ -89,6 +89,7 @@ import com.mouara.music.ui.theme.fontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -118,7 +119,10 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
     val edge = Fx.lyricsEdge.now(); val dots = Fx.lyricsDots.now()
     // Two fingers change the size of the words; it is kept when they are lifted.
     var pinch by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    val offset by Prefs.lyricsOffset.flow.collectAsState()
+    val everywhere by Prefs.lyricsOffset.flow.collectAsState()
+    val playingId = NowPlaying.song.collectAsState().value?.id
+    val here by remember(playingId) { com.mouara.music.data.Library.data.map { it.tweaks[playingId]?.words ?: 0 }.distinctUntilChanged() }.collectAsState(com.mouara.music.data.Library.tweak(playingId.orEmpty()).words)
+    val offset = everywhere + here
     val family = remember(fontKey) { fontFamily(fontKey) }
     val state = rememberLazyListState()
     val density = LocalDensity.current
@@ -179,6 +183,20 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
             runCatching { follow(idx) }
         }
     }
+    // Words without times can only drift by, at a pace of the listener's choice.
+    val pace = com.mouara.music.core.Opt.lyricsScroll.now(); val rolls by NowPlaying.playing.collectAsState()
+    LaunchedEffect(l, pace, rolls) {
+        if (l == null || l.synced || pace <= 0 || !rolls) return@LaunchedEffect
+        var last = 0L
+        while (true) androidx.compose.runtime.withFrameMillis { t ->
+            val dt = if (last == 0L) 0L else (t - last).coerceAtMost(100); last = t
+            val info = state.layoutInfo; val seen = info.visibleItemsInfo; val dur = NowPlaying.duration.value
+            if (dt > 0 && dur > 0 && seen.isNotEmpty() && System.currentTimeMillis() - userScrollAt > 2600) {
+                val all = seen.sumOf { it.size }.toFloat() / seen.size * info.totalItemsCount + gap / 2 * density.density * info.totalItemsCount
+                state.dispatchRawDelta(all / dur * dt * pace / 100f)
+            }
+        }
+    }
     // After the user stops scrolling for a moment, go back to following the song.
     LaunchedEffect(userScrollAt) {
         if (userScrollAt == 0L) return@LaunchedEffect
@@ -194,6 +212,8 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
                 Icon(painterResource(R.drawable.ic_message_square_quote), null, tint = fg.copy(alpha = 0.5f), modifier = Modifier.size(40.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(tr("Lirik tiada untuk lagu ini", "No lyrics for this song"), style = M.t.headline, color = fg.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Text(tr("Cari, tulis atau import", "Find, write or import"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, modifier = Modifier.clip(CircleShape).background(fg.copy(alpha = 0.16f)).pressable({ NowPlaying.song.value?.let(::lyricsToolsSheet) }).padding(horizontal = 18.dp, vertical = 10.dp))
             }
             else -> LazyColumn(
                 state = state,
@@ -210,12 +230,12 @@ fun LyricsView(fg: Color, modifier: Modifier = Modifier, contentPadding: Padding
                     LyricLineView(
                         ln, i, active, l.synced, if (i == active) lit else fg, size * pinch, align, blurOn && Build.VERSION.SDK_INT >= 31, glow, family,
                         clock = clock, offsetMs = offset, shift = { shift.value }, weight = weight, blurBy = blurBy, pauseTo = if (dots) l.pauseAfter(i) else 0L,
-                    onLong = { NowPlaying.song.value?.let { lyricLineSheet(it, ln.text, if (l.synced) ln.start else 0) } }) { if (l.synced) PlayerConn.seek(com.mouara.music.playback.VideoMode.toVideo(ln.start)) }
+                    onLong = { NowPlaying.song.value?.let { lyricLineSheet(it, l, i) } }) { if (l.synced) PlayerConn.seek(com.mouara.music.playback.VideoMode.toVideo(ln.start)) }
                 }
                 item(key = "src") {
                     Text(
-                        tr("Lirik oleh ", "Lyrics by ") + l.source, style = M.t.caption, color = fg.copy(alpha = 0.45f),
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                        tr("Lirik oleh ", "Lyrics by ") + l.source + tr(" · Alat lirik", " · Lyrics tools"), style = M.t.caption, color = fg.copy(alpha = 0.45f),
+                        modifier = Modifier.pressable({ NowPlaying.song.value?.let(::lyricsToolsSheet) }).padding(horizontal = 28.dp, vertical = 24.dp),
                     )
                 }
             }
@@ -297,9 +317,9 @@ private fun InterludeDots(fg: Color, visible: Boolean, drops: Boolean) {
 }
 
 /** Character range of each word inside the line text, so the mask can find where a word sits on screen. */
-private class WordSpan(val start: Long, val end: Long, val from: Int, val to: Int)
+internal class WordSpan(val start: Long, val end: Long, val from: Int, val to: Int)
 
-private fun wordSpans(ln: LyricLine): List<WordSpan> {
+internal fun wordSpans(ln: LyricLine): List<WordSpan> {
     val words = LyricsParser.wordsWithSpaces(ln)
     val out = ArrayList<WordSpan>(words.size)
     var idx = 0
@@ -365,7 +385,7 @@ private fun LyricLineView(
  * Two copies of one text: the dim one underneath, the bright one masked in the draw phase from the frame clock.
  */
 @Composable
-private fun WordFillText(
+internal fun WordFillText(
     text: String, spans: List<WordSpan>, style: androidx.compose.ui.text.TextStyle, textAlign: TextAlign, fg: Color,
     clock: State<Long>, offsetMs: Int,
 ) {

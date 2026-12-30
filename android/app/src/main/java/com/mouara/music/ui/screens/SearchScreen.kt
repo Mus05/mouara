@@ -1,5 +1,8 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.layout.layout
+import com.mouara.music.ui.glass.iris
+import com.mouara.music.ui.glass.pane
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
@@ -91,6 +94,9 @@ object SearchState {
     var result by mutableStateOf<SearchResult?>(null)
     var loading by mutableStateOf(false)
     var error by mutableStateOf(false)
+    /** Length of songs: 0 any, 1 under three minutes, 2 up to six, 3 longer. */
+    var length by mutableStateOf(0)
+    fun fits(i: YtItem) = length == 0 || (i is Song && i.durationSec != null && when (length) { 1 -> i.durationSec < 180; 2 -> i.durationSec in 180..360; else -> i.durationSec > 360 })
     var source by mutableStateOf(0) // 0 = YouTube Music, 1 = Library
     var suggestions by mutableStateOf<Suggestions?>(null)
     private val scope = MainScope()
@@ -135,12 +141,12 @@ fun SearchScreen() {
     val lib by Library.data.collectAsState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val listState = rememberLazyListState()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = androidx.compose.runtime.rememberCoroutineScope(); com.mouara.music.core.Opt.savedSearches.now()
     var focused by remember { mutableStateOf(false) }; val asks = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { if (Fx.searchKeyboard.value && SearchState.query.isEmpty()) { kotlinx.coroutines.delay(250); runCatching { asks.requestFocus() } } }
     val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         val said = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
-        if (said.isNotEmpty()) { SearchState.source = 0; SearchState.submit(said) }
+        if (said.isNotEmpty() && !com.mouara.music.ui.library.obey(said)) { SearchState.source = 0; SearchState.submit(said) }
     }
     fun speak() {
         val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -164,7 +170,7 @@ fun SearchScreen() {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + 132.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(top = top + 142.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             val typing = SearchState.query.isNotBlank() && SearchState.query != SearchState.submitted
             when {
@@ -173,6 +179,9 @@ fun SearchScreen() {
                     val sets = if (q.length < 2) emptyList() else (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).filter { it.title.contains(q, true) || (it is Album && it.artistText.contains(q, true)) }
                     if (sets.isNotEmpty()) { item(key = "lib-sets-h") { SectionHeader(tr("Album, artis dan playlist", "Albums, artists and playlists") + " · ${sets.size}") }; items(sets, key = { "lib-" + it.key }) { CompactRow(it, q) } }
                     val all = (lib.liked + lib.local + lib.downloads + lib.playlists.flatMap { it.songs }).distinctBy { it.id }
+                    item(key = "by-lyrics") { Row(Modifier.fillMaxWidth().pressable({ focus.clearFocus(); com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.FindByLyrics) }).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_message_square_quote), null, tint = c.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text(tr("Cari melalui lirik", "Find by lyrics"), style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
+                    } }
                     val hits = if (q.isBlank()) all.take(50) else all.filter { it.title.contains(q, true) || it.artistText.contains(q, true) || it.album?.title?.contains(q, true) == true }
                     if (hits.isEmpty() && sets.isEmpty()) item { EmptyState(R.drawable.ic_search, tr("Tiada padanan dalam pustaka", "No matches in your library")) { if (q.isNotBlank()) AccentButton(tr("Cari di YouTube Music", "Search YouTube Music"), R.drawable.ic_search, { SearchState.source = 0; SearchState.submit(q) }) } }
                     if (hits.isNotEmpty() && q.isNotBlank()) item(key = "lib-n") { SectionHeader(tr("Lagu", "Songs") + " · ${hits.size}") }
@@ -199,10 +208,18 @@ fun SearchScreen() {
                     }
                 }
                 SearchState.submitted.isBlank() -> {
+                    val kept = com.mouara.music.core.Opt.savedSearches.value.lines().filter { it.isNotBlank() }
+                    if (kept.isNotEmpty()) {
+                        item(key = "kept-h") { Text(tr("Carian disimpan", "Kept searches"), style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)) }
+                        items(kept, key = { "kept-$it" }) { q -> Row(Modifier.fillMaxWidth().pressable({ SearchState.submit(q) }).padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.ic_star), null, tint = c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text(q, style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
+                            Icon(painterResource(R.drawable.ic_x), tr("Buang", "Remove"), tint = c.text3, modifier = Modifier.size(18.dp).pressable({ keepSearch(q, false) }))
+                        } }
+                    }
                     if (lib.searches.isNotEmpty()) {
                         item(key = "recent-h") {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Carian terkini", "Recent searches"), style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = c.text, modifier = Modifier.weight(1f))
+                                Text(tr("Carian terkini", "Recent searches"), style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = Modifier.weight(1f))
                                 Text(tr("Padam", "Clear"), style = M.t.callout, color = c.accent, modifier = Modifier.pressable({ Library.clearSearches() }))
                             }
                         }
@@ -229,7 +246,14 @@ fun SearchScreen() {
                             }
                         }
                     }
-                    val r = SearchState.result
+                    if (SearchState.filter in listOf(SearchFilter.All, SearchFilter.Songs, SearchFilter.Videos)) item(key = "lengths") {
+                        val kept = SearchState.submitted.trim() in com.mouara.music.core.Opt.savedSearches.now().lines()
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { com.mouara.music.ui.components.SoftChip(if (kept) tr("★ Disimpan", "★ Kept") else tr("☆ Simpan carian", "☆ Keep search"), kept, 13.dp, 7.dp) { com.mouara.music.core.Haptic.tick(); keepSearch(SearchState.submitted, !kept) } }
+                            items(listOf(tr("Semua tempoh", "Any length"), tr("Bawah 3 minit", "Under 3 min"), "3-6 " + tr("minit", "min"), tr("Atas 6 minit", "Over 6 min")).withIndex().toList(), key = { it.index }) { (i, t) -> com.mouara.music.ui.components.SoftChip(t, SearchState.length == i, 13.dp, 7.dp) { SearchState.length = i } }
+                        }
+                    }
+                    val r = SearchState.result?.let { x -> if (SearchState.length == 0) x else x.copy(top = x.top?.takeIf(SearchState::fits), items = x.items.filter(SearchState::fits), shelves = x.shelves.map { s -> s.copy(items = s.items.filter(SearchState::fits)) }.filter { it.items.isNotEmpty() }) }
                     if (SearchState.loading && r == null) item { Loading() }
                     else if (SearchState.error && r == null) item { ErrorRetry { SearchState.run() } }
                     else if (r != null) {
@@ -257,7 +281,7 @@ fun SearchScreen() {
         Column(Modifier.fillMaxWidth().padding(top = top + 8.dp)) {
             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).height(48.dp).then(if (Fx.searchGlow.now()) Modifier.glowing(focused, c.accent) else Modifier).glass(Capsule(), backdrop).padding(horizontal = 16.dp),
+                    Modifier.weight(1f).height(56.dp).growsFrom(top + 8.dp).glass(Capsule(), backdrop, tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(alpha = 0.5f), blur = 10.dp).iris(Capsule(), on = Fx.searchGlow.now(), width = if (focused) 2.dp else 1.3.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(R.drawable.ic_search), null, tint = c.text2, modifier = Modifier.size(19.dp))
@@ -281,11 +305,11 @@ fun SearchScreen() {
                 Spacer(Modifier.width(10.dp))
                 ProfileButton()
             }
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().height(40.dp).glass(Capsule(), backdrop).padding(4.dp)) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().height(44.dp).glass(Capsule(), backdrop, tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(alpha = 0.5f), blur = 10.dp).padding(4.dp)) {
                 listOf("YouTube Music", tr("Pustaka", "Library")).forEachIndexed { i, label ->
                     val sel = SearchState.source == i
                     Box(
-                        Modifier.weight(1f).fillMaxSize().clip(Capsule()).background(if (sel) c.text.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+                        Modifier.weight(1f).fillMaxSize().then(if (sel) Modifier.pane(Capsule(), strength = 1.6f) else Modifier.clip(Capsule()))
                             .pressable({ SearchState.source = i }),
                         contentAlignment = Alignment.Center,
                     ) { Text(label, style = M.t.callout.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal), color = c.text) }
@@ -294,6 +318,8 @@ fun SearchScreen() {
         }
     }
 }
+
+private fun keepSearch(q: String, on: Boolean) { val p = com.mouara.music.core.Opt.savedSearches; val l = p.value.lines().filter { it.isNotBlank() && !it.equals(q.trim(), true) }; p.value = (if (on) listOf(q.trim()) + l else l).take(30).joinToString("\n") }
 
 /** A pasted link: YouTube opens here, Spotify is imported. */
 private fun openLink(text: String, scope: kotlinx.coroutines.CoroutineScope) {
@@ -305,13 +331,16 @@ private fun openLink(text: String, scope: kotlinx.coroutines.CoroutineScope) {
     } else com.mouara.music.ui.nav.DeepLinks.open(if ("://" in t) t else "https://$t", com.mouara.music.App.scope)
 }
 
-/** A soft ring of the accent colour while the field is being typed in. */
+/** Opened from the round button in the bar, the field starts as that button and grows into its place. */
 @Composable
-private fun Modifier.glowing(on: Boolean, color: androidx.compose.ui.graphics.Color): Modifier {
-    val p = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(0.7f, 260f), label = "glow")
-    return drawBehind {
-        val v = p.value.coerceIn(0f, 1.2f); if (v < 0.01f) return@drawBehind
-        for (i in 3 downTo 1) { val o = i * 2.6.dp.toPx() * v; drawRoundRect(color.copy(alpha = 0.16f * v.coerceAtMost(1f)), androidx.compose.ui.geometry.Offset(-o, -o), androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o), androidx.compose.ui.geometry.CornerRadius(size.height / 2 + o)) }
+private fun Modifier.growsFrom(top: androidx.compose.ui.unit.Dp): Modifier {
+    val from = remember { val s = com.mouara.music.ui.shell.searchSpot.takeIf { com.mouara.music.ui.shell.searchTapped && Fx.moves && it.width > 0f }; com.mouara.music.ui.shell.searchTapped = false; s } ?: return this
+    val g = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { g.animateTo(1f, androidx.compose.animation.core.spring(0.78f, 210f)) }
+    return layout { m, room ->
+        fun part(a: Float, b: Float) = ((g.value - a) / (b - a)).coerceIn(0f, 1f)
+        val w = androidx.compose.ui.util.lerp(from.width, room.maxWidth.toFloat(), part(0.2f, 1f)).toInt(); val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, room.maxHeight))
+        layout(room.maxWidth, p.height) { p.place(((from.left - 14.dp.toPx()) * (1f - part(0f, 1f))).toInt(), ((from.top - top.toPx()) * (1f - g.value)).toInt()) }
     }
 }
 
@@ -336,23 +365,23 @@ private fun ResultRow(item: YtItem, context: List<YtItem> = emptyList()) {
 private fun TopResult(item: YtItem) {
     val c = M.c
     Row(
-        Modifier.padding(16.dp).fillMaxWidth().clip(RoundedRectangle(22.dp)).background(c.card)
+        Modifier.padding(16.dp).fillMaxWidth().pane(RoundedRectangle(34.dp))
             .pressable({ if (item is Song) com.mouara.music.playback.PlayerConn.playRadio(item, tr("Main dari Carian", "Playing from Search")) else open(item) }, { longPress(item) })
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.thumbnail, Modifier.size(84.dp), if (item is Artist) CircleShape else RoundedRectangle(12.dp), hdSize = 400)
+        Artwork(item.thumbnail, Modifier.size(84.dp), if (item is Artist || item is Song) CircleShape else RoundedRectangle(22.dp), hdSize = 400)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr("Keputusan teratas", "Top result").uppercase(), style = M.t.caption2, color = c.text2)
-            Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tr("Keputusan teratas", "Top result"), style = M.t.footnote, color = c.text2)
+            Text(item.title, style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 when (item) { is Song -> item.artistText; is Album -> "Album · " + item.artistText; is Artist -> tr("Artis", "Artist"); else -> "" },
                 style = M.t.subhead, color = c.text2, maxLines = 1,
             )
         }
-        if (item is Song) Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.io_play), null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+        if (item is Song) Box(Modifier.size(46.dp).clip(CircleShape).background(c.text), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.io_play), null, tint = androidx.compose.ui.graphics.Color(0xFF0A0B0F), modifier = Modifier.size(18.dp))
         }
     }
 }

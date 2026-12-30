@@ -150,7 +150,7 @@ class Touch33PlayerTest : Touch33() {
     @Test fun menusAndSheets() {
         ui(900) { Nav.playerOpen = true }
         listOf<() -> Unit>({ com.mouara.music.ui.player.playerMenu(songs[0], null) }, { com.mouara.music.ui.player.marksSheet(songs[0]) }, { com.mouara.music.ui.player.songInfoSheet(songs[0]) }, { com.mouara.music.ui.components.Actions.blockSheet(songs[0]) },
-            { com.mouara.music.ui.components.Actions.sleepTimer() }, { com.mouara.music.ui.components.Actions.tempoPitch() }, { com.mouara.music.ui.components.Actions.songMenu(songs[3]) }, { com.mouara.music.ui.settings.newsSheet() }, { com.mouara.music.ui.settings.accentSheet() }, { com.mouara.music.ui.settings.homePartsSheet() }, { com.mouara.music.ui.settings.localBackupsSheet() })
+            { com.mouara.music.ui.components.Actions.sleepTimer() }, { com.mouara.music.ui.components.Actions.tempoPitch() }, { com.mouara.music.ui.components.Actions.songMenu(songs[3]) }, { com.mouara.music.ui.settings.newsSheet() }, { com.mouara.music.ui.settings.accentSheet() }, { com.mouara.music.ui.settings.localBackupsSheet() })
             .forEachIndexed { i, f -> ui(500, f); draw("sheet-$i"); assertTrue(Overlay.entries.isNotEmpty()); ui(500) { Overlay.dismissTop() } }
         ui(300) { Overlay.toast("Dibuang", R.drawable.ic_trash, "Batal") {} }; draw("undo")
     }

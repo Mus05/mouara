@@ -306,8 +306,8 @@ fun VibeRow() {
         SectionHeader(tr("Rasa hari ini", "Today's vibe"), subtitle = tr("Dipilih untuk waktu ini", "Picked for this hour"))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(vibes, key = { _, v -> v.query + v.title }) { i, v ->
-                VibeCard(v, i, busy == v.query, if (wide) 172.dp else 148.dp) {
-                    if (busy != null) return@VibeCard
+                com.mouara.music.ui.components.GlassBall(Color(v.a), v.icon, v.title, Modifier.reveal("vibe-${v.query}-${v.title}", delayMs = i * 60L), if (wide) 100.dp else 88.dp, busy == v.query) {
+                    if (busy != null) return@GlassBall
                     busy = v.query
                     scope.launch {
                         runCatching {
@@ -322,51 +322,6 @@ fun VibeRow() {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun VibeCard(v: Vibe, index: Int, loading: Boolean, width: Dp, onClick: () -> Unit) {
-    val a = Color(v.a); val b = Color(v.b)
-    val sweep by loop(-1f, 2f, 4200 + index * 450, rest = -1f)
-    val lit = Fx.on(Fx.touchLight); val scope = rememberCoroutineScope()
-    val at = remember { mutableStateOf(Offset.Zero) }; val glow = remember { Animatable(0f) }
-    val pulse = if (loading) loop(0.85f, 1.1f, 520, rest = 1f, reverse = true) else null
-    Box(
-        Modifier.width(width).height(width * 1.22f).reveal("vibe-${v.query}-${v.title}", delayMs = index * 60L)
-            .clip(RoundedRectangle(24.dp))
-            .background(Brush.linearGradient(listOf(a, b)))
-            .drawWithContent {
-                drawContent()
-                // Slow diagonal light sweep, like light passing over glass.
-                if (motionOn) {
-                    val x = size.width * sweep
-                    drawRect(Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0f)),
-                        start = Offset(x - size.width * 0.5f, 0f), end = Offset(x + size.width * 0.1f, size.height),
-                    ))
-                }
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.14f), 0.4f to Color.Transparent))
-                if (glow.value > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.42f * glow.value), Color.White.copy(alpha = 0f)), at.value, size.width * (0.35f + 0.55f * glow.value)))
-            }
-            .then(if (!lit) Modifier else Modifier.onFinger({ at.value = it; scope.launch { glow.animateTo(1f, tween(180)) } }) { scope.launch { glow.animateTo(0f, tween(520)) } })
-            .border(0.8.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.25f))), RoundedRectangle(24.dp))
-            .pressable(onClick),
-    ) {
-        Box(
-            Modifier.padding(12.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))
-                .border(0.8.dp, Color.White.copy(alpha = 0.45f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(v.icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-            Text(v.title, style = M.t.headline.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 2)
-            Text(v.sub, style = M.t.footnote, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
-        }
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(12.dp).size(30.dp).clip(CircleShape).background(Color.White)
-                .graphicsLayer { pulse?.let { scaleX = it.value; scaleY = it.value } },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.io_play), null, tint = b, modifier = Modifier.size(14.dp)) }
     }
 }
 

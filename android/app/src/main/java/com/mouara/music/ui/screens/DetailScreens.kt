@@ -1,5 +1,7 @@
 package com.mouara.music.ui.screens
 
+import androidx.compose.ui.draw.blur
+import com.mouara.music.ui.glass.glassEdge
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
@@ -133,9 +135,13 @@ internal fun CollectionScreen(
                     val big = Modifier.then(if (!shrink) Modifier else Modifier.graphicsLayer {
                         val y = if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else size.height; val p = (y / size.height).coerceIn(0f, 1f)
                         translationY = y * 0.42f; scaleX = 1f - 0.34f * p; scaleY = scaleX; alpha = 1f - p * p
-                    }).size(if (wide) 300.dp else 252.dp).shadow(28.dp, RoundedRectangle(16.dp), ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.35f))
-                    if (covers != null) com.mouara.music.ui.components.Mosaic(covers, big, RoundedRectangle(16.dp), 900)
-                    else Artwork(art, big, RoundedRectangle(16.dp), hdSize = 900)
+                    }).size(if (wide) 300.dp else 252.dp).shadow(28.dp, RoundedRectangle(34.dp), ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.35f))
+                    Box(contentAlignment = Alignment.Center) {
+                        // Its own colours, blurred, as a glow round it (Android 12+).
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && Fx.on(Fx.artGlow)) Artwork(art ?: covers?.firstOrNull(), big.blur(54.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded).graphicsLayer { alpha = 0.62f }, RoundedRectangle(34.dp), hdSize = 226)
+                        if (covers != null) com.mouara.music.ui.components.Mosaic(covers, big.glassEdge(RoundedRectangle(34.dp), 0.8f), RoundedRectangle(34.dp), 900)
+                        else Artwork(art, big.glassEdge(RoundedRectangle(34.dp), 0.8f), RoundedRectangle(34.dp), hdSize = 900)
+                    }
                     Spacer(Modifier.height(18.dp))
                     Text(title, style = M.t.title2, color = c.text, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (line1 != null) Text(
@@ -145,14 +151,8 @@ internal fun CollectionScreen(
                     if (line2 != null) Text(line2, style = M.t.footnote, color = c.text2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GlassPill({ if (shown.isNotEmpty()) PlayerConn.play(shown, 0, from = title) }, Modifier.weight(1f), surface = c.text.copy(alpha = 0.06f)) {
-                            Icon(painterResource(R.drawable.io_play), null, tint = c.accent, modifier = Modifier.size(18.dp))
-                            Text(tr("Main", "Play"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
-                        }
-                        GlassPill({ if (shown.isNotEmpty()) PlayerConn.play(shown, 0, shuffle = true, from = title) }, Modifier.weight(1f), surface = c.text.copy(alpha = 0.06f)) {
-                            Icon(painterResource(R.drawable.ic_shuffle), null, tint = c.accent, modifier = Modifier.size(18.dp))
-                            Text(tr("Rawak", "Shuffle"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
-                        }
+                        com.mouara.music.ui.components.AccentButton(tr("Main", "Play"), R.drawable.io_play, { if (shown.isNotEmpty()) PlayerConn.play(shown, 0, from = title) }, Modifier.weight(1f))
+                        com.mouara.music.ui.components.AccentButton(tr("Rawak", "Shuffle"), R.drawable.ic_shuffle, { if (shown.isNotEmpty()) PlayerConn.play(shown, 0, shuffle = true, from = title) }, Modifier.weight(1f), filled = false)
                     }
                     if (!description.isNullOrBlank()) {
                         Text(
@@ -252,21 +252,25 @@ fun LocalPlaylistScreen(r: Route.LocalPlaylistPage) {
     val lib by Library.data.collectAsState()
     val p = lib.playlists.firstOrNull { it.id == r.id }
     if (p == null) { EmptyState(R.drawable.ic_list_music, tr("Playlist tiada", "Playlist not found")); return }
+    // What a rule gives changes with every song that is played.
+    LaunchedEffect(r.id) { if (p.rule != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Library.refill(r.id) } }
+    val own = com.mouara.music.data.Covers.of(p.id)
     CollectionScreen(
         title = p.name,
         art = p.cover,
-        line1 = when (p.source) { "spotify" -> "Spotify"; "ytm" -> "YouTube Music"; else -> "Mouara" },
+        line1 = if (p.rule != null) tr("Playlist pintar", "Smart playlist") else when (p.source) { "spotify" -> "Spotify"; "ytm" -> "YouTube Music"; else -> "Mouara" },
         onLine1 = null,
         line2 = "${p.songs.size} " + tr("lagu", "songs") + p.songs.sumOf { (it.durationSec ?: 0) * 1000L }.let { if (it > 60_000) " · " + formatMinutes(it) else "" },
-        covers = remember(p.songs) { com.mouara.music.ui.components.fourCovers(p.songs) },
-        description = null,
+        covers = if (own != null) null else remember(p.songs) { com.mouara.music.ui.components.fourCovers(p.songs) },
+        description = listOfNotNull(p.about.ifBlank { null }, p.rule?.let { com.mouara.music.data.Rules.say(it) }).joinToString("\n\n").ifBlank { null },
         songs = p.songs,
         numbered = false,
         onMore = { Actions.playlistMenu(p.asPlaylist(), p.songs) },
         loading = false, error = false, onRetry = {},
-        onSongMore = { Actions.songMenu(it, playlistId = p.id) },
+        onSongMore = { Actions.songMenu(it, playlistId = p.id.takeIf { p.rule == null }) },
         trailingItems = {
-            if (p.songs.isEmpty()) item { EmptyState(R.drawable.ic_list_plus, tr("Playlist kosong", "Empty playlist"), tr("Tambah lagu melalui menu ⋯ pada mana-mana lagu.", "Add songs from the ⋯ menu on any song.")) }
+            if (p.songs.isEmpty() && p.rule != null) item { EmptyState(R.drawable.ic_wand_sparkles, tr("Belum ada lagu yang sepadan", "No songs match yet"), action = { com.mouara.music.ui.components.AccentButton(tr("Ubah peraturan", "Change the rules"), R.drawable.ic_sliders_horizontal, { Nav.push(Route.SmartList(p.id)) }) }) }
+            else if (p.songs.isEmpty()) item { EmptyState(R.drawable.ic_list_plus, tr("Playlist kosong", "Empty playlist"), tr("Tambah lagu melalui menu ⋯ pada mana-mana lagu.", "Add songs from the ⋯ menu on any song.")) }
         },
     )
 }
@@ -285,39 +289,29 @@ fun ArtistScreen(r: Route.ArtistPage) {
     val fade = androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, label = "f")
     val topSongs = page?.shelves?.firstOrNull { it.style == ShelfStyle.List }?.items?.filterIsInstance<Song>().orEmpty()
     val stretch = if (Fx.on(Fx.heroStretch)) rememberPull { } else null
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val head = rememberArtistHead({ if (state.firstVisibleItemIndex > 0) 4000f else state.firstVisibleItemScrollOffset.toFloat() }, stretch)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize().then(if (stretch != null) Modifier.nestedScroll(stretch.stretch) else Modifier).layerBackdrop(backdrop), contentPadding = PaddingValues(bottom = LocalChromePadding.current + 16.dp)) {
             item(key = "hero") {
-                // Pulled down, the picture grows into the space.
-                Box(Modifier.fillMaxWidth().layout { m, room -> val base = m.measure(room); val more = (stretch?.y ?: 0f).toInt(); if (more == 0) layout(base.width, base.height) { base.place(0, 0) } else { val b = m.measure(androidx.compose.ui.unit.Constraints.fixed(base.width, base.height + more)); layout(b.width, b.height) { b.place(0, 0) } } }.aspectRatio(if (LocalConfiguration.current.screenWidthDp >= 600) 2.2f else 1.05f)) {
-                    Artwork(page?.banner ?: r.seed?.thumbnail, Modifier.fillMaxSize(), RoundedRectangle(0.dp), hdSize = 1440)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to c.bg)))
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, style = M.t.largeTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Box(
-                            Modifier.size(52.dp).clip(CircleShape).background(c.accent).pressable({
-                                val radio = page?.radioEndpoint
-                                when {
-                                    topSongs.isNotEmpty() -> PlayerConn.play(topSongs, 0, from = name)
-                                    radio?.first != null -> PlayerConn.playRadio(Song(radio.first!!, name), "$name Radio")
-                                }
-                            }),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(painterResource(R.drawable.io_play), null, tint = c.onAccent, modifier = Modifier.size(22.dp)) }
-                    }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    ArtistRoom(head, top)
+                    Text(name, style = M.t.largeTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                    page?.subscribers?.let { Text(it, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(top = 2.dp)) }
                 }
             }
             item(key = "actions") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassPill({ (page?.artist ?: r.seed)?.let { Library.toggleArtist(it.copy(title = name)) } }, height = 38.dp, surface = if (followed) c.accent.copy(alpha = 0.18f) else c.text.copy(alpha = 0.06f)) {
-                        Icon(painterResource(if (followed) R.drawable.ic_check else R.drawable.ic_plus), null, tint = c.accent, modifier = Modifier.size(16.dp))
-                        Text(if (followed) tr("Diikuti", "Following") else tr("Ikut", "Follow"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    page?.subscribers?.let { Text(it, style = M.t.footnote, color = c.text2) }
-                    Spacer(Modifier.weight(1f))
+                Row(Modifier.padding(horizontal = 16.dp).padding(top = 18.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.mouara.music.ui.components.AccentButton(tr("Main", "Play"), R.drawable.io_play, {
+                        val radio = page?.radioEndpoint
+                        when {
+                            topSongs.isNotEmpty() -> PlayerConn.play(topSongs, 0, from = name)
+                            radio?.first != null -> PlayerConn.playRadio(Song(radio.first!!, name), "$name Radio")
+                        }
+                    }, Modifier.weight(1f))
+                    com.mouara.music.ui.components.AccentButton(if (followed) tr("Diikuti", "Following") else tr("Ikut", "Follow"), if (followed) R.drawable.ic_check else R.drawable.ic_plus, { (page?.artist ?: r.seed)?.let { Library.toggleArtist(it.copy(title = name)) } }, Modifier.weight(1f), filled = false)
                     page?.radioEndpoint?.first?.let { vid ->
-                        GlassIconButton(R.drawable.ic_radio, { PlayerConn.playRadio(Song(vid, name), "$name Radio") }, size = 38.dp, iconSize = 18.dp)
+                        GlassIconButton(R.drawable.ic_radio, { PlayerConn.playRadio(Song(vid, name), "$name Radio") }, size = 48.dp, iconSize = 20.dp, contentDescription = "Radio")
                     }
                 }
             }
@@ -337,8 +331,9 @@ fun ArtistScreen(r: Route.ArtistPage) {
                 }
             }
         }
-        Box(Modifier.statusBarsPadding()) {}
-        TopBlurBar(backdrop, { fade.value }, name, true) {
+        TopBlurBar(backdrop, { fade.value }, name, true, back = false)
+        ArtistPicture(head, page?.banner, r.seed?.thumbnail ?: page?.artist?.thumbnail, top)
+        TopBlurBar(backdrop, { 0f }, "", true) {
             page?.artist?.let { a -> GlassIconButton(R.drawable.ic_ellipsis, { artistMenu(a.copy(title = name)) }, size = 40.dp, iconSize = 20.dp, contentDescription = tr("Pilihan", "Options")) }
         }
     }

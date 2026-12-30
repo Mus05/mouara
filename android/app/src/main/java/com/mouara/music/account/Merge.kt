@@ -2,6 +2,7 @@ package com.mouara.music.account
 
 import com.mouara.music.data.LibraryData
 import com.mouara.music.data.LocalPlaylist
+import com.mouara.music.data.SongNote
 import com.mouara.music.data.Stats
 import com.mouara.music.yt.Song
 
@@ -59,6 +60,8 @@ object Merge {
             blocked = songs(b?.blocked, m.blocked, t.blocked, true), blockedArtists = list(b?.blockedArtists, m.blockedArtists, t.blockedArtists) { it.lowercase() },
             pins = list(b?.pins, m.pins.map { renamed[it] ?: it }, t.pins) { it },
             tweaks = map(b?.tweaks, m.tweaks, t.tweaks), places = map(b?.places, m.places, t.places), later = songs(b?.later, m.later, t.later, false),
+            notes = notes(b?.notes, m.notes, t.notes), folders = map(b?.folders, m.folders.mapKeys { renamed[it.key] ?: it.key }, t.folders),
+            archived = list(b?.archived, m.archived.map { renamed[it] ?: it }, t.archived) { it }, lines = list(b?.lines, m.lines, t.lines) { it.key }.sortedByDescending { it.at },
         )
     }
 
@@ -71,11 +74,24 @@ object Merge {
         return out
     }
 
+    /** Stars, tags and notes: whoever changed them, and where both did, the later one. The song in them does not count: it comes back from the account with another cover. */
+    internal fun notes(b: Map<String, SongNote>?, m: Map<String, SongNote>, t: Map<String, SongNote>): Map<String, SongNote> {
+        fun same(x: SongNote?, y: SongNote?) = if (x == null) y == null else x.same(y)
+        val out = LinkedHashMap<String, SongNote>()
+        for (k in t.keys + m.keys) {
+            val x = m[k]; val y = t[k]
+            val v = if (same(x, y)) y else if (b == null) listOfNotNull(x, y).maxByOrNull { it.at } else if (same(x, b[k])) y else if (same(y, b[k])) x else listOfNotNull(x, y).maxByOrNull { it.at }
+            if (v != null) out[k] = v
+        }
+        return out
+    }
+
     private fun playlist(b: LocalPlaylist?, m: LocalPlaylist, t: LocalPlaylist): LocalPlaylist = when {
         b == null -> t.copy(songs = songs(null, m.songs, t.songs, false), updatedAt = maxOf(m.updatedAt, t.updatedAt))
         m.copy(id = b.id) == b -> t
         t.copy(id = b.id) == b -> m.copy(id = t.id)
-        else -> t.copy(name = if (m.name != b.name) m.name else t.name, songs = songs(b.songs, m.songs, t.songs, false), updatedAt = maxOf(m.updatedAt, t.updatedAt))
+        else -> t.copy(name = if (m.name != b.name) m.name else t.name, songs = songs(b.songs, m.songs, t.songs, false), about = if (m.about != b.about) m.about else t.about, locked = if (m.locked != b.locked) m.locked else t.locked,
+            rule = if (m.rule != b.rule) m.rule else t.rule, grow = list(b.grow, m.grow, t.grow, false) { it.lowercase() }, updatedAt = maxOf(m.updatedAt, t.updatedAt))
     }
 
     /** Minutes are added up: what each phone heard since they last agreed counts once. */

@@ -83,7 +83,7 @@ internal fun Avatar(p: Person, size: Dp, modifier: Modifier = Modifier, live: Li
         if (rings) Canvas(Modifier.fillMaxSize()) { val w = (size * 0.055f).toPx(); drawCircle(Brush.linearGradient(listOf(a, b)), this.size.minDimension / 2 - w / 2, style = Stroke(w)) }
         Box(Modifier.size(if (rings) size * 0.82f else size).clip(CircleShape).background(Brush.linearGradient(listOf(a, b))), contentAlignment = Alignment.Center) {
             if (pic != null) Image(pic, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(p.name.trim().take(1).uppercase(), style = M.t.headline.copy(fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold), color = Color.White)
+            else Text(p.name.trim().take(1).uppercase(), style = M.t.headline.copy(fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.SemiBold), color = Color.White)
         }
         if (live != null && live.on) Box(Modifier.align(Alignment.BottomEnd).size(size * 0.29f).clip(CircleShape).background(edge).padding(size * 0.05f).clip(CircleShape).background(Online))
     }
@@ -95,7 +95,7 @@ internal fun Avatars(people: List<Person>, size: Dp, edge: Color, modifier: Modi
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(-size * 0.32f), verticalAlignment = Alignment.CenterVertically) {
         people.take(most).forEach { Box(Modifier.clip(CircleShape).background(edge).padding(2.dp)) { Avatar(it, size) } }
         if (people.size > most) Box(Modifier.clip(CircleShape).background(edge).padding(2.dp)) {
-            Box(Modifier.size(size).clip(CircleShape).background(M.c.chip), contentAlignment = Alignment.Center) { Text("+${people.size - most}", style = M.t.caption2.copy(fontWeight = FontWeight.Bold), color = M.c.text) }
+            Box(Modifier.size(size).clip(CircleShape).background(M.c.chip), contentAlignment = Alignment.Center) { Text("+${people.size - most}", style = M.t.caption2.copy(fontWeight = FontWeight.SemiBold), color = M.c.text) }
         }
     }
 }
@@ -153,14 +153,14 @@ internal fun ListeningCard(gang: String, f: Friend, together: List<Person>, modi
             Avatar(f.person, 34.dp, live = f.live, edge = Color.Black)
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text(f.person.name, style = M.t.subhead.copy(fontWeight = FontWeight.Bold), color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(f.person.name, style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (together.isEmpty()) tr("Tengah dengar", "Listening now") else tr("Bersama ${together.size} orang", "With ${together.size} more"), style = M.t.caption, color = white.copy(alpha = 0.82f), maxLines = 1)
             }
             if (together.isNotEmpty()) Avatars(together, 24.dp, Color.Black.copy(alpha = 0.6f), most = 3) else EqBars(true, white, Modifier.size(18.dp, 15.dp))
         }
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(s.title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.artistText, style = M.t.footnote, color = white.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
@@ -186,7 +186,7 @@ internal fun JoinButton(gang: String, f: Friend, modifier: Modifier = Modifier) 
         if (busy) Spinner(ink, 15.dp, 2.dp)
         else Icon(painterResource(if (inside) R.drawable.ic_check else if (shut || f.live.door == Door.ASK) R.drawable.ic_lock else R.drawable.ic_headphones), null, tint = ink, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(6.dp))
-        Text(if (busy) tr("Batal", "Cancel") else if (inside) tr("Keluar", "Leave") else if (shut) tr("Sendiri", "Alone") else "Join", style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = ink)
+        Text(if (busy) tr("Batal", "Cancel") else if (inside) tr("Keluar", "Leave") else if (shut) tr("Sendiri", "Alone") else "Join", style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = ink)
     }
 }
 
@@ -204,7 +204,7 @@ internal fun Line(lead: @Composable () -> Unit, title: String, sub: String?, bol
     Row(Modifier.fillMaxWidth().pressable(onClick, onLong).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         lead(); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = M.t.body.copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = M.t.body.copy(fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!sub.isNullOrBlank()) Text(sub, style = M.t.footnote, color = if (bold) c.text else c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp)); trail()

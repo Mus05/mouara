@@ -61,6 +61,7 @@ import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.alive.loop
 import com.mouara.music.ui.theme.M
+import com.mouara.music.ui.glass.glass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -75,7 +76,7 @@ import kotlin.random.Random
 /** Drawn over the plain time line of 3.2: glow at its end, the repeated part, marked moments, the time under the finger. */
 @Composable
 internal fun BoxScope.ScrubExtras(frac: Float, dragging: Boolean, dur: Long, fg: Color, thick: Dp) {
-    val glow = Fx.timeGlow.now(); val bubble = Fx.timeBubble.now()
+    val glow = Fx.timeGlow.now() && Fx.scrubStyle.now() != "wave"; val bubble = Fx.timeBubble.now()
     val a by Loop.a.collectAsState(); val b by Loop.b.collectAsState()
     val song by NowPlaying.song.collectAsState(); val lib by Library.data.collectAsState()
     val marks = song?.let { lib.marks[it.id] }.orEmpty()
@@ -99,11 +100,14 @@ internal fun BoxScope.ScrubExtras(frac: Float, dragging: Boolean, dur: Long, fg:
         Box(Modifier.fillMaxWidth(frac.coerceIn(0.001f, 1f)), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.offset { IntOffset(26.dp.roundToPx(), 0) }.graphicsLayer { scaleX = pop; scaleY = pop; alpha = pop.coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .size(52.dp, 28.dp).clip(Capsule()).background(fg.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
-                Text(formatTime((frac * dur).toLong()), style = M.t.caption.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = if (fg == Color.White) Color(0xFF121214) else Color.White, maxLines = 1)
+                Text(formatTime((frac * dur).toLong()), style = M.t.caption.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp), color = if (fg == Color.White) Color(0xFF121214) else Color.White, maxLines = 1)
             }
         }
     }
 }
+
+/** The pattern of a song: always the same for the same song. Decoration, not its real loudness. */
+internal fun waveOf(key: String, n: Int): FloatArray { val r = Random(key.hashCode()); var v = 0.5f; return FloatArray(n) { i -> v = (v + (r.nextFloat() - 0.5f) * 0.9f).coerceIn(0.12f, 1f); v * (0.55f + 0.45f * kotlin.math.abs(sin(i * 0.17f + 0.6f))) } }
 
 /** The other two time lines: a string that swings while the music plays, or bars (decoration, a pattern of its own for every song). */
 @Composable
@@ -111,7 +115,7 @@ internal fun BoxScope.FancyLine(style: String, frac: Float, fg: Color, dragging:
     val playing by NowPlaying.playing.collectAsState(); val song by NowPlaying.song.collectAsState()
     val swing by animateFloatAsState(if (playing && !dragging && Fx.moves()) 1f else 0f, tween(420), label = "swing")
     val ph = loop(0f, (2 * PI).toFloat(), 1500, rest = 0f)
-    val bars = remember(song?.id) { val r = Random((song?.id ?: "").hashCode()); var v = 0.5f; FloatArray(56) { v = (v + (r.nextFloat() - 0.5f) * 0.75f).coerceIn(0.18f, 1f); v } }
+    val bars = remember(song?.id) { waveOf(song?.id ?: "", 64) }; val levels = LocalLevels.current
     Canvas(Modifier.matchParentSize()) {
         val y = size.height / 2; val x = size.width * frac
         if (style == "wavy") {
@@ -121,11 +125,13 @@ internal fun BoxScope.FancyLine(style: String, frac: Float, fg: Color, dragging:
             if (x > 0f) drawPath(p, fg.copy(alpha = 0.85f), style = Stroke(s, cap = StrokeCap.Round))
             drawCircle(fg, (if (dragging) 7f else 5f).dp.toPx(), Offset(x, y + amp * sin(x / len * 2 * PI.toFloat() - ph.value)))
         } else {
-            val step = size.width / bars.size; val w = step * 0.56f
+            val step = size.width / bars.size; val w = step * 0.52f
             bars.forEachIndexed { i, v ->
                 val done = ((x - i * step) / step).coerceIn(0f, 1f)
-                val h = size.height * v * (1f + 0.12f * swing * sin(ph.value + i * 0.7f)).coerceAtMost(1f / v)
-                drawRoundRect(fg.copy(alpha = 0.24f + 0.62f * done), Offset(i * step + (step - w) / 2, y - h / 2), Size(w, h), CornerRadius(w / 2))
+                // Round the place that is playing the bars jump with the bass.
+                val near = kotlin.math.exp(-kotlin.math.abs(i - x / step) * 0.32f); val beat = levels?.let { it.frame; it.beat } ?: 0f
+                val h = (size.height * v * (1f + (0.06f + (0.26f + 0.5f * beat) * near) * swing * sin(ph.value * 2f + i * 1.9f))).coerceIn(3.dp.toPx(), size.height)
+                drawRoundRect(fg.copy(alpha = 0.28f + 0.70f * done), Offset(i * step + (step - w) / 2, y - h / 2), Size(w, h), CornerRadius(w / 2))
             }
         }
     }
@@ -133,12 +139,13 @@ internal fun BoxScope.FancyLine(style: String, frac: Float, fg: Color, dragging:
 
 /** Previous and next: they push the way they point, and held down they run through the song. */
 @Composable
-internal fun SkipButton(icon: Int, label: String, tint: Color, size: Dp, dir: Int, tight: Boolean, onClick: () -> Unit) {
+internal fun SkipButton(icon: Int, label: String, tint: Color, size: Dp, dir: Int, tight: Boolean, glassBox: Dp? = null, onClick: () -> Unit) {
     val scope = rememberCoroutineScope()
     val push = remember { Animatable(0f) }; val sink = remember { Animatable(1f) }
     var running by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(size * (if (tight) 1.16f else 1.5f)).clip(CircleShape)
+        (if (glassBox != null) Modifier.size(if (tight) glassBox * 0.88f else glassBox).graphicsLayer { translationX = push.value.dp.toPx() * 0.5f; scaleX = sink.value; scaleY = sink.value }.glass(CircleShape, tint = tint.copy(alpha = 0.04f), blur = 2.dp, lens = 14.dp, lensAmount = 24.dp).clip(CircleShape)
+        else Modifier.size(size * (if (tight) 1.16f else 1.5f)).clip(CircleShape))
             .semantics { role = Role.Button; contentDescription = label; onClick { onClick(); true } }
             .pointerInput(dir) {
                 detectTapGestures(
@@ -177,7 +184,7 @@ internal fun JumpButton(dir: Int, tint: Color, onBox: Dp = 36.dp) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(if (dir < 0) R.drawable.ic_rotate_ccw else R.drawable.ic_rotate_cw), null, tint = tint.copy(alpha = 0.85f), modifier = Modifier.size(27.dp).graphicsLayer { rotationZ = turn.value })
-        Text("$secs", style = M.t.caption2.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold), color = tint, modifier = Modifier.padding(top = 1.dp))
+        Text("$secs", style = M.t.caption2.copy(fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold), color = tint, modifier = Modifier.padding(top = 1.dp))
     }
 }
 

@@ -121,7 +121,7 @@ fun QueuesScreen() {
 private fun QueueLine(q: QueueShot, name: String, drop: (() -> Unit)?) {
     val c = M.c; val s = q.songs.getOrNull(q.index)
     Row(Modifier.fillMaxWidth().pressable({ PlaybackService.instance?.let { it.remember(); it.playShot(q) }; Haptic.tap() }).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(s?.thumbnail, Modifier.size(50.dp), RoundedRectangle(8.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+        Artwork(s?.thumbnail, Modifier.size(50.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${s?.title.orEmpty()} · ${formatTime(q.pos)}", style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${q.songs.size} " + tr("lagu", "songs") + " · " + ago(q.at), style = M.t.footnote, color = c.text3)
@@ -146,7 +146,7 @@ fun MomentsScreen() {
         items(all, key = { it.first.id }) { (s, l) ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(s.thumbnail, Modifier.size(44.dp), RoundedRectangle(7.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+                    Artwork(s.thumbnail, Modifier.size(44.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Spacer(Modifier.width(12.dp))
                     Column { Text(s.title, style = M.t.body.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(s.artistText, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -197,15 +197,4 @@ fun BoxScope.EdgeVolume(fg: Color) {
         }
     })
     if (held) Box(Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).fillMaxHeight(0.3f).width(8.dp).clip(Capsule()).background(fg.copy(alpha = 0.22f)), contentAlignment = Alignment.BottomCenter) { Box(Modifier.fillMaxWidth().fillMaxHeight(part).background(fg.copy(alpha = 0.9f))) }
-}
-
-/** Held for a moment, a line can leave the lyrics. Without a gang there is only one thing to do with it. */
-internal fun lyricLineSheet(s: Song, line: String, at: Long) {
-    if (com.mouara.music.geng.Geng.client?.me == null || s.isLocal) { com.mouara.music.ui.components.Actions.makePoster(s, line); return }
-    Overlay.sheet { dismiss ->
-        SheetTitle("\u201C$line\u201D", s.title)
-        MenuItem(tr("Buat poster", "Make poster"), R.drawable.ic_image) { dismiss(); com.mouara.music.ui.components.Actions.makePoster(s, line) }
-        MenuItem(tr("Hantar baris ini ke geng", "Send this line to the gang"), R.drawable.ic_users) { dismiss(); com.mouara.music.ui.geng.sendMoment(s, at.coerceAtLeast(1), line) }
-        Spacer(Modifier.height(6.dp))
-    }
 }

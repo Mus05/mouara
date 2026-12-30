@@ -1,5 +1,6 @@
 package com.mouara.music.ui.geng
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -79,11 +80,11 @@ internal fun PollOf(room: Room, s: Said, me: String) {
     Column(Modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         s.msg.poll.forEachIndexed { i, t ->
             val n = votes[i].size; val mine = me in votes[i]; val part by androidx.compose.animation.core.animateFloatAsState(if (all == 0) 0f else n.toFloat() / all, label = "poll")
-            Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedRectangle(14.dp)).background(c.card).pressable({ Haptic.tick(); attempt { room.vote(s, i) } })) {
+            Box(Modifier.fillMaxWidth().height(42.dp).pane(RoundedRectangle(14.dp)).pressable({ Haptic.tick(); attempt { room.vote(s, i) } })) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(part).background(c.accent.copy(alpha = if (mine) 0.32f else 0.16f)))
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (mine) { Icon(painterResource(R.drawable.ic_check), null, tint = c.accent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)) }
-                    Text(t, style = M.t.callout.copy(fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text("$n", style = M.t.callout, color = c.text2)
+                    Text(t, style = M.t.callout.copy(fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Text("$n", style = M.t.callout, color = c.text2)
                 }
             }
         }
@@ -112,11 +113,11 @@ internal fun playMoment(s: Song, pos: Long) = com.mouara.music.ui.player.playFro
 internal fun MomentOf(card: Card, pos: Long, line: String) {
     val c = M.c; val s = card.item as? Song ?: return
     Column(Modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth().clip(RoundedRectangle(20.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.30f), c.card))).pressable({ playMoment(s, pos) }).padding(14.dp)) {
-        if (line.isNotEmpty()) Text("“$line”", style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = c.text, modifier = Modifier.padding(bottom = 12.dp))
+        if (line.isNotEmpty()) Text("“$line”", style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = Modifier.padding(bottom = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Artwork(s.thumbnail, Modifier.size(44.dp), RoundedRectangle(10.dp), hdSize = 226); Spacer(Modifier.width(11.dp))
+            Artwork(s.thumbnail, Modifier.size(44.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) { Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.clip(Capsule()).background(c.accent).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Icon(painterResource(R.drawable.io_play), null, tint = c.onAccent, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(5.dp)); Text(formatTime(pos), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = c.onAccent) }
+            Row(Modifier.clip(Capsule()).background(c.accent).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Icon(painterResource(R.drawable.io_play), null, tint = c.onAccent, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(5.dp)); Text(formatTime(pos), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.onAccent) }
         }
     }
 }
@@ -169,7 +170,7 @@ internal fun galleryOf(room: Room) = Overlay.sheet { _ ->
     all.take(90).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         row.forEach { s ->
             val data by produceState<String?>(null, s.key) { value = runCatching { room.media(s.key) }.getOrNull() }; val pic = remember(data) { data?.let(::picture) }
-            Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedRectangle(14.dp)).background(c.chip).pressable({ if (pic != null) Overlay.dialog { Image(pic, null, Modifier.fillMaxWidth().aspectRatio(s.msg.ratio).clip(RoundedRectangle(16.dp))) } })) { if (pic != null) Image(pic, tr("Gambar", "Picture"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            Box(Modifier.weight(1f).aspectRatio(1f).pane(RoundedRectangle(23.dp)).pressable({ if (pic != null) Overlay.dialog { Image(pic, null, Modifier.fillMaxWidth().aspectRatio(s.msg.ratio).clip(RoundedRectangle(16.dp))) } })) { if (pic != null) Image(pic, tr("Gambar", "Picture"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
     } }

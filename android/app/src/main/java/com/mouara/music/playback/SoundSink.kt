@@ -69,6 +69,7 @@ class SoundProcessor : BaseAudioProcessor() {
         if (chOut == 2) {
             engine?.process(x, frames)
             Spectrum.feed(x, frames)
+            if (Meter.watching > 0) Meter.feed(x, frames)
         }
 
         val floatOut = outputAudioFormat.encoding == C.ENCODING_PCM_FLOAT

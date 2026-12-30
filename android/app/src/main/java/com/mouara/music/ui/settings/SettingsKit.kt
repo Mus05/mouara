@@ -1,5 +1,6 @@
 package com.mouara.music.ui.settings
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,7 @@ import com.mouara.music.ui.theme.M
 @Composable
 fun SGroup(content: @Composable () -> Unit) {
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(M.c.card),
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)),
     ) { content() }
 }
 
@@ -49,7 +50,7 @@ fun SLabel(text: String) {
 }
 
 @Composable
-fun SDivider() = Box(Modifier.padding(start = 60.dp).fillMaxWidth().height(0.6.dp).background(M.c.line))
+fun SDivider() = Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.6.dp).background(M.c.line))
 
 @Composable
 fun SRow(
@@ -64,10 +65,10 @@ fun SRow(
 ) {
     val c = M.c
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(onClick) else Modifier)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(painterResource(icon), null, tint = if (danger) c.danger else c.text, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(18.dp))
+                com.mouara.music.ui.glass.Gem(icon, color = if (danger) c.danger else androidx.compose.ui.graphics.Color.Unspecified)
+                Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = if (danger) c.danger else c.text)
@@ -82,6 +83,7 @@ fun SRow(
 
 @Composable
 fun SToggle(icon: Int?, title: String, pref: Pref<Boolean>, subtitle: String? = null, divider: Boolean = true, onChange: (Boolean) -> Unit = {}) {
+    com.mouara.music.core.Changes.names[pref.key] = title
     val v by pref.flow.collectAsState()
     SRow(icon, title, subtitle, chevron = false, divider = divider, trailing = {
         LiquidToggle(
@@ -99,10 +101,10 @@ fun SSlider(
 ) {
     var cur by remember(value) { mutableFloatStateOf(value) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
             if (icon != null) {
-                Icon(painterResource(icon), null, tint = M.c.text, modifier = Modifier.padding(top = 10.dp).size(24.dp))
-                Spacer(Modifier.width(18.dp))
+                com.mouara.music.ui.glass.Gem(icon, Modifier.padding(top = 2.dp))
+                Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text)
@@ -120,6 +122,7 @@ fun SSlider(
 
 @Composable
 fun SIntSlider(icon: Int?, title: String, pref: Pref<Int>, range: IntRange, unit: String = "", labelOf: ((Int) -> String)? = null, divider: Boolean = true, onChange: (Int) -> Unit = {}) {
+    com.mouara.music.core.Changes.names[pref.key] = title
     val v by pref.flow.collectAsState()
     SSlider(icon, title, v.toFloat(), range.first.toFloat()..range.last.toFloat(), { f -> labelOf?.invoke(f.toInt()) ?: "${f.toInt()}$unit" }, divider) {
         val i = it.toInt(); if (i != pref.value) { pref.value = i; onChange(i) }
@@ -128,6 +131,7 @@ fun SIntSlider(icon: Int?, title: String, pref: Pref<Int>, range: IntRange, unit
 
 @Composable
 fun <T> SChoice(icon: Int?, title: String, pref: Pref<T>, options: List<Pair<T, String>>, divider: Boolean = true, onChange: (T) -> Unit = {}) {
+    com.mouara.music.core.Changes.names[pref.key] = title; options.forEach { (v, n) -> com.mouara.music.core.Changes.values[pref.key to v.toString()] = n }
     val v by pref.flow.collectAsState()
     SRow(icon, title, options.firstOrNull { it.first == v }?.second ?: v.toString(), divider = divider) {
         Overlay.choose(title, options, v) { pref.value = it; onChange(it) }

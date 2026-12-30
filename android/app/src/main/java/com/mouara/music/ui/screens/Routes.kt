@@ -1,6 +1,7 @@
 package com.mouara.music.ui.screens
 
 import androidx.compose.runtime.Composable
+import com.mouara.music.core.now
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.settings.SettingsPage
 import com.mouara.music.ui.settings.SettingsScreen
@@ -46,6 +47,34 @@ fun RouteContent(route: Route) {
         Route.Spotify -> SpotifyScreen()
         Route.Nfc -> NfcScreen()
         is Route.Rearrange -> RearrangeScreen(route)
+        is Route.Folder -> { val grid = com.mouara.music.core.Fx.listGrid.now(); com.mouara.music.ui.library.FolderScreen(route.name) { shelfItems(it, grid) } }
+        Route.Tags -> com.mouara.music.ui.library.TagsScreen()
+        is Route.Tag -> com.mouara.music.ui.library.TagScreen(route.name)
+        is Route.SmartList -> com.mouara.music.ui.library.SmartListScreen(route.id)
+        is Route.Compare -> com.mouara.music.ui.library.CompareScreen(route.a, route.b)
+        is Route.FixList -> com.mouara.music.ui.library.FixListScreen(route.id)
+        Route.ImportList -> com.mouara.music.ui.library.ImportScreen()
+        Route.Releases -> com.mouara.music.ui.library.ReleasesScreen()
+        is Route.LyricsEdit -> com.mouara.music.ui.player.LyricsEditScreen(route.song)
+        is Route.LyricsSync -> com.mouara.music.ui.player.LyricsSyncScreen(route.song)
+        Route.KeptLines -> com.mouara.music.ui.player.KeptLinesScreen()
+        Route.FindByLyrics -> com.mouara.music.ui.player.FindByLyricsScreen()
+        Route.EqPoints -> EqPointsScreen()
+        Route.Hearing -> HearingScreen()
+        Route.Ambience -> AmbienceScreen()
+        is Route.RadioMaker -> com.mouara.music.ui.library.RadioMakerScreen(route.seeds)
+        Route.Unheard -> com.mouara.music.ui.library.UnheardScreen()
+        Route.Charts -> com.mouara.music.ui.library.ChartsScreen()
+        is Route.SongPage -> com.mouara.music.ui.library.SongPageScreen(route.song)
+        Route.HomeOrder -> com.mouara.music.ui.library.HomeOrderScreen()
+        Route.StatsCompare -> StatsCompareScreen()
+        Route.StatsPlaylists -> StatsPlaylistsScreen()
+        is Route.ArtistGraph -> ArtistGraphScreen(route.name)
+        Route.Profiles -> com.mouara.music.ui.library.ProfilesScreen()
+        Route.Changed -> com.mouara.music.ui.library.ChangesScreen()
+        Route.Voice -> com.mouara.music.ui.library.VoiceScreen()
+        Route.Checkup -> com.mouara.music.ui.library.CheckupScreen()
+        Route.Guide -> com.mouara.music.ui.library.GuideScreen()
         Route.Remote -> RemoteScreen()
         is Route.RemoteControl -> RemoteControlScreen(route.link)
     }

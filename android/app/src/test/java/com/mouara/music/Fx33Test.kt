@@ -40,7 +40,7 @@ class Fx33Test {
     private val day = 24 * 3600_000L
 
     @Test fun levels() {
-        Fx.apply("original"); assertTrue(Fx.switches.none { it.pref.value }); assertEquals("plain", Fx.scrubStyle.value); assertEquals(22, Fx.bgDim.value)
+        Fx.apply("original"); assertTrue(Fx.switches.none { it.pref.value }); assertEquals("wave", Fx.scrubStyle.value); assertEquals(22, Fx.bgDim.value)
         Fx.apply("max"); assertTrue(Fx.switches.all { it.pref.value })
         Fx.apply("premium"); Fx.switches.forEach { assertEquals(it.title, it.premium, it.pref.value) }
         assertEquals("every switch has its own name in memory", Fx.shared.size, Fx.shared.map { it.key }.distinct().size)
@@ -71,7 +71,7 @@ class Fx33Test {
         look.sort = "title"; assertEquals(listOf("2", "3", "1"), look.of(l).map { it.id }); look.sort = "artist"; assertEquals(listOf("3", "1", "2"), look.of(l).map { it.id })
         look.sort = "length"; assertEquals(listOf("1", "3", "2"), look.of(l).map { it.id }); look.query = "zul"; assertEquals(listOf("2"), look.of(l).map { it.id })
         val twice = keysOf(listOf(l[0], l[1], l[0])); assertEquals(3, twice.distinct().size); assertEquals("a song keeps its key when another goes", twice[1], keysOf(listOf(l[1], l[0]))[0])
-        assertEquals(1, marked("Penjaga Hati", "hati").spanStyles.size); assertEquals(0, marked("Penjaga Hati", "x").spanStyles.size)
+        assertEquals("what matches stands out", listOf(8 to 12), marked("Penjaga Hati", "hati").spanStyles.filter { it.item.fontWeight != null }.map { it.start to it.end }); assertEquals(0, marked("Penjaga Hati", "x").spanStyles.size)
         assertNull(fourCovers(l)); assertEquals(4, fourCovers(l + s("4") + s("5"))!!.size)
         // Carrying row 1 over row 3: 2 and 3 go up; carrying 3 over 1: 1 and 2 go down.
         assertEquals(listOf(0, 0, -1, -1, 0), (0..4).map { makeRoom(it, 1, 3) }); assertEquals(listOf(0, 1, 1, 0, 0), (0..4).map { makeRoom(it, 3, 1) })

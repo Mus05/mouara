@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -195,10 +196,10 @@ fun IdentifyScreen() {
         result?.let { r ->
             item(key = "result-${r.title}-${r.artist}") {
                 Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().clip(RoundedRectangle(28.dp)).background(c.card).padding(20.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Artwork(r.art, Modifier.size(200.dp), RoundedRectangle(18.dp), hdSize = 544)
+                    Artwork(r.art, Modifier.size(200.dp), RoundedRectangle(34.dp), hdSize = 544)
                     Spacer(Modifier.height(16.dp))
                     Text(r.title, style = M.t.title2, color = c.text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(r.artist, style = M.t.callout, color = c.accent, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -221,7 +222,7 @@ fun IdentifyScreen() {
                         .padding(horizontal = 16.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(i.art, Modifier.size(50.dp), RoundedRectangle(8.dp), hdSize = 226)
+                    Artwork(i.art, Modifier.size(50.dp), CircleShape, hdSize = 226)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(i.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -270,9 +271,9 @@ private fun ListenOrb(active: Boolean, level: Float, onClick: () -> Unit) {
             }
         }
         Box(
-            Modifier.size(156.dp)
+            Modifier.size(172.dp)
                 .graphicsLayer { scaleX = swell; scaleY = swell }
-                .glass(CircleShape, backdrop = backdrop, tint = c.accent.copy(alpha = if (c.dark) 0.28f else 0.22f), blur = 6.dp, lens = 26.dp, lensAmount = 44.dp)
+                .glass(CircleShape, backdrop = backdrop, tint = c.accent.copy(alpha = 0.10f), blur = 1.dp, lens = 40.dp, lensAmount = 60.dp)
                 .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {

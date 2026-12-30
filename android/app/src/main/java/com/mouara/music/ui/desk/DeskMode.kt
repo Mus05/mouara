@@ -101,7 +101,7 @@ fun DeskHost() {
 fun DeskScreen(onClose: () -> Unit) {
     val palette by NowPlaying.palette.collectAsState()
     val a = Color(palette.firstOrNull() ?: 0xFF6D5BD0.toInt()); val b = Color(palette.getOrNull(1) ?: palette.firstOrNull() ?: 0xFFE0569B.toInt())
-    val pager = rememberPagerState(Prefs.deskFace.value.coerceIn(0, 3)) { 4 }
+    val pager = rememberPagerState(Prefs.deskFace.value.coerceIn(0, 5)) { 6 }
     LaunchedEffect(pager.settledPage) { Prefs.deskFace.value = pager.settledPage }
     var controls by remember { mutableStateOf(true) }
     LaunchedEffect(controls) { if (controls) { delay(4500); controls = false } }
@@ -124,7 +124,7 @@ fun DeskScreen(onClose: () -> Unit) {
         HorizontalPager(pager, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = room).graphicsLayer {
             translationX = ((minute * 7) % 13 - 6).dp.toPx(); translationY = ((minute * 5) % 11 - 5).dp.toPx()
         }) { p ->
-            when (p) { 0 -> ClockFace(now, a, b); 1 -> RecordFace(now); 2 -> LyricFace(now); else -> HandsFace(now, a, b) }
+            when (p) { 0 -> ClockFace(now, a, b); 1 -> RecordFace(now); 2 -> LyricFace(now); 3 -> HandsFace(now, a, b); 4 -> FlipFace(now, hm(now), day(now)) { SongLine(center = true) }; else -> FocusFace(now, hm(now), a, b) }
         }
         if (Fx.deskBattery.now()) Battery(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp))
         AnimatedVisibility(controls, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 18.dp), enter = fadeIn(), exit = fadeOut()) {
@@ -134,7 +134,7 @@ fun DeskScreen(onClose: () -> Unit) {
                 Btn(if (playing) R.drawable.io_pause else R.drawable.io_play) { PlayerConn.toggle() }
                 Btn(R.drawable.io_play_forward) { PlayerConn.next() }
                 Box(Modifier.width(1.dp).height(24.dp).background(Color.White.copy(alpha = 0.2f)))
-                repeat(4) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.3f))) }
+                repeat(6) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.3f))) }
                 Btn(R.drawable.ic_x, onClose)
             }
         }
@@ -158,14 +158,14 @@ private fun day(now: Long): String = remember(now / 3_600_000) { SimpleDateForma
 
 /** Text sized to the space it has, not to the user's font size: a clock is a picture. */
 @Composable
-private fun big(h: Dp, weight: FontWeight = FontWeight.ExtraBold): TextStyle = with(LocalDensity.current) { M.t.largeTitle.copy(fontSize = h.toSp(), lineHeight = h.toSp(), fontWeight = weight) }
+internal fun big(h: Dp, weight: FontWeight = FontWeight.SemiBold): TextStyle = with(LocalDensity.current) { M.t.largeTitle.copy(fontSize = h.toSp(), lineHeight = h.toSp(), fontWeight = weight) }
 
 @Composable
 private fun SongLine(modifier: Modifier = Modifier, center: Boolean = false) {
     val song by NowPlaying.song.collectAsState()
     val s = song
     Column(modifier, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
-        Text(s?.title ?: "Mouara", style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s?.title ?: "Mouara", style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (s != null) Text(s.artistText, style = M.t.callout, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -180,6 +180,7 @@ private fun ClockFace(now: Long, a: Color, b: Color) {
             Visualizer(Color.White.copy(alpha = 0.8f), Modifier.fillMaxWidth(0.7f).height(34.dp))
             Spacer(Modifier.height(12.dp))
             SongLine(center = true)
+            NextAlarm(now)
         }
     }
 }
@@ -271,7 +272,7 @@ private fun LyricFace(now: Long) {
         val h = minOf(maxWidth * 0.085f, maxHeight * 0.15f).coerceAtLeast(24.dp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SongLine(Modifier.weight(1f))
-            Text(hm(now), style = M.t.title1.copy(fontWeight = FontWeight.Bold), color = Color.White.copy(alpha = 0.8f))
+            Text(hm(now), style = M.t.title1.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.8f))
         }
         Column(Modifier.align(Alignment.Center).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val text = when {

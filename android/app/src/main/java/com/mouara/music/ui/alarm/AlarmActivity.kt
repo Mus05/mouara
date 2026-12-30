@@ -68,13 +68,13 @@ internal fun AlarmFace(later: () -> Unit, stop: () -> Unit, music: () -> Unit) {
     // Half asleep, the back key must not lose the alarm.
     BackHandler { }
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().verticalScroll(rememberScrollState()).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), style = M.t.largeTitle.copy(fontSize = 92.sp, lineHeight = 100.sp, fontWeight = FontWeight.Bold), color = c.text)
+        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), style = M.t.largeTitle.copy(fontSize = 92.sp, lineHeight = 100.sp, fontWeight = FontWeight.SemiBold), color = c.text)
         Text(SimpleDateFormat("EEEE, d MMMM", if (com.mouara.music.core.Lang.ms) Locale("ms") else Locale.ENGLISH).format(Date(now)), style = M.t.title3, color = c.text2)
         Spacer(Modifier.height(18.dp))
         val s = song
         if (s != null && playing) {
             Artwork(s.thumbnail, Modifier.size(190.dp), RoundedRectangle(24.dp)); Spacer(Modifier.height(10.dp))
-            Text(s.title, style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(s.artistText, style = M.t.callout, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(s.title, style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(s.artistText, style = M.t.callout, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         } else Text(tr("Penggera", "Alarm"), style = M.t.title2, color = c.text)
         Spacer(Modifier.height(26.dp))
         val wide = Modifier.widthIn(max = 420.dp).fillMaxWidth()

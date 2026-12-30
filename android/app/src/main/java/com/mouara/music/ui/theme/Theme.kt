@@ -1,7 +1,6 @@
 package com.mouara.music.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -30,7 +29,7 @@ import com.mouara.music.core.Prefs
 import com.mouara.music.core.now
 import com.mouara.music.playback.NowPlaying
 
-/** Mouara palette: cozy minimal neutrals + one accent. */
+/** Mouara palette: clear glass over black, lit by the cover (5.0). One accent. */
 @Immutable
 data class MouaraColors(
     val dark: Boolean,
@@ -72,19 +71,19 @@ fun lightColors(accent: Color) = MouaraColors(
 
 fun darkColors(accent: Color, pureBlack: Boolean) = MouaraColors(
     dark = true,
-    bg = if (pureBlack) Color(0xFF000000) else Color(0xFF0E0E12),
-    bgElevated = Color(0xFF1C1C1E),
-    card = Color(0xFF1C1C1F),
-    cardPressed = Color(0xFF2A2A2E),
-    text = Color(0xFFF5F5F7),
-    text2 = Color(0xFFA0A0A8),
-    text3 = Color(0xFF6B6B73),
-    line = Color(0xFF2C2C30),
+    bg = if (pureBlack) Color(0xFF020204) else Color(0xFF0B0C11),
+    bgElevated = Color(0xFF15161C),
+    card = Color.White.copy(alpha = 0.075f),
+    cardPressed = Color.White.copy(alpha = 0.14f),
+    text = Color(0xFFF5F6F8),
+    text2 = Color(0xFFA9ADB7),
+    text3 = Color(0xFF7E828D),
+    line = Color.White.copy(alpha = 0.08f),
     accent = accent,
     onAccent = Color.White,
-    glassTint = Color(0xFF1A1A1E).copy(alpha = 0.42f),
-    glassRim = Color.White.copy(alpha = 0.22f),
-    chip = Color(0xFF232327),
+    glassTint = Color(0xFF090B11).copy(alpha = 0.34f),
+    glassRim = Color.White.copy(alpha = 0.6f),
+    chip = Color.White.copy(alpha = 0.10f),
 )
 
 val accentChoices: List<Pair<String, Color>> = listOf(
@@ -152,10 +151,10 @@ data class MouaraType(
 )
 
 fun mouaraType(f: FontFamily) = MouaraType(
-    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.ExtraBold, fontSize = 33.sp, lineHeight = 40.sp, letterSpacing = (-0.6).sp),
-    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = (-0.4).sp),
-    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
-    title3 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
+    largeTitle = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 33.sp, lineHeight = 40.sp, letterSpacing = (-1.1).sp),
+    title1 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = (-0.8).sp),
+    title2 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = (-0.5).sp),
+    title3 = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.35).sp),
     headline = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
     body = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
     callout = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
@@ -172,23 +171,11 @@ object M {
     val t: MouaraType @Composable get() = LocalType.current
 }
 
-@Composable
-fun isDarkTheme(): Boolean {
-    val mode by Prefs.theme.flow.collectAsState()
-    if (mode == "schedule") return darkByClock()
-    return when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-}
+/** Since 5.0 Mouara is dark everywhere: its glass lives from light on black. The old setting stays stored, unused. */
+fun isDarkTheme(): Boolean = true
 
 /** Dark between two hours of the day, also over midnight. */
 fun darkAt(hour: Int, from: Int, to: Int): Boolean = if (from == to) false else if (from < to) hour in from until to else hour >= from || hour < to
-
-@Composable
-private fun darkByClock(): Boolean {
-    val from by Fx.darkFrom.flow.collectAsState(); val to by Fx.darkTo.flow.collectAsState()
-    fun hour() = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val h by androidx.compose.runtime.produceState(hour()) { while (true) { value = hour(); kotlinx.coroutines.delay(30_000) } }
-    return darkAt(h, from, to)
-}
 
 /** Easier to read: the greys come closer to the text colour and lines are clearer. */
 private fun MouaraColors.sharper() = copy(text = if (dark) Color.White else Color.Black, text2 = lerp(text2, text, 0.55f), text3 = lerp(text3, text, 0.5f), line = lerp(line, text, 0.35f), chip = lerp(chip, text, 0.10f))

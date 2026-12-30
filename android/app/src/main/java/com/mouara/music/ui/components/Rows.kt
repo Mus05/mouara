@@ -1,5 +1,6 @@
 package com.mouara.music.ui.components
 
+import com.mouara.music.ui.glass.glassEdge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -127,7 +129,7 @@ fun marked(text: String, what: String?): AnnotatedString {
     val q = what?.trim().orEmpty()
     val at = if (q.length < 2) -1 else text.indexOf(q, ignoreCase = true)
     if (at < 0) return AnnotatedString(text)
-    return buildAnnotatedString { append(text); addStyle(SpanStyle(fontWeight = FontWeight.ExtraBold), at, at + q.length) }
+    return buildAnnotatedString { append(text); addStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold), at, at + q.length); val dim = Color.White.copy(alpha = 0.62f); if (at > 0) addStyle(SpanStyle(color = dim), 0, at); if (at + q.length < text.length) addStyle(SpanStyle(color = dim), at + q.length, text.length) }
 }
 
 /** Several songs chosen at once, in whatever list is open. The bar with what to do lies over the page (ui/shell/PickBar.kt). */
@@ -180,14 +182,14 @@ internal fun SwipeNext(song: Song, on: Boolean, modifier: Modifier, content: @Co
         },
     ) {
         if (away) Row(
-            Modifier.matchParentSize().background(c.accent.copy(alpha = 0.12f)).padding(start = 22.dp).graphicsLayer { val p = (x / 96.dp.toPx()).coerceIn(0f, 1f); alpha = p; scaleX = 0.7f + 0.3f * p; scaleY = scaleX; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) },
+            Modifier.matchParentSize().drawWithContent { clipRect(right = x) { this@drawWithContent.drawContent() } }.background(c.accent.copy(alpha = 0.14f)).padding(start = 22.dp).graphicsLayer { val p = (x / 96.dp.toPx()).coerceIn(0f, 1f); alpha = p; scaleX = 0.7f + 0.3f * p; scaleY = scaleX; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ic_list_ordered), null, tint = c.accent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(tr("Seterusnya", "Next"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.accent)
         }
-        Box(Modifier.fillMaxWidth().graphicsLayer { translationX = x }.then(if (away) Modifier.background(c.bg) else Modifier), content = content)
+        Box(Modifier.fillMaxWidth().graphicsLayer { translationX = x }, content = content)
     }
 }
 
@@ -237,13 +239,14 @@ private object Counted { val last = HashMap<String, Float>() }
 fun SoftChip(text: String, on: Boolean, h: Dp = 15.dp, v: Dp = 8.dp, onClick: () -> Unit) {
     val c = M.c
     val soft = Fx.on(Fx.chipSlide)
-    val bg = if (on) c.text else c.chip; val fg = if (on) c.bg else c.text
-    val p = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, spring(0.6f, 420f), label = "chip")
+    val p = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, if (soft) spring(0.6f, 420f) else tween(1), label = "chip")
+    val shape = com.kyant.shapes.Capsule()
     Box(
-        (if (soft) Modifier.graphicsLayer { val s = 1f + 0.05f * p.value; scaleX = s; scaleY = s } else Modifier).clip(com.kyant.shapes.Capsule())
-            .then(if (soft) Modifier.drawWithContent { drawRect(androidx.compose.ui.graphics.lerp(c.chip, c.text, p.value.coerceIn(0f, 1f))); drawContent() } else Modifier.background(bg))
+        Modifier.graphicsLayer { val s = 1f + 0.05f * p.value; scaleX = s; scaleY = s }.clip(shape)
+            .drawWithContent { drawRect(Color.White.copy(alpha = 0.065f + 0.14f * p.value.coerceIn(0f, 1f))); drawContent() }
+            .then(if (on) Modifier.glassEdge(shape, 0.9f) else Modifier)
             .pressable(onClick).padding(horizontal = h, vertical = v),
-    ) { Text(text, style = M.t.callout, color = if (soft) androidx.compose.animation.animateColorAsState(fg, tween(180), label = "chip-text").value else fg) }
+    ) { Text(text, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.text else c.text2) }
 }
 
 /** Tells when a finger comes down on this and when it is gone again, without taking anything from it. */

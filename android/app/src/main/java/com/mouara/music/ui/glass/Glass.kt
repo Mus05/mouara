@@ -89,34 +89,37 @@ fun Modifier.glass(
     val c = M.c
     val fill = if (tint.isSpecified) tint else c.glassTint
     val amount = Fx.glassAmount.now() / 100f
+    val milky = frostedChoice()
+    val edge = remember { OutlineCache() }
+    val tilt = LocalTiltLight.current
     if (level == GlassLevel.Frosted) {
-        val solid = if (c.dark) Color(0xFF26262B).copy(alpha = 0.92f) else Color(0xFFFDFDFE).copy(alpha = 0.94f)
+        val solid = Color(0xFF17191F).copy(alpha = 0.93f)
         return this
             .then(if (shadow) Modifier.drawBackdrop(emptyBackdrop(), { shape }, effects = {}, highlight = null, shadow = { Shadow(radius = 18.dp, color = Color.Black.copy(alpha = if (c.dark) 0.35f else 0.12f)) }) else Modifier)
             .clip(shape)
             .background(solid)
             .then(if (tint.isSpecified) Modifier.background(tint.copy(alpha = tint.alpha * 0.6f)) else Modifier)
-            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.08f else 0.30f), 0.5f to Color.Transparent))
-            .border(0.8.dp, Brush.linearGradient(listOf(c.glassRim, c.glassRim.copy(alpha = c.glassRim.alpha * 0.15f), c.glassRim.copy(alpha = c.glassRim.alpha * 0.6f))), shape)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.12f), 0.48f to Color.White.copy(alpha = 0.015f), 1f to Color.White.copy(alpha = 0.05f)))
+            .then(if (highlight) Modifier.glassEdge(shape, 0.9f) else Modifier)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
-            blur(blur.toPx() * amount)
+            blur(blur.toPx() * amount * if (milky) 2.6f else 1f)
             if (level == GlassLevel.Full) {
                 val p = pressProgress()
                 lens(lens.toPx() * (1f + 0.3f * p) * amount.coerceAtMost(1.5f), lensAmount.toPx() * (1f + 0.3f * p) * amount.coerceAtMost(1.5f), depthEffect = true, chromaticAberration = true)
             }
         },
-        highlight = if (highlight) ({ Highlight.Default.copy(alpha = if (c.dark) 0.7f else 1f) }) else null,
-        shadow = if (shadow) ({ Shadow(radius = 20.dp, color = Color.Black.copy(alpha = if (c.dark) 0.30f else 0.10f)) }) else null,
+        highlight = if (highlight) ({ Highlight.Default.copy(alpha = 0.55f) }) else null,
+        shadow = if (shadow) ({ Shadow(radius = 24.dp, color = Color.Black.copy(alpha = 0.42f)) }) else null,
         onDrawSurface = {
-            drawRect(fill)
-            // Specular sheen across the upper half and a faint caustic at the bottom: the "wet" look of liquid glass.
-            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = if (c.dark) 0.10f else 0.24f), 0.48f to Color.Transparent))
-            drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.White.copy(alpha = if (c.dark) 0.05f else 0.10f)))
+            drawRect(if (milky) fill.copy(alpha = (fill.alpha + 0.22f).coerceAtMost(0.9f)) else fill)
+            // Sheen across the upper half, a little light from below, and the bright edge: the "wet" look of liquid glass.
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.13f), 0.46f to Color.White.copy(alpha = 0.015f), 1f to Color.White.copy(alpha = 0.05f)))
+            if (highlight) rim(edge.of(shape, size, layoutDirection, this), rimBrush(size, 1f, tilt.value))
         },
     )
 }

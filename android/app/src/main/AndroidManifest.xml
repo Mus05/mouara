@@ -219,11 +219,50 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- Android Auto: the library in the car (playback/CarShelves.kt). -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+
+        <!-- Tasker and the like; does nothing unless switched on in the settings (playback/Control.kt). -->
+        <receiver
+            android:name=".playback.ControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mouara.music.control.PLAY" />
+                <action android:name="com.mouara.music.control.PAUSE" />
+                <action android:name="com.mouara.music.control.TOGGLE" />
+                <action android:name="com.mouara.music.control.NEXT" />
+                <action android:name="com.mouara.music.control.PREVIOUS" />
+                <action android:name="com.mouara.music.control.LIKE" />
+                <action android:name="com.mouara.music.control.SHUFFLE" />
+                <action android:name="com.mouara.music.control.PLAYLIST" />
+                <action android:name="com.mouara.music.control.SLEEP" />
+            </intent-filter>
+        </receiver>
+        <!-- Screen saver while charging. -->
+        <service
+            android:name=".widget.MouaraDream"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_mouara"
+            android:label="@string/dream"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
 
         <service
             android:name=".geng.BellJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- New albums and singles of followed artists, twice a day (data/Releases.kt). -->
+        <service
+            android:name=".data.ReleasesJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
@@ -316,6 +355,83 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_pill_info" />
         </receiver>
+        <receiver
+            android:name=".widget.SmallWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.NextWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_upnext">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.ListsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_lists">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lists_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WeekWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_week">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.FriendsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_friends">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_friends_info" />
+        </receiver>
+        <service
+            android:name=".playback.LikeTile"
+            android:exported="true"
+            android:icon="@drawable/ic_heart"
+            android:label="@string/tile_like"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <service
+            android:name=".playback.SleepTile"
+            android:exported="true"
+            android:icon="@drawable/ic_moon"
+            android:label="@string/tile_sleep"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />

@@ -1,5 +1,6 @@
 package com.mouara.music.ui.player
 
+import com.mouara.music.ui.glass.iris
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -77,6 +78,11 @@ import com.mouara.music.core.tr
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.pressable
+import com.mouara.music.ui.glass.glass
+import com.mouara.music.ui.glass.GlassIconButton
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.mouara.music.ui.theme.M
 import com.mouara.music.ui.theme.Mono
 import kotlin.math.cos
@@ -124,7 +130,7 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
     val thick by animateDpAsState(if (dragging) 11.dp else 6.dp, label = "t")
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(26.dp)
+            Modifier.fillMaxWidth().height(if (look == "wave" && !compact) 46.dp else 26.dp)
                 .pointerInput(dur) {
                     detectTapGestures { o -> if (dur > 0) PlayerConn.seek((o.x / size.width * dur).toLong()) }
                 }
@@ -173,19 +179,24 @@ fun Controls(fg: Color, modifier: Modifier = Modifier, big: Dp = 64.dp, showSide
     val shuffle by PlayerConn.shuffle.collectAsState()
     val repeat by PlayerConn.repeat.collectAsState()
     val large = Fx.bigControls.now(); val jumps = Fx.jumpButtons.now()
-    val main = if (large) big * 1.18f else big
+    // Buttons of real glass: the ring round each is part of its size.
+    val main = big * (if (large) 1.4f else 1.2f)
+    var spot by remember { mutableStateOf(Offset.Unspecified) }; val view = androidx.compose.ui.platform.LocalView.current
     val tight = large || (jumps && showSideButtons)
     val side = if (jumps && showSideButtons) 36.dp else if (large) 48.dp else 42.dp
     val levels = LocalLevels.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         if (showSideButtons) SmallIcon(R.drawable.ic_shuffle, if (shuffle) fg else fg.copy(alpha = 0.5f), active = shuffle, fg = fg, label = tr("Rawak", "Shuffle"), spin = 180f, box = side) { PlayerConn.toggleShuffle() }
         if (jumps) JumpButton(-1, fg)
-        SkipButton(R.drawable.io_play_back, tr("Lagu sebelum", "Previous song"), fg, main * 0.62f, -1, tight) { PlayerConn.prev() }
-        Box(Modifier.bassGlow(Fx.on(Fx.playGlow) && playing && levels != null, fg) { levels?.let { it.frame; it.beat } ?: 0f }.size(main).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
-            if (buffering && !playing) Spinner(fg, main * 0.6f, 3.dp)
-            else PlayPauseIcon(playing, fg, main * 0.78f, 3f)
+        SkipButton(R.drawable.io_play_back, tr("Lagu sebelum", "Previous song"), fg, main * 0.31f, -1, tight, glassBox = main * 0.73f) { PlayerConn.prev() }
+        Box(Modifier.bassGlow(Fx.on(Fx.playGlow) && playing && levels != null, fg) { levels?.let { it.frame; it.beat } ?: 0f }.size(main)
+            .onGloballyPositioned { spot = it.boundsInRoot().center }
+            .glass(CircleShape, tint = fg.copy(alpha = 0.05f), blur = 2.dp, lens = 20.dp, lensAmount = 34.dp).iris(CircleShape, on = playing && Fx.on(Fx.prism), width = 1.8.dp).clip(CircleShape)
+            .pressable({ Haptic.tap(); if (spot.isSpecified && view.width > 0) com.mouara.music.ui.glass.Light.ring(spot.x / view.width, spot.y / view.height); PlayerConn.toggle() }), contentAlignment = Alignment.Center) {
+            if (buffering && !playing) Spinner(fg, main * 0.44f, 3.dp)
+            else PlayPauseIcon(playing, fg, main * 0.46f, 3f)
         }
-        SkipButton(R.drawable.io_play_forward, tr("Lagu seterusnya", "Next song"), fg, main * 0.62f, 1, tight) { PlayerConn.next() }
+        SkipButton(R.drawable.io_play_forward, tr("Lagu seterusnya", "Next song"), fg, main * 0.31f, 1, tight, glassBox = main * 0.73f) { PlayerConn.next() }
         if (jumps) JumpButton(1, fg)
         if (showSideButtons) SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, if (repeat != 0) fg else fg.copy(alpha = 0.5f), active = repeat != 0, fg = fg, label = tr("Ulang", "Repeat"), spin = 360f, box = side) { PlayerConn.cycleRepeat() }
     }
@@ -221,38 +232,12 @@ fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
         bt = isBluetooth(am)
         onDispose { runCatching { ctx.unregisterReceiver(r) } }
     }
-    var dragging by remember { mutableStateOf(false) }
-    val thick by animateDpAsState(if (dragging) 10.dp else 6.dp, label = "v")
     var before by remember { mutableIntStateOf(0) }
+    fun set(v: Int) { if (v != vol) { vol = v; Haptic.tick(); runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } } }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        VolumeIcon(vol.toFloat() / max, fg, vol == 0) {
-            Haptic.tap()
-            val to = if (vol > 0) { before = vol; 0 } else before.takeIf { it > 0 } ?: (max / 3).coerceAtLeast(1)
-            vol = to; am.setStreamVolume(AudioManager.STREAM_MUSIC, to, 0)
-        }
-        BoxWithConstraints(
-            Modifier.weight(1f).padding(horizontal = 12.dp).height(26.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }) { ch, _ ->
-                        val v = ((ch.position.x / size.width) * max).toInt().coerceIn(0, max)
-                        if (v != vol) { vol = v; Haptic.tick(); am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures { o -> val v = ((o.x / size.width) * max).toInt().coerceIn(0, max); vol = v; am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
-                Box(Modifier.fillMaxWidth(vol.toFloat() / max).height(thick).background(fg.copy(alpha = 0.8f)))
-            }
-        }
-        LoudIcon(vol.toFloat() / max, fg)
-        Spacer(Modifier.width(10.dp))
-        Icon(
-            painterResource(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_speaker), tr("Peranti bunyi", "Sound device"), tint = fg.copy(alpha = 0.85f),
-            modifier = Modifier.size(22.dp).pressable({ openOutputSwitcher(ctx) }),
-        )
+        GlassVolume(vol, max, fg, Modifier.weight(1f), onMute = { if (vol > 0) { before = vol; set(0) } else set(before.takeIf { it > 0 } ?: (max / 3).coerceAtLeast(1)) }, onSet = ::set)
+        Spacer(Modifier.width(12.dp))
+        GlassIconButton(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_cast, { openOutputSwitcher(ctx) }, size = 54.dp, iconSize = 21.dp, tint = fg, surface = fg.copy(alpha = 0.05f), contentDescription = tr("Peranti bunyi", "Sound device"))
     }
 }
 

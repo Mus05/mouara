@@ -117,7 +117,7 @@ class Copies(private val store: Store) {
         /** Characters. The same number stands in firebase/make_rules.py. */
         const val ROOM = 200_000
 
-        internal fun lean(d: LibraryData) = LibraryData(liked = d.liked, likedAt = d.likedAt, playlists = d.playlists, albums = d.albums, artists = d.artists, savedPlaylists = d.savedPlaylists, pins = d.pins, later = d.later)
+        internal fun lean(d: LibraryData) = LibraryData(liked = d.liked, likedAt = d.likedAt, playlists = d.playlists, albums = d.albums, artists = d.artists, savedPlaylists = d.savedPlaylists, pins = d.pins, later = d.later, notes = d.notes, folders = d.folders, archived = d.archived, lines = d.lines)
         private fun JsonElement?.number() = (this as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong() ?: 0L
     }
 
@@ -155,10 +155,13 @@ object Bring {
         val lists = now.playlists.map { p -> val o = old.playlists.firstOrNull { it.id == p.id }; val more = o?.songs.orEmpty().filter { s -> p.songs.none { it.id == s.id } }; if (more.isEmpty()) p else p.copy(songs = p.songs + more, updatedAt = System.currentTimeMillis()) } + old.playlists.filter { it.id !in mine }
         fun <T> plus(a: List<T>, b: List<T>, k: (T) -> String): List<T> { val h = a.mapTo(HashSet(), k); return a + b.filter { k(it) !in h } }
         return now.copy(liked = now.liked + likes, likedAt = now.likedAt + likes.associate { it.id to (old.likedAt[it.id] ?: 0L) }, playlists = lists, albums = plus(now.albums, old.albums) { it.browseId },
-            artists = plus(now.artists, old.artists) { it.id }, savedPlaylists = plus(now.savedPlaylists, old.savedPlaylists) { it.id }, later = plus(now.later, old.later) { it.id })
+            artists = plus(now.artists, old.artists) { it.id }, savedPlaylists = plus(now.savedPlaylists, old.savedPlaylists) { it.id }, later = plus(now.later, old.later) { it.id },
+            notes = old.notes + now.notes, folders = old.folders.filterKeys { k -> lists.any { "playlist:${it.id}" == k } || now.savedPlaylists.any { it.key == k } || old.savedPlaylists.any { it.key == k } } + now.folders, lines = plus(now.lines, old.lines) { it.key })
     }
 
     /** Exactly as it was then. History and everything else that is not in a copy stays. */
     fun instead(now: LibraryData, old: LibraryData): LibraryData = now.copy(liked = old.liked + now.liked.filter { it.isLocal }, likedAt = old.likedAt + now.likedAt.filterKeys { k -> now.liked.any { it.isLocal && it.id == k } },
-        playlists = old.playlists, albums = old.albums, artists = old.artists, savedPlaylists = old.savedPlaylists, pins = old.pins, later = old.later)
+        playlists = old.playlists, albums = old.albums, artists = old.artists, savedPlaylists = old.savedPlaylists, pins = old.pins, later = old.later,
+        // A copy from before 4.2 has none of these; that is no reason to lose what was written since.
+        notes = old.notes + now.notes, folders = old.folders.ifEmpty { now.folders }, archived = old.archived, lines = (now.lines + old.lines).distinctBy { it.key })
 }

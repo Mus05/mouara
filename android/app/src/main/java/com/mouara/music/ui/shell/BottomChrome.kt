@@ -56,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
+import com.mouara.music.ui.glass.pane
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.mouara.music.R
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.drawBehind
@@ -63,6 +66,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.mouara.music.core.Fx
 import com.mouara.music.core.Haptic
 import com.mouara.music.core.Prefs
@@ -77,6 +81,7 @@ import com.mouara.music.ui.components.Overlay
 import com.mouara.music.data.Library
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
+import com.mouara.music.ui.player.PlayerOpen
 import com.mouara.music.ui.alive.TapFx
 import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.pressable
@@ -99,11 +104,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /*
- * The floating bar at the bottom: small player, liquid glass tabs (tap or drag the bead) and search.
+ * The floating bar at the bottom (5.0): one pane of liquid glass on two floors. The small player lies above, the tabs (tap
+ * or drag the bead) and search below it.
  *
- * Scrolling (3.2): there is one small player and one tab bar, and they move. As the page scrolls the tab bar gathers
- * into one round button while the player glides down beside it like a drop, lands and settles; scrolling back lifts it
- * up again. The finger leads every step, and all of it happens while laying out and drawing: nothing is recomposed.
+ * Scrolling folds the pane to one floor: the tabs gather into one round button while the player glides down beside it,
+ * lands and settles; scrolling back lifts it up again. The finger leads every step, and all of it happens while laying
+ * out and drawing: nothing is recomposed.
  */
 
 /** Where the floating bar is between open and folded. */
@@ -164,12 +170,21 @@ object Chrome {
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 private fun smooth(x: Float) = x * x * (3f - 2f * x)
 
-private val BarH = 64.dp
-private val SmallH = 60.dp
-private val BarGap = 10.dp
+private val BarH = 60.dp
+/** The round button the tabs gather into, and search beside it. */
+private val SmallH = 52.dp
+private val MiniH = 56.dp
+/** From the edge of the pane to what lies in it, open and folded. */
+private val Inset = 12.dp
+private val InsetFolded = 6.dp
+private val BarGap = 8.dp
+internal val PaneOpen = Inset + BarH + BarGap + MiniH + 8.dp
+internal val PaneBare = Inset + BarH + Inset
+internal val PaneFolded = 64.dp
+private val PaneShape = RoundedRectangle(38.dp)
 
-/** How far the small player comes down, which is also how much lower things may rest on the folded bar. */
-private val Drop = 66.dp
+/** How much lower things may rest on the folded bar. */
+private val Drop = PaneOpen - PaneFolded
 
 private val tabs = listOf(Tab.Home, Tab.Explore, Tab.Geng, Tab.Radio, Tab.Library)
 
@@ -190,44 +205,57 @@ internal fun BottomChrome(hasSong: Boolean, wide: Boolean) {
     Box(Modifier.fillMaxSize()) {
         // Soft fade so content does not collide with the floating bar.
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (wide) 96.dp else 120.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = if (c.dark) 0.55f else 0.35f)))),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (wide) 104.dp else 168.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))),
         )
         Layout(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 8.dp)
-                .then(if (wide) Modifier else Modifier.widthIn(max = 620.dp)).fillMaxWidth().graphicsLayer { jelly() },
+                .then(if (wide) Modifier else Modifier.widthIn(max = 620.dp)).fillMaxWidth().graphicsLayer { jelly() }
+                // It sinks out of the way as the player opens.
+                .graphicsLayer { val o = PlayerOpen.p.value; translationY = o * (PaneOpen + 60.dp).toPx(); alpha = 1f - PlayerOpen.part(0.5f, 0.95f) },
             content = {
+                Pane()
                 TabBar(gather)
-                SearchCircle()
+                SearchCircle(gather)
                 if (hasSong) MiniPlayer(gather, fall)
             },
         ) { parts, room ->
             val w = room.maxWidth
-            val h = BarH.roundToPx(); val small = SmallH.roundToPx(); val gap = BarGap.roundToPx()
-            val g = gather(); val f = fall()
-            val inset = (h - small) / 2f
-            // Open: tabs and search in one row, the player above them (beside them in landscape).
-            val share = (w - h - gap * 2) / 2
-            val tabsW = when { !wide -> w - h - gap; hasSong -> minOf(460.dp.roundToPx(), share); else -> minOf(460.dp.roundToPx(), w - h - gap) }
-            val start = when { !wide -> 0; hasSong -> (w - (tabsW + gap + share + gap + h)) / 2; else -> (w - (tabsW + gap + h)) / 2 }
-            val top = if (hasSong && !wide) h + gap else 0 // of the lower row
-            val searchOpen = when { !wide -> w - h; hasSong -> start + tabsW + gap + share + gap; else -> start + tabsW + gap }
-            val searchX = lerp(searchOpen.toFloat(), (w - h).toFloat(), g)
+            val h = BarH.roundToPx(); val small = SmallH.roundToPx(); val gap = BarGap.roundToPx(); val miniH = MiniH.roundToPx()
+            val g = gather(); val f = fall(); val level = f.coerceIn(0f, 1f)
+            val open = (if (hasSong && !wide) PaneOpen else PaneBare).roundToPx(); val folded = PaneFolded.roundToPx()
+            val inset = lerp(Inset.toPx(), InsetFolded.toPx(), if (wide) g else level)
+            val round = lerp(h.toFloat(), small.toFloat(), if (wide) g else level)
+            val paneH = lerp(open.toFloat(), folded.toFloat(), if (wide) g else f).roundToInt().coerceAtLeast(small)
+            // Landscape: everything stands in one row, in the middle of the screen as long as it is open.
+            val share = (w - Inset.roundToPx() * 2 - h - gap * 2) / 2
+            val tabsW = if (!wide) w - Inset.roundToPx() * 2 - h - gap else minOf(460.dp.roundToPx(), if (hasSong) share else w - Inset.roundToPx() * 2 - h - gap)
+            val full = if (!wide) w else Inset.roundToPx() * 2 + tabsW + gap + h + if (hasSong) share + gap else 0
+            val paneW = lerp(full.toFloat(), w.toFloat(), if (wide) g else 0f).roundToInt(); val x0 = (w - paneW) / 2f
+            val total = open; val y0 = total - paneH
 
-            val bar = parts[0].measure(Constraints.fixed(tabsW, h))
-            val search = parts[1].measure(Constraints())
-            val player = parts.getOrNull(2)
-            val left = lerp(if (wide) (start + tabsW + gap).toFloat() else 0f, (small + gap).toFloat(), g)
-            val right = lerp(if (wide) (searchOpen - gap).toFloat() else w.toFloat(), (w - h - gap).toFloat(), g)
-            val y = if (wide) inset * g else lerp(0f, top + inset, f)
-            val mini = player?.measure(Constraints.fixed((right - left).roundToInt().coerceAtLeast(1), lerp(h.toFloat(), small.toFloat(), (if (wide) g else f).coerceIn(0f, 1f)).roundToInt()))
-            layout(w, top + h) {
-                bar.place(lerp(start.toFloat(), 0f, g).roundToInt(), top)
-                search.place(searchX.roundToInt(), top)
-                mini?.place(left.roundToInt(), y.roundToInt())
+            val pane = parts[0].measure(Constraints.fixed(paneW, paneH))
+            val bar = parts[1].measure(Constraints.fixed(tabsW, h))
+            val search = parts[2].measure(Constraints.fixed(round.roundToInt(), round.roundToInt()))
+            val left = if (wide) lerp(Inset.toPx() + tabsW + gap, InsetFolded.toPx() + small + gap, g) else lerp(Inset.toPx() - 2.dp.toPx(), InsetFolded.toPx() + small + gap, g)
+            val right = if (wide) lerp(Inset.toPx() + h + gap, InsetFolded.toPx() + small + gap, g) else lerp(8.dp.toPx(), InsetFolded.toPx() + small + gap, g)
+            val mini = parts.getOrNull(3)?.measure(Constraints.fixed((paneW - left - right).roundToInt().coerceAtLeast(1), miniH))
+            val low = total - inset - round
+            layout(w, total) {
+                pane.place(x0.roundToInt(), y0)
+                // The tabs keep their full height while the pane folds round them; their middle is what counts.
+                bar.place((x0 + inset).roundToInt(), (low + round / 2f - h / 2f).roundToInt())
+                search.place((x0 + paneW - inset - round).roundToInt(), low.roundToInt())
+                mini?.place((x0 + left).roundToInt(), (if (wide) total - paneH / 2f - miniH / 2f else lerp(8.dp.toPx(), total - folded / 2f - miniH / 2f, f)).roundToInt())
             }
         }
     }
+}
+
+/** The glass itself. It takes the touches that hit nothing, so they do not fall through to the page. */
+@Composable
+private fun Pane() {
+    Box(Modifier.fillMaxSize().glass(PaneShape, tint = M.c.glassTint.copy(alpha = 0.46f), blur = 9.dp, lens = 22.dp, lensAmount = 36.dp).pointerInput(Unit) { detectTapGestures { } })
 }
 
 /** Liquid squash-and-stretch from the scroll speed ([Chrome.kick]), anchored at the bottom. */
@@ -239,14 +267,23 @@ private fun GraphicsLayerScope.jelly() {
     transformOrigin = TransformOrigin(0.5f, 1f)
 }
 
+/** Where search grows from (ui/screens/SearchScreen.kt). */
+internal var searchSpot by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+internal var searchTapped = false
+
 @Composable
-private fun SearchCircle() {
+private fun SearchCircle(gather: () -> Float) {
     val c = M.c
     val selected = Nav.tab == Tab.Search
-    GlassIconButton(
-        R.drawable.io_search, { Haptic.tap(); Chrome.collapsed = false; Nav.select(Tab.Search) }, size = BarH, iconSize = 24.dp,
-        tint = if (selected) c.accent else c.text, contentDescription = tr("Cari", "Search"),
-    )
+    val scope = rememberCoroutineScope()
+    val hl = remember(scope) { InteractiveHighlight(scope) }
+    Box(
+        Modifier.fillMaxSize().onGloballyPositioned { searchSpot = it.boundsInRoot() }
+            .graphicsLayer { val p = hl.pressProgress; scaleX = 1f + 0.08f * p; scaleY = scaleX }
+            .pane(CircleShape, strength = if (selected) 1.7f else 1f).then(hl.modifier).then(hl.gestureModifier)
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { Haptic.tap(); searchTapped = Nav.tab != Tab.Search; Chrome.collapsed = false; Nav.select(Tab.Search) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(R.drawable.io_search), tr("Cari", "Search"), tint = if (selected) c.accent else c.text, modifier = Modifier.size(23.dp)) }
 }
 
 /** The liquid glass tabs. Folded, the chosen one is a round button that opens the bar again. */
@@ -255,35 +292,40 @@ private fun TabBar(gather: () -> Float) {
     val c = M.c
     val labels by Prefs.navLabels.flow.collectAsState()
     val selected = tabs.indexOf(Nav.tab).coerceAtLeast(0)
-    val frosted = glassLevel() == GlassLevel.Frosted
+    val frosted = glassLevel() == GlassLevel.Frosted; val light = com.mouara.music.ui.glass.LocalLight.current
     Box(Modifier.fillMaxSize()) {
         LiquidBottomTabs(
             selectedTabIndex = { tabs.indexOf(Nav.tab).coerceAtLeast(0) },
             onTabSelected = { i -> Haptic.tap(); Nav.select(tabs[i]) },
             // The bead lies over the chosen tab and takes its touches.
-            onReselect = { Haptic.tap(); Nav.select(Nav.tab) },
+            // From search it is the way back to that tab, not a second tap on it.
+            onReselect = { Haptic.tap(); Nav.select(tabs[tabs.indexOf(Nav.tab).coerceAtLeast(0)]) },
             onHold = { i -> Haptic.thump(); tabShortcuts(tabs[i]) },
             trail = Fx.on(Fx.tabTrail),
             backdrop = LocalBackdrop.current,
             tabsCount = tabs.size,
             modifier = Modifier.fillMaxSize(),
-            accent = c.accent,
-            light = !c.dark,
+            accent = Color.White,
+            light = false,
+            hollow = true,
+            glow = listOf(Color.White, androidx.compose.ui.graphics.lerp(light.b, Color.White, 0.4f), androidx.compose.ui.graphics.lerp(light.a, Color.White, 0.62f)),
+            under = light.a,
+            chosen = { Nav.tab != Tab.Search },
             barHeight = BarH,
             fold = gather,
             foldedSize = SmallH,
             // Without real glass the page's words would show through the tabs.
-            surface = if (!frosted) Color.Unspecified else if (c.dark) Color(0xFF26262B).copy(alpha = 0.92f) else Color(0xFFFDFDFE).copy(alpha = 0.94f),
+            surface = if (frosted) Color(0xFF1D1F26) else Color(0xFF14161C).copy(alpha = 0.55f),
         ) {
             tabs.forEachIndexed { i, t ->
-                val on = i == selected
+                val on = i == selected && (Nav.tab != Tab.Search || gather() > 0.5f)
                 LiquidBottomTab({ Haptic.tap(); Nav.select(t) }, onLongClick = { Haptic.thump(); tabShortcuts(t) }, modifier = Modifier.graphicsLayer {
                     // Every tab is drawn towards the middle of the round button; only the chosen one is still there at the end.
                     translationX = (SmallH.toPx() / 2f - 4.dp.toPx() - size.width * (i + 0.5f)) * gather()
                 }.graphicsLayer { alpha = if (on) 1f else 1f - part(gather(), 0f, 0.5f) }) {
-                    TabIcon(tabIcon(t, on), tabLabel(t), c.text, c.accent, on, labels, gather)
+                    TabIcon(tabIcon(t, false), tabIcon(t, true), tabLabel(t), if (on) c.text else c.text2, c.text, on, labels, gather)
                     if (labels) Text(
-                        tabLabel(t), style = M.t.caption2.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1,
+                        tabLabel(t), style = M.t.caption2.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (on) c.text else c.text2, maxLines = 1,
                         modifier = Modifier.graphicsLayer { alpha = 1f - part(gather(), 0f, 0.5f) },
                     )
                 }
@@ -307,7 +349,7 @@ private fun FoldedButton() {
 
 /** Tab icon that pops (squash, then a springy overshoot) when its tab becomes selected, and takes the accent as the bar folds. */
 @Composable
-private fun TabIcon(icon: Int, label: String, tint: Color, accent: Color, selected: Boolean, named: Boolean, gather: () -> Float) {
+private fun TabIcon(line: Int, full: Int, label: String, tint: Color, accent: Color, selected: Boolean, named: Boolean, gather: () -> Float) {
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(selected) {
         if (selected) {
@@ -316,13 +358,27 @@ private fun TabIcon(icon: Int, label: String, tint: Color, accent: Color, select
         }
     }
     val under = M.t.caption2.lineHeight
+    // The outline fills from below like a drop, with a wave on top that comes to rest.
+    val fills = Fx.on(Fx.tabFill)
+    val level = remember { androidx.compose.animation.core.Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected) { if (fills) level.animateTo(if (selected) 1f else 0f, if (selected) spring(0.9f, 60f) else spring(1f, 420f)) else level.snapTo(if (selected) 1f else 0f) }
+    val way = remember { androidx.compose.ui.graphics.Path() }
     Box(Modifier.size(24.dp).graphicsLayer {
         scaleX = pop.value; scaleY = pop.value
         // Without its name the icon moves to the middle.
         translationY = (1f - pop.value) * 10f + if (named) gather() * (under.toPx() + 2.dp.toPx()) / 2f else 0f
     }) {
-        Icon(painterResource(icon), label, tint = tint, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (selected) 1f - gather() else 1f })
-        if (selected) Icon(painterResource(icon), null, tint = accent, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = gather() })
+        Icon(painterResource(line), label, tint = tint, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - level.value })
+        Icon(painterResource(full), null, tint = accent, modifier = Modifier.fillMaxSize().drawWithContent {
+            val v = level.value
+            if (v >= 0.995f) { drawContent(); return@drawWithContent }
+            if (v <= 0.005f) return@drawWithContent
+            val h = size.height; val swing = h * 0.11f * sin(v * PI.toFloat()); val top = h * (1.08f - 1.16f * v)
+            way.reset(); way.moveTo(-2f, h + 2f); var x = -2f
+            while (x <= size.width + 2f) { way.lineTo(x, top + swing * sin(x / size.width * 6.5f + v * 11f)); x += size.width / 14f }
+            way.lineTo(size.width + 2f, h + 2f); way.close()
+            clipPath(way) { this@drawWithContent.drawContent() }
+        })
     }
 }
 
@@ -349,10 +405,9 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
                 val p = fall()
                 val way = if (p in 0f..1f) sin(p * PI.toFloat()) else 0f
                 val past = if (p > 1f) p - 1f else 0f
-                scaleY = 1f + 0.10f * way - 1.6f * past
-                scaleX = 1f - 0.035f * way + 0.35f * past
+                scaleY = 1f + 0.05f * way - 0.8f * past
+                scaleX = 1f - 0.02f * way + 0.2f * past
             }
-            .glass(Capsule(), tint = c.glassTint)
             .pointerInput(s.id) {
                 detectHorizontalDragGestures(onDragEnd = {
                     if (drag < -120) PlayerConn.next() else if (drag > 120) PlayerConn.prev()
@@ -369,14 +424,16 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
             }
             .pressable({ Nav.playerOpen = true }),
     ) {
-        if (!ring) SongLine(c.text.copy(alpha = 0.35f), Modifier.align(Alignment.BottomStart))
+        if (!ring) SongLine(c.text.copy(alpha = 0.35f), Modifier.align(Alignment.BottomStart).padding(bottom = 2.dp))
         if (Fx.on(Fx.glassSheen)) Box(Modifier.matchParentSize().clip(Capsule()).sheen(s.id, true, 0.26f))
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(start = 4.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             val turn = if (spin && playing) com.mouara.music.ui.alive.drifting(0f, 360f, 9000) else null
-            Artwork(s.thumbnail, Modifier.then(if (ring) Modifier.songRing(c.accent, c.text.copy(alpha = 0.14f)) else Modifier).size(48.dp).onGloballyPositioned { TapFx.target = it.boundsInRoot().center }.graphicsLayer {
+            Artwork(s.thumbnail, Modifier.then(if (ring) Modifier.songRing(c.accent, c.text.copy(alpha = 0.14f)) else Modifier).size(48.dp).onGloballyPositioned { if (PlayerOpen.p.value < 0.002f) TapFx.target = it.boundsInRoot().center }.graphicsLayer {
                 val p = fall().coerceIn(0f, 1f)
                 scaleX = lerp(1f, 44f / 48f, p); scaleY = scaleX
                 transformOrigin = TransformOrigin(0f, 0.5f)
+                // The player borrows it on its way up.
+                alpha = if (PlayerOpen.p.value > 0.002f) 0f else 1f
                 rotationZ = if (!Fx.moves) 0f else -12f * sin(p * PI.toFloat()) + (turn?.value ?: 0f)
                 // Inside the ring the cover is a little smaller.
                 if (ring) { scaleX *= 0.88f; scaleY = scaleX; transformOrigin = TransformOrigin(0.5f, 0.5f) }
@@ -385,35 +442,39 @@ private fun MiniPlayer(gather: () -> Float, fall: () -> Float) {
             Spacer(Modifier.layout { m, _ -> val gap = lerp(10.dp.toPx(), 6.dp.toPx(), fall().coerceIn(0f, 1f)).roundToInt(); m.measure(Constraints.fixed(gap, 0)); layout(gap, 0) {} })
             Box(Modifier.weight(1f).then(if (follow) Modifier.graphicsLayer { translationX = drag * 0.55f; alpha = 1f - (kotlin.math.abs(drag) / 420f).coerceIn(0f, 0.7f) } else Modifier)) {
                 SlideIn(s, slide, Modifier.fillMaxWidth(), { it.id }) { s -> Column(Modifier.fillMaxWidth()) {
-                    Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (marquee) Modifier.softEnd().basicMarquee(iterations = 3, initialDelayMillis = 3000, repeatDelayMillis = 4000) else Modifier)
+                    Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (marquee) Modifier.softEnd().basicMarquee(iterations = 3, initialDelayMillis = 3000, repeatDelayMillis = 4000) else Modifier)
                     Text(s.artistText, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } }
             }
             // The heart steps aside as the bar folds, so the words keep their room.
             Box(
-                Modifier.layout { m, room ->
-                    val keep = 1f - gather()
-                    val it = m.measure(room)
-                    layout((it.width * keep).roundToInt(), it.height) { if (keep > 0.02f) it.place(((it.width * keep - it.width) / 2f).roundToInt(), 0) }
-                }.graphicsLayer { alpha = 1f - part(gather(), 0f, 0.6f) }
+                Modifier.stepsAside(gather)
                     .size(40.dp).heartBurst(liked, s.id, c.accent).clip(CircleShape).pressable({ if (liked) Haptic.tap() else Haptic.thump(); Library.toggleLike(s) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(if (liked) R.drawable.io_heart else R.drawable.ic_heart), if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like"), tint = if (liked) c.accent else c.text, modifier = Modifier.size(22.dp))
             }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(c.text).pressable({ Haptic.tap(); PlayerConn.toggle() }),
+                Modifier.size(44.dp).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.toggle() }),
                 contentAlignment = Alignment.Center,
             ) {
-                if (buffering && !playing) Spinner(c.bg, 20.dp, 2.dp)
-                else PlayPauseIcon(playing, c.bg, 20.dp, 1.5f)
+                if (buffering && !playing) Spinner(c.text, 22.dp, 2.dp)
+                else PlayPauseIcon(playing, c.text, 24.dp, 1.5f)
             }
-            Box(Modifier.size(42.dp).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.next() }), contentAlignment = Alignment.Center) {
+            // Folded there is room for one button only, and that is play.
+            Box(Modifier.stepsAside(gather).size(42.dp).clip(CircleShape).pressable({ Haptic.tap(); PlayerConn.next() }), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.io_play_forward), tr("Lagu seterusnya", "Next song"), tint = c.text, modifier = Modifier.size(24.dp))
             }
         }
     }
 }
+
+/** Gives its room to the words as the bar folds. */
+private fun Modifier.stepsAside(gather: () -> Float): Modifier = layout { m, room ->
+    val keep = 1f - gather()
+    val it = m.measure(room)
+    layout((it.width * keep).roundToInt(), it.height) { if (keep > 0.02f) it.place(((it.width * keep - it.width) / 2f).roundToInt(), 0) }
+}.graphicsLayer { alpha = 1f - part(gather(), 0f, 0.6f) }
 
 /** The last letters fade instead of being cut. In a layer of its own, so a moving title does not redraw the glass. */
 private fun Modifier.softEnd(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {

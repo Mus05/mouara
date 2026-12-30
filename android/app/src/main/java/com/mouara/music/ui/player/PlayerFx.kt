@@ -413,6 +413,7 @@ fun songInfoSheet(s: Song) = Overlay.sheet { _ ->
     line(tr("Tempoh", "Length"), if (here && dur > 0) formatTime(dur) else s.durationSec?.let { formatTime(it * 1000L) })
     if (here) { line(tr("Bunyi", "Sound"), NowPlaying.badge.value); line("itag", stream?.itag?.toString()); line(tr("Kelantangan asal", "Loudness"), stream?.loudnessDb?.let { "%+.1f dB".format(it) }); line(tr("Lirik", "Lyrics"), lyrics?.source) }
     line(tr("Didengar", "Played"), (lib.stats.songPlays[s.id] ?: 0).let { tr("$it kali", "$it times") })
+    line(tr("Kali pertama", "First"), Library.firsts(lib)[s.id]?.let { java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it)) })
     line(tr("Terakhir", "Last"), lib.history.firstOrNull { it.song.id == s.id }?.let { java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.at)) })
     line(tr("Dalam telefon", "On this phone"), if (s.isLocal || Library.isDownloaded(s.id)) tr("Ya", "Yes") else tr("Tidak", "No"))
     Spacer(Modifier.size(10.dp))

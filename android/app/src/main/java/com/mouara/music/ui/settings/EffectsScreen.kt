@@ -116,10 +116,9 @@ fun EffectsScreen() {
             }
         }
         item(key = "line") {
-            SLabel(tr("Garis masa dan langit Utama", "Time line and Home sky"))
+            SLabel(tr("Garis masa", "Time line"))
             SGroup {
-                SChoice(R.drawable.ic_audio_lines, tr("Gaya garis masa", "Time line style"), Fx.scrubStyle, listOf("plain" to tr("Biasa", "Plain"), "wavy" to tr("Beralun", "Wavy"), "wave" to tr("Bar (hiasan)", "Bars (decoration)"))) { Fx.touched() }
-                SChoice(R.drawable.ic_cloud_moon, tr("Latar Utama", "Home background"), Fx.homeSky, listOf("both" to tr("Aurora dan gelembung", "Aurora and bubbles"), "aurora" to "Aurora", "bubbles" to tr("Gelembung", "Bubbles"), "stars" to tr("Bintang", "Stars"), "off" to tr("Mati", "Off")), divider = false) { Fx.touched() }
+                SChoice(R.drawable.ic_audio_lines, tr("Gaya garis masa", "Time line style"), Fx.scrubStyle, listOf("plain" to tr("Biasa", "Plain"), "wavy" to tr("Beralun", "Wavy"), "wave" to tr("Gelombang", "Waveform")), divider = false) { Fx.touched() }
             }
         }
         Fx.Group.entries.forEach { g ->
@@ -170,7 +169,7 @@ private fun FxPreview() {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                SlideIn(n % 2, Fx.on(Fx.titleSlide)) { k -> Text(if (k == 0) song?.title ?: "Mouara" else tr("Pratonton", "Preview"), style = M.t.title3.copy(fontWeight = FontWeight.Bold), color = white, maxLines = 1) }
+                SlideIn(n % 2, Fx.on(Fx.titleSlide)) { k -> Text(if (k == 0) song?.title ?: "Mouara" else tr("Pratonton", "Preview"), style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = white, maxLines = 1) }
                 Text(Fx.levelName(Fx.level.now()), style = M.t.subhead, color = white.copy(alpha = 0.75f))
             }
             Box(Modifier.size(42.dp).heartBurst(liked, "preview", Color(0xFFFF375F)).clip(CircleShape).background(white.copy(alpha = 0.14f)).pressable({ liked = !liked; if (liked) Haptic.thump() else Haptic.tap() }), contentAlignment = Alignment.Center) {

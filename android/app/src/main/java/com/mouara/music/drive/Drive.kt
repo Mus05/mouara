@@ -26,8 +26,22 @@ object DrivePrefs {
     val barX = int("drive_bar_x", -1)                // 0..1000 of the free width, -1 = default place
     val barY = int("drive_bar_y", -1)
 
-    val shared: List<Pref<*>> = listOf(split, bar, keepOn, vehicle, avoidTolls)
-    val privateToPhone: List<Pref<*>> = listOf(home, work, recent, barX, barY)
+    // 4.2
+    val places = str("drive_places", "")             // other favourite places, one a line: name, tab, address
+    val autoOn = str("drive_auto", "")               // Bluetooth devices (addresses) that open driving mode
+    val speakSongs = str("drive_speak", "off")       // off | drive | always
+    val readChat = bool("drive_read_chat", false)    // messages of the gang are read out while driving
+    val bigger = bool("drive_bigger", false)
+
+    val shared: List<Pref<*>> = listOf(split, bar, keepOn, vehicle, avoidTolls, speakSongs, readChat, bigger)
+    val privateToPhone: List<Pref<*>> = listOf(home, work, recent, barX, barY, places, autoOn)
+
+    fun favourites(): List<Pair<String, String>> = places.value.split('\n').mapNotNull { l -> val n = l.substringBefore('\t'); val a = l.substringAfter('\t', ""); if (n.isBlank() || a.isBlank()) null else n to a }
+    fun favourite(name: String, address: String?) {
+        fun flat(s: String) = s.replace(Regex("[\\n\\t]"), " ").trim()
+        val rest = favourites().filterNot { it.first.equals(flat(name), true) }
+        places.value = (if (address.isNullOrBlank()) rest else rest + (flat(name) to flat(address))).take(12).joinToString("\n") { it.first + "\t" + it.second }
+    }
 
     fun recents(): List<String> = recent.value.split('\n').filter { it.isNotBlank() }
     fun remember(place: String) {

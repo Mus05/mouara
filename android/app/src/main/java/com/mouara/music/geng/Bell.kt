@@ -65,6 +65,7 @@ object Bell {
         job = scope.launch {
             c.gangs.filterNotNull().map { it.keys to it.mapValues { g -> g.value.name } }.distinctUntilChanged().collectLatest { (gangs, names) ->
                 coroutineScope {
+                    gangs.forEach { g -> launch { c.friends(g).collect { com.mouara.music.widget.MoreWidgets.told(ctx, it, c.me) } } }
                     gangs.forEach { g -> launch { combine(Inbox(c).channels(g), c.channels(g), c.friends(g)) { n, ch, f -> channelRings(c.me.orEmpty(), g, names[g].orEmpty(), n, ch, f) }.collect { ring(ctx, it) } } }
                     if (gangs.isNotEmpty()) launch { combine(Inbox(c).direct(), combine(gangs.map { c.friends(it) }) { l -> l.flatMap { it }.associateBy { it.id } }) { n, f -> directRings(c.me.orEmpty(), n, f) }.collect { ring(ctx, it) } }
                 }
@@ -86,6 +87,7 @@ object Bell {
         if (new.isEmpty()) return
         new.forEach { told[it.place.mark] = it.at }
         GengPrefs.rungAt.value = maxOf(GengPrefs.rungAt.value, new.maxOf { it.at })
+        if (!ChatPrefs.quietNow()) com.mouara.music.drive.Speaker.messages(new.map { it.title.substringBefore(" · ").removePrefix("#") to it.text })
         if (watching || !GengPrefs.rings.value || ChatPrefs.quietNow()) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         new.forEach { r ->

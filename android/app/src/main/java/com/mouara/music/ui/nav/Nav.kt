@@ -47,6 +47,36 @@ sealed interface Route {
     data object SpotifyLogin : Route
     data object Spotify : Route
     data object Nfc : Route
+    // 4.2
+    /** Playlists in one folder; without a name, the archive. */
+    data class Folder(val name: String?) : Route
+    data object Tags : Route
+    data class Tag(val name: String) : Route
+    data class SmartList(val id: String?) : Route
+    data class Compare(val a: String, val b: String) : Route
+    data class FixList(val id: String) : Route
+    data object ImportList : Route
+    data object Releases : Route
+    data class LyricsEdit(val song: com.mouara.music.yt.Song) : Route
+    data class LyricsSync(val song: com.mouara.music.yt.Song) : Route
+    data object KeptLines : Route
+    data object Profiles : Route
+    data object Changed : Route
+    data object Voice : Route
+    data object Checkup : Route
+    data object Guide : Route
+    data object StatsCompare : Route
+    data object StatsPlaylists : Route
+    data class ArtistGraph(val name: String) : Route
+    data class RadioMaker(val seeds: List<com.mouara.music.yt.Song> = emptyList()) : Route
+    data object Unheard : Route
+    data object Charts : Route
+    data class SongPage(val song: com.mouara.music.yt.Song) : Route
+    data object HomeOrder : Route
+    data object EqPoints : Route
+    data object Hearing : Route
+    data object Ambience : Route
+    data object FindByLyrics : Route
     /** Puts the songs of one of Mouara's own playlists in another order. */
     data class Rearrange(val id: String) : Route
     /** Pair devices: let this phone be controlled, or scan another device to control it. */

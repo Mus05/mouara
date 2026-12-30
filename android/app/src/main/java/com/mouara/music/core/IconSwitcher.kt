@@ -22,12 +22,12 @@ object IconSwitcher {
     }
 
     val icons = listOf(
-        AppIcon("Default", R.drawable.icon_bg_mouara, R.drawable.icon_fg_drop),
-        AppIcon("Midnight", R.drawable.icon_bg_midnight, R.drawable.icon_fg_drop),
-        AppIcon("Pearl", R.drawable.icon_bg_pearl, R.drawable.icon_fg_drop_color),
-        AppIcon("Sunset", R.drawable.icon_bg_sunset, R.drawable.icon_fg_drop),
-        AppIcon("Ocean", R.drawable.icon_bg_ocean, R.drawable.icon_fg_drop),
-        AppIcon("Aurora", R.drawable.icon_bg_aurora, R.drawable.icon_fg_drop),
+        AppIcon("Default", R.drawable.icon5_default_bg, R.drawable.icon5_default_fg),
+        AppIcon("Midnight", R.drawable.icon5_midnight_bg, R.drawable.icon5_midnight_fg),
+        AppIcon("Pearl", R.drawable.icon5_pearl_bg, R.drawable.icon5_pearl_fg),
+        AppIcon("Sunset", R.drawable.icon5_sunset_bg, R.drawable.icon5_sunset_fg),
+        AppIcon("Ocean", R.drawable.icon5_ocean_bg, R.drawable.icon5_ocean_fg),
+        AppIcon("Aurora", R.drawable.icon5_aurora_bg, R.drawable.icon5_aurora_fg),
     )
 
     /** Choices of 3.0 and 3.1. Their entries stay in the manifest with the original icon: whoever had chosen one keeps an app in the launcher. */

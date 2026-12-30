@@ -109,8 +109,8 @@ object Prefs {
     val font = str("font", "plus_jakarta_sans")
     val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
     val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono | custom
-    val playerStyle = str("player_style", "immersive")     // immersive | card
-    val playerBackground = str("player_bg", "flow")        // flow | blur | solid
+    val playerStyle = str("player_style", "disc")          // disc | immersive | card
+    val playerBackground = str("player_bg", "flow")        // flow (light) | river | blur | solid
     val visualizer = str("visualizer", "bars")             // off | bars | wave | ring | dots | mirror
     val videoQuality = str("video_quality", "auto")        // auto (HD on Wi-Fi) | hd | sd
     val tapFx = str("tap_fx", "random")                    // off | drop | vinyl | notes | random
@@ -194,7 +194,7 @@ object Prefs {
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
             widgetStyle, widgetLyrics, ytAutoSync, ytPushLikes, updateAuto,
-        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared + Eco.prefs + com.mouara.music.playback.Ways.shared + com.mouara.music.geng.ChatPrefs.shared
+        ) + com.mouara.music.island.IslandPrefs.all + com.mouara.music.drive.DrivePrefs.shared + Fx.shared + Eco.prefs + com.mouara.music.playback.Ways.shared + com.mouara.music.geng.ChatPrefs.shared + Opt.shared
     }
 
     /** What an account carries from phone to phone: all of the above, except what depends on the phone itself. */
@@ -208,7 +208,7 @@ object Prefs {
             ytCookie, ytDataSyncId, ytVisitor, ytName, ytHandle, ytAvatar, ytLastSync,
             spotifyClientId, spotifyToken, spotifyRefresh, spotifyExpires, spotifyName, spotifyCookie, spotifyAvatar,
             lastBackup, firstRun, installedAt, phoneScore, updateTest, updateChecked, updateSeen, lookVersion,
-        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone + com.mouara.music.geng.GengPrefs.all + com.mouara.music.account.Saver.prefs + EcoMeter.prefs + Stops.prefs + Lock.prefs + com.mouara.music.playback.Ways.privateToPhone + com.mouara.music.playback.Alarms.prefs + com.mouara.music.geng.ChatPrefs.privateToPhone + com.mouara.music.geng.Plans.prefs + com.mouara.music.geng.Jams.prefs
+        ) + com.mouara.music.drive.DrivePrefs.privateToPhone + Fx.privateToPhone + com.mouara.music.geng.GengPrefs.all + com.mouara.music.account.Saver.prefs + EcoMeter.prefs + Stops.prefs + Lock.prefs + com.mouara.music.playback.Ways.privateToPhone + com.mouara.music.playback.Alarms.prefs + com.mouara.music.geng.ChatPrefs.privateToPhone + com.mouara.music.geng.Plans.prefs + com.mouara.music.geng.Jams.prefs + Opt.privateToPhone + Profiles.prefs
     }
 
     lateinit var sp: SharedPreferences
@@ -219,7 +219,8 @@ object Prefs {
         if (accent.value == "pearl") accent.reset()
         if (appIcon.value == "Cocoa" || appIcon.value == "Drop") appIcon.value = "Default" // both show the original icon now
         if (lookVersion.value in 1..3) playerStyle.reset() // 3.0 had chosen the card for everybody
-        if (lookVersion.value in 1..4) lookVersion.value = 5
+        // 5.0 is a new look: the player starts with the disc for everybody, whatever was chosen for the looks before.
+        if (lookVersion.value < 6) { playerStyle.reset(); playerBackground.reset(); lookVersion.value = 6 }
     }
 
     fun init(ctx: Context) {

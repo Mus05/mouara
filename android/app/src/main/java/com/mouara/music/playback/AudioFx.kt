@@ -10,13 +10,14 @@ import android.os.Handler
 import android.os.Looper
 import com.mouara.music.App
 import com.mouara.music.core.Net
+import com.mouara.music.core.Opt
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SavedEq(val name: String, val bands: List<Float>)
+data class SavedEq(val name: String, val bands: List<Float>, val points: List<EqPoint> = emptyList())
 
 /**
  * The sound settings, from the UI to [SoundEngine]. Since 2.0 Mouara does its own processing instead of using the
@@ -32,10 +33,17 @@ object AudioFx {
     /** The ten band levels in dB. */
     val levels = MutableStateFlow(List(EQ_BANDS.size) { 0f })
     val saved = MutableStateFlow<List<SavedEq>>(emptyList())
+    /** Free filters next to the ten bands: up to [SoundEngine.MAX_POINTS]. */
+    val points = MutableStateFlow<List<EqPoint>>(emptyList())
+    fun setPoints(l: List<EqPoint>) { load(); points.value = l.take(SoundEngine.MAX_POINTS); Opt.eqPoints.value = EqPoint.write(points.value); if (l.isNotEmpty()) { Prefs.eqEnabled.value = true; Prefs.fxOn.value = true }; apply() }
+    /** Ten bands that did not come from one of the presets here (AutoEq, a code, the hearing check). */
+    fun setBands(l: List<Float>, name: String = "Custom") { load(); store(List(EQ_BANDS.size) { l.getOrElse(it) { 0f }.coerceIn(-RANGE, RANGE) }, name); Prefs.eqEnabled.value = true; Prefs.fxOn.value = true; apply() }
     /** True while the "original" button is held. */
     val bypass = MutableStateFlow(false)
     /** What the sound goes to now: decides how the spatial effect is built. */
     val headphones = MutableStateFlow(false)
+    /** How loud the singer is while the karaoke screen is open (-100..0); null leaves it to the settings. */
+    val voice = MutableStateFlow<Int?>(null)
 
     //                                  31   62  125  250  500   1k   2k   4k   8k  16k
     val presets: Map<String, FloatArray> = linkedMapOf(
@@ -191,6 +199,7 @@ object AudioFx {
                 }
             } ?: List(EQ_BANDS.size) { 0f }
         }
+        points.value = EqPoint.read(Opt.eqPoints.value)
         saved.value = runCatching { Net.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(SavedEq.serializer()), Prefs.eqSaved.value) }.getOrDefault(emptyList())
         apply()
     }
@@ -199,13 +208,17 @@ object AudioFx {
         val eq = Prefs.eqEnabled.value
         fun pct(v: Int, max: Float = 100f) = (v / max).coerceIn(-1f, 1f)
         processor.hiFi = Prefs.hiFi.value
-        processor.params = SoundParams(
-            on = Prefs.fxOn.value && !bypass.value,
+        val worn = when (Prefs.fxOutput.value) { "head" -> true; "speaker" -> false; else -> headphones.value }
+        // Which ear hears what is no effect: it stays when the effects are off or compared with the original.
+        val mono = Opt.mono.value; val balance = pct(Opt.balance.value); val cross = if (worn) pct(Opt.crossfeed.value) else 0f
+        if (!((Prefs.fxOn.value || (voice.value ?: 0) != 0) && !bypass.value)) processor.params = SoundParams(on = true, headphones = worn, mono = mono, balance = balance, cross = cross)
+        else processor.params = SoundParams(
+            on = true, points = if (eq) points.value.flatMap { p -> listOf(p.kind.toFloat(), p.hz, if (p.on) p.db else 0f, p.q) }.toFloatArray() else FloatArray(0), mono = mono, balance = balance, cross = cross,
             bands = if (eq) levels.value.toFloatArray() else FloatArray(EQ_BANDS.size),
             bass = pct(Prefs.bassBoost.value, 1000f), width = pct(Prefs.virtualizer.value, 1000f),
-            clarity = pct(Prefs.fxClarity.value), resonance = pct(Prefs.fxResonance.value), vocal = pct(Prefs.fxVocal.value),
+            clarity = pct(Prefs.fxClarity.value), resonance = pct(Prefs.fxResonance.value), vocal = pct(voice.value ?: Prefs.fxVocal.value),
             space = Prefs.fxSpace.value, spaceAmount = pct(Prefs.fxSpaceAmount.value), orbit = pct(Prefs.fxOrbit.value), night = pct(Prefs.fxNight.value),
-            headphones = when (Prefs.fxOutput.value) { "head" -> true; "speaker" -> false; else -> headphones.value },
+            headphones = worn,
         )
         ChipSound.recheck()
     }
@@ -229,7 +242,10 @@ object AudioFx {
 
     fun applyPreset(name: String) {
         load()
-        val p = presets[name] ?: saved.value.firstOrNull { it.name == name }?.bands?.toFloatArray() ?: return
+        val own = if (name in presets) null else saved.value.firstOrNull { it.name == name }
+        val p = presets[name] ?: own?.bands?.toFloatArray() ?: return
+        // A preset of one's own brings its free filters; those built in have none, and leave them alone except for "Flat".
+        if (own != null || name == "Flat") { points.value = own?.points.orEmpty(); Opt.eqPoints.value = EqPoint.write(points.value) }
         store(p.toList(), name)
         Prefs.eqEnabled.value = name != "Flat"
         apply()
@@ -238,7 +254,7 @@ object AudioFx {
     fun savePreset(name: String) {
         val n = name.trim().take(24)
         if (n.isEmpty() || n in presets) return
-        writeSaved(saved.value.filterNot { it.name == n } + SavedEq(n, levels.value))
+        writeSaved(saved.value.filterNot { it.name == n } + SavedEq(n, levels.value, points.value))
         Prefs.eqPreset.value = n
     }
 
@@ -269,5 +285,5 @@ object AudioFx {
         tweaked()
     }
 
-    fun resetAll() { applyPreset("Flat"); setStyle("Normal") }
+    fun resetAll() { Opt.mono.reset(); Opt.balance.reset(); Opt.crossfeed.reset(); applyPreset("Flat"); setStyle("Normal") }
 }

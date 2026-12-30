@@ -39,6 +39,12 @@ object Shortcuts {
         }
     }
 
+    /** Asks the launcher to put a playlist on the home screen, with its cover. */
+    fun pinList(ctx: Context, id: String, name: String, cover: Bitmap?): Boolean = runCatching {
+        ShortcutManagerCompat.isRequestPinShortcutSupported(ctx) && ShortcutManagerCompat.requestPinShortcut(ctx, ShortcutInfoCompat.Builder(ctx, "list-$id").setShortLabel(name.take(24)).setLongLabel(name.take(60))
+            .setIcon(if (cover != null) IconCompat.createWithAdaptiveBitmap(Bitmap.createScaledBitmap(cover, 216, 216, true)) else IconCompat.createWithAdaptiveBitmap(picture(ctx, R.drawable.ic_list_music))).setIntent(intent(ctx, "list:$id")).build(), null)
+    }.getOrDefault(false)
+
     /** White on the colours of Mouara's icon. */
     private fun picture(ctx: Context, icon: Int): Bitmap {
         val n = 216; val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888); val c = Canvas(b)

@@ -1,5 +1,7 @@
 package com.mouara.music.ui.components
 
+import androidx.compose.animation.animateContentSize
+import com.mouara.music.ui.glass.iris
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -83,6 +85,9 @@ import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.theme.M
 import kotlinx.coroutines.delay
 
+/** Darkens the glass of menus and sheets enough to read on. */
+private val PanelTint = Color(0xFF0B0D13).copy(alpha = 0.54f)
+
 /** In-window overlays (sheets, popovers, dialogs, toasts) so glass can refract the app behind them. */
 object Overlay {
     enum class Kind { Sheet, Popover, Dialog }
@@ -113,7 +118,7 @@ object Overlay {
         val fr = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
         Text(title, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(bottom = 12.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedRectangle(12.dp)).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedRectangle(20.dp)).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
             if (text.isEmpty()) Text(hint, style = M.t.body, color = M.c.text3)
             BasicTextField(
                 text, { text = it }, singleLine = true, textStyle = M.t.body.copy(color = M.c.text),
@@ -123,6 +128,22 @@ object Overlay {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccentButton(tr("Batal", "Cancel"), null, { dismiss() }, Modifier.weight(1f), filled = false)
             AccentButton(confirm, null, { if (text.isNotBlank()) { onDone(text.trim()); dismiss() } }, Modifier.weight(1f))
+        }
+    }
+
+    /** Asks for a longer text of several lines. It may be emptied. */
+    fun write(title: String, hint: String, initial: String = "", confirm: String = tr("Simpan", "Save"), onDone: (String) -> Unit) = dialog { dismiss ->
+        var text by remember { mutableStateOf(initial) }
+        val fr = remember { FocusRequester() }
+        LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() } }
+        Text(title, style = M.t.headline, color = M.c.text, modifier = Modifier.padding(bottom = 12.dp))
+        Box(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 260.dp).clip(RoundedRectangle(20.dp)).background(M.c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            if (text.isEmpty()) Text(hint, style = M.t.body, color = M.c.text3)
+            BasicTextField(text, { text = it }, textStyle = M.t.body.copy(color = M.c.text), cursorBrush = SolidColor(M.c.accent), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).focusRequester(fr))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccentButton(tr("Batal", "Cancel"), null, { dismiss() }, Modifier.weight(1f), filled = false)
+            AccentButton(confirm, null, { onDone(text.trim()); dismiss() }, Modifier.weight(1f))
         }
     }
 
@@ -157,7 +178,7 @@ fun OverlayHost() {
             val dismiss = { Overlay.dismiss(e) }
             AnimatedVisibility(e.state, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
                 Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (e.kind == Overlay.Kind.Popover) 0.10f else 0.32f))
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (e.kind == Overlay.Kind.Popover) 0.34f else 0.48f))
                         .clickable(remember { MutableInteractionSource() }, null) { dismiss() },
                 )
             }
@@ -174,7 +195,7 @@ fun OverlayHost() {
                             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(8.dp).navigationBarsPadding()
                                 .then(if (draggable) Modifier.graphicsLayer { translationY = pull.y }.nestedScroll(remember(e.id) { pull.connection(scope, dismiss) }) else Modifier)
                                 .heightIn(max = 640.dp)
-                                .glass(RoundedRectangle(30.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.72f) else Color.White.copy(0.74f), blur = 24.dp)
+                                .glass(RoundedRectangle(42.dp), tint = PanelTint, blur = 14.dp, lens = 24.dp, lensAmount = 36.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(content)
                                 .padding(vertical = 10.dp),
@@ -188,7 +209,7 @@ fun OverlayHost() {
                     AnimatedVisibility(e.state, enter = scaleIn(spring(0.75f, 500f), initialScale = 0.9f) + fadeIn(), exit = scaleOut(targetScale = 0.94f) + fadeOut()) {
                         Column(
                             Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                                .glass(RoundedRectangle(28.dp), tint = if (c.dark) Color(0xFF1C1C20).copy(0.80f) else Color.White.copy(0.82f), blur = 24.dp)
+                                .glass(RoundedRectangle(36.dp), tint = PanelTint.copy(alpha = 0.66f), blur = 16.dp, lens = 22.dp, lensAmount = 34.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .padding(20.dp),
                         ) { e.content(this, dismiss) }
@@ -209,12 +230,13 @@ fun OverlayHost() {
                     AnimatedVisibility(
                         e.state,
                         modifier = Modifier.offset { IntOffset(x, y) },
-                        enter = scaleIn(spring(0.72f, 600f), initialScale = 0.4f, transformOrigin = origin) + fadeIn(tween(120)),
-                        exit = scaleOut(tween(160), targetScale = 0.6f, transformOrigin = origin) + fadeOut(tween(140)),
+                        // Grows out of the button it belongs to.
+                        enter = scaleIn(spring(0.70f, 340f), initialScale = 0.14f, transformOrigin = origin) + fadeIn(tween(110)),
+                        exit = scaleOut(tween(190), targetScale = 0.2f, transformOrigin = origin) + fadeOut(tween(150)),
                     ) {
                         Column(
                             Modifier.width(w).heightIn(max = maxMenu)
-                                .glass(RoundedRectangle(24.dp), tint = if (c.dark) Color(0xFF26262B).copy(0.62f) else Color.White.copy(0.62f), blur = 22.dp)
+                                .glass(RoundedRectangle(34.dp), tint = PanelTint, blur = 12.dp, lens = 22.dp, lensAmount = 34.dp)
                                 .clickable(remember { MutableInteractionSource() }, null) {}
                                 .verticalScroll(rememberScrollState()),
                         ) { CompositionLocalProvider(LocalArrivals provides rememberArrivals()) { e.content(this, dismiss) } }
@@ -242,20 +264,24 @@ fun OverlayHost() {
                     .then(if (!fancy) Modifier else Modifier.graphicsLayer { translationX = dx; alpha = 1f - (kotlin.math.abs(dx) / 500f).coerceIn(0f, 0.8f) }.pointerInput(said?.id) {
                         detectDragGestures(onDragEnd = { if (kotlin.math.abs(dx) > 90.dp.toPx()) Overlay.toast = null else dx = 0f }) { ch, d -> ch.consume(); if (d.y < -12f) Overlay.toast = null; dx += d.x }
                     })
-                    .glass(com.kyant.shapes.Capsule(), tint = if (c.dark) Color(0xFF2A2A2F).copy(0.7f) else Color.White.copy(0.7f))
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .glass(com.kyant.shapes.Capsule(), tint = PanelTint.copy(alpha = 0.6f), blur = 10.dp).iris(com.kyant.shapes.Capsule())
+                    // First a drop with the icon in it, then as wide as its words.
+                    .then(if (fancy) Modifier.animateContentSize(spring(0.62f, 330f)) else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val icon = said?.icon
                 if (fancy) {
-                    if (icon == R.drawable.ic_check) com.mouara.music.ui.alive.CheckMark(c.accent, 18.dp)
-                    else Icon(painterResource(icon ?: R.drawable.ic_droplet), null, tint = c.accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
+                    if (icon == R.drawable.ic_check) com.mouara.music.ui.alive.CheckMark(c.text, 18.dp)
+                    else Icon(painterResource(icon ?: R.drawable.ic_droplet), null, tint = c.text, modifier = Modifier.size(18.dp))
                 }
-                Text(said?.text.orEmpty(), style = M.t.callout, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                said?.action?.let { label ->
+                var wide by remember(said?.id) { mutableStateOf(!fancy || !Fx.moves) }
+                LaunchedEffect(said?.id) { delay(150); wide = true }
+                if (fancy && wide) Spacer(Modifier.width(10.dp))
+                if (wide) Text(said?.text.orEmpty(), style = M.t.callout, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (wide) said?.action?.let { label ->
                     Spacer(Modifier.width(14.dp))
-                    Text(label, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = c.accent, modifier = Modifier.pressable({ said?.onAction?.invoke(); Overlay.toast = null }))
+                    Text(label, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.accent, modifier = Modifier.pressable({ said?.onAction?.invoke(); Overlay.toast = null }))
                 }
             }
         }
@@ -316,14 +342,12 @@ fun SheetTitle(text: String, subtitle: String? = null) {
 
 @Composable
 fun MenuSection(title: String) {
-    Box(Modifier.fillMaxWidth().background(M.c.text.copy(alpha = 0.06f)).padding(top = 8.dp)) {
-        Text(title, style = M.t.footnote, color = M.c.text2, modifier = Modifier.align(Alignment.Center).padding(vertical = 6.dp))
-    }
+    Text(title, style = M.t.footnote, color = M.c.text2, modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 4.dp))
 }
 
 @Composable
 fun MenuDivider() {
-    Box(Modifier.fillMaxWidth().height(8.dp).background(M.c.text.copy(alpha = 0.06f)))
+    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp).height(0.8.dp).background(M.c.line))
 }
 
 @Composable
@@ -333,10 +357,11 @@ fun MenuItem(label: String, icon: Int?, value: String? = null, tint: Color = M.c
         Modifier.fillMaxWidth().arrives().clickable(onClick = { com.mouara.music.core.TouchSound.play(); onClick() }).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = M.t.body, color = if (danger) c.danger else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (value != null) Text(value, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(end = 10.dp))
+        // What it does stands in front, whether it is chosen behind.
+        if (icon != null && icon != R.drawable.ic_check) { Icon(painterResource(icon), null, tint = if (danger) c.danger else tint, modifier = Modifier.size(21.dp)); Spacer(Modifier.width(15.dp)) }
+        Text(label, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (danger) c.danger else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (value != null) Text(value, style = M.t.subhead, color = c.text2, modifier = Modifier.padding(start = 10.dp))
         if (icon == R.drawable.ic_check) com.mouara.music.ui.alive.CheckMark(tint, 21.dp)
-        else if (icon != null) Icon(painterResource(icon), null, tint = if (danger) c.danger else tint, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -347,7 +372,7 @@ fun MenuQuickActions(actions: List<QuickAction>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
-                GlassIconButton(a.icon, a.onClick, size = 54.dp, iconSize = 22.dp, surface = M.c.text.copy(alpha = 0.06f), contentDescription = a.label)
+                com.mouara.music.ui.glass.Gem(a.icon, Modifier.pressable(a.onClick), size = 54.dp, contentDescription = a.label)
                 Spacer(Modifier.height(6.dp))
                 Text(a.label, style = M.t.caption, color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -358,10 +383,10 @@ fun MenuQuickActions(actions: List<QuickAction>) {
 @Composable
 fun MenuHeader(title: String, subtitle: String, art: String?, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(50.dp), RoundedRectangle(9.dp), hdSize = 226)
+        Artwork(art, Modifier.size(50.dp), CircleShape, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = M.t.subhead, color = M.c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()

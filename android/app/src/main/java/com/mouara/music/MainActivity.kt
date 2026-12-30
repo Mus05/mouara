@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(
                         splash,
                         enter = EnterTransition.None,
-                        exit = fadeOut(tween(420)),
+                        exit = fadeOut(tween(200)),
                     ) { MouaraSplash { splash = false } }
                     if (com.mouara.music.core.Lock.locked && !pip) com.mouara.music.ui.shell.LockScreen { com.mouara.music.core.Lock.ask(this@MainActivity) }
                 }
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
         if (fresh) offerUpdate()
         if (fresh) news()
         lifecycleScope.launch { kotlinx.coroutines.delay(1500); com.mouara.music.core.Shortcuts.publish(applicationContext) }
-        App.scope.launch { kotlinx.coroutines.delay(15_000); com.mouara.music.backup.Backup.weekly() }
+        App.scope.launch { kotlinx.coroutines.delay(15_000); com.mouara.music.backup.Backup.weekly(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.mouara.music.data.Covers.tidy(Library.data.value) } } }
         App.scope.launch { kotlinx.coroutines.delay(com.mouara.music.core.Safe.EARLY); com.mouara.music.core.Safe.fine() }
         App.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.mouara.music.core.SettingsDiary.note() } }
         App.scope.launch {
@@ -209,19 +209,26 @@ class MainActivity : ComponentActivity() {
             "identify" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Identify) }
             "drive" -> com.mouara.music.drive.Drive.start()
             "geng" -> { Nav.playerOpen = false; if (Nav.tab != Tab.Geng) Nav.select(Tab.Geng) }
+            "library" -> { Nav.playerOpen = false; if (Nav.tab != Tab.Library) Nav.select(Tab.Library) }
+            "stats" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Stats) }
+            "downloads" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.LibraryList("downloads")) }
+            "releases" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Releases) }
             "alarms" -> { Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.Alarms) }
             "shuffle" -> Library.data.value.liked.let { l ->
                 if (l.isEmpty()) com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Belum ada lagu disukai", "No liked songs yet"), R.drawable.ic_heart)
                 else PlayerConn.play(l, 0, shuffle = true, from = com.mouara.music.core.tr("Lagu disukai", "Liked songs"))
             }
         }
+        val go = i.getStringExtra(com.mouara.music.core.Shortcuts.GO).orEmpty()
+        if (go.startsWith("list:")) { val id = go.removePrefix("list:"); if (Library.playlist(id) == null) com.mouara.music.ui.components.Overlay.toast(com.mouara.music.core.tr("Playlist itu dah tiada", "That playlist is gone")) else { com.mouara.music.widget.MoreWidgets.playList(this, id); Nav.playerOpen = false; Nav.push(com.mouara.music.ui.nav.Route.LocalPlaylistPage(id)) } }
+        if (go.startsWith("song:")) DeepLinks.play(go.removePrefix("song:"), null, lifecycleScope)
         val text = when (i.action) {
             Intent.ACTION_VIEW -> i.dataString
             Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
             android.nfc.NfcAdapter.ACTION_NDEF_DISCOVERED -> com.mouara.music.nfc.NfcTags.linkFrom(i)
             else -> null
         }
-        if (!text.isNullOrBlank()) DeepLinks.open(text, lifecycleScope)
+        if (!text.isNullOrBlank()) DeepLinks.open(text, lifecycleScope, shared = i.action == Intent.ACTION_SEND)
     }
 
     /** High refresh rate when the screen supports it. */

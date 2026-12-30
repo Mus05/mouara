@@ -114,7 +114,7 @@ internal fun StickerView(n: Int, size: Dp, words: Boolean = true) {
     val s = Sticker.all.getOrNull(n - 1) ?: return
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(size)) { s.draw(this) }
-        if (words) Text(s.words, style = M.t.footnote.copy(fontWeight = FontWeight.ExtraBold), color = M.c.text)
+        if (words) Text(s.words, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = M.c.text)
     }
 }
 

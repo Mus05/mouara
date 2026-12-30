@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -58,6 +59,7 @@ import com.mouara.music.ui.components.EmptyState
 import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.SoftChip
 import com.mouara.music.ui.components.SongRow
+import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.yt.Song
 import java.text.SimpleDateFormat
@@ -66,15 +68,16 @@ import java.util.Date
 import java.util.Locale
 
 /** The numbers behind "Mouara Replay". [span] in days; 0 = since the beginning, from the running totals. */
-class Listening(d: LibraryData, span: Int, now: Long = System.currentTimeMillis()) {
-    private val from = if (span == 0) 0L else startOfDay(now) - (span - 1) * DAY
-    private val ev: List<PlayEvent> = d.history.filter { it.at >= from }
-    val ms: Long = if (span == 0) d.stats.totalMs else ev.sumOf { it.ms }
-    val days: Int = if (span == 0) d.stats.days.size else ev.map { startOfDay(it.at) }.distinct().size
-    val songs: Int = if (span == 0) d.stats.songPlays.size else ev.map { it.song.id }.distinct().size
+class Listening(d: LibraryData, span: Int, now: Long = System.currentTimeMillis(), range: LongRange? = null) {
+    private val whole = span == 0 && range == null
+    private val from = if (range != null) range.first else if (span == 0) 0L else startOfDay(now) - (span - 1) * DAY
+    val ev: List<PlayEvent> = d.history.filter { it.at >= from && (range == null || it.at <= range.last) }
+    val ms: Long = if (whole) d.stats.totalMs else ev.sumOf { it.ms }
+    val days: Int = if (whole) d.stats.days.size else ev.map { startOfDay(it.at) }.distinct().size
+    val songs: Int = if (whole) d.stats.songPlays.size else ev.map { it.song.id }.distinct().size
     val perDay: Long = if (days == 0) 0 else ms / days
-    val artists: List<Pair<String, Long>> = (if (span == 0) d.stats.artistMs.entries.map { it.key to it.value } else ev.groupBy { it.song.artists.firstOrNull()?.name ?: it.song.artistText }.filterKeys { it.isNotBlank() }.map { (k, l) -> k to l.sumOf { it.ms } }).sortedByDescending { it.second }.take(10)
-    val top: List<Pair<Song, Int>> = if (span == 0) { val by = (d.history.map { it.song } + d.liked).associateBy { it.id }; d.stats.songPlays.entries.sortedByDescending { it.value }.mapNotNull { e -> by[e.key]?.let { it to e.value } }.take(10) }
+    val artists: List<Pair<String, Long>> = (if (whole) d.stats.artistMs.entries.map { it.key to it.value } else ev.groupBy { it.song.artists.firstOrNull()?.name ?: it.song.artistText }.filterKeys { it.isNotBlank() }.map { (k, l) -> k to l.sumOf { it.ms } }).sortedByDescending { it.second }.take(10)
+    val top: List<Pair<Song, Int>> = if (whole) { val by = (d.history.map { it.song } + d.liked).associateBy { it.id }; d.stats.songPlays.entries.sortedByDescending { it.value }.mapNotNull { e -> by[e.key]?.let { it to e.value } }.take(10) }
         else ev.filter { it.ms > 30_000 }.groupBy { it.song.id }.values.map { it.first().song to it.size }.sortedByDescending { it.second }.take(10)
     val albums: List<Pair<String, Long>> = ev.filter { !it.song.album?.title.isNullOrBlank() }.groupBy { it.song.album!!.title }.map { (k, l) -> k to l.sumOf { it.ms } }.sortedByDescending { it.second }.take(5)
     /** Minutes on each of the last seven days, today last. */
@@ -94,12 +97,14 @@ fun StatsScreen() {
     val c = M.c
     val lib by Library.data.collectAsState()
     var span by rememberSaveable { mutableStateOf(0) }
-    val s = remember(lib.history, lib.stats, span) { Listening(lib, span) }
+    var range by remember { mutableStateOf<LongRange?>(null) }; val ctx = androidx.compose.ui.platform.LocalContext.current; val day = remember(Lang.ms) { SimpleDateFormat("d MMM", if (Lang.ms) Locale("ms", "MY") else Locale.ENGLISH) }
+    val s = remember(lib.history, lib.stats, span, range) { Listening(lib, span, range = range) }
     LargeTitleScreen("Mouara Replay", actions = {}) {
         item { ListeningCard(Prefs.ytName.value) }
         item(key = "span") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0 to tr("Semua", "All time"), 7 to tr("7 hari", "7 days"), 30 to tr("30 hari", "30 days")).forEach { (d, t) -> SoftChip(t, span == d) { span = d; Haptic.tick() } }
+                listOf(0 to tr("Semua", "All time"), 7 to tr("7 hari", "7 days"), 30 to tr("30 hari", "30 days"), 365 to tr("Setahun", "A year")).forEach { (d, t) -> SoftChip(t, span == d && range == null) { span = d; range = null; Haptic.tick() } }
+                SoftChip(range?.let { day.format(Date(it.first)) + " – " + day.format(Date(it.last)) } ?: tr("Pilih tarikh…", "Choose dates…"), range != null) { askRange(ctx) { range = it } }
             }
         }
         item(key = "boxes") {
@@ -115,28 +120,35 @@ fun StatsScreen() {
                 Chart(tr("7 hari lepas", "Last 7 days"), s.week.map { it.second }, s.week.map { day.format(Date(it.first)) }, List(7) { true })
             }
             item(key = "hours") { Chart(tr("Waktu kau mendengar", "When you listen"), s.hours, (0..23).map { "%02d".format(it) }, List(24) { it % 6 == 0 }) }
+            item(key = "map") { WeekMap(s.ev) }
+            item(key = "new") { NewSongsChart(lib) }
+            item(key = "more") { Column { Spacer(Modifier.height(8.dp)); Group {
+                LibRow(R.drawable.ic_equal, tr("Banding dua tempoh", "Compare two periods")) { com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.StatsCompare) }
+                LibRow(R.drawable.ic_list_music, tr("Ikut playlist", "By playlist")) { com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.StatsPlaylists) }
+                LibRow(R.drawable.ic_file_up, tr("Eksport ke CSV", "Export as CSV"), "${s.ev.size}", last = true) { Reading.share(s.ev) }
+            } } }
         }
         if (s.artists.isNotEmpty()) {
             item { SectionHeader(tr("Artis teratas", "Top artists")) }
-            items(s.artists.size, key = { "ta$span-$it" }) { i -> ShareRow(i, s.artists[i].first, s.artists[i].second, s.artists[0].second) }
+            items(s.artists.size, key = { "ta$span-$range-$it" }) { i -> ShareRow(i, s.artists[i].first, s.artists[i].second, s.artists[0].second) { com.mouara.music.ui.nav.Nav.push(com.mouara.music.ui.nav.Route.ArtistGraph(s.artists[i].first)) } }
         }
         if (s.albums.isNotEmpty()) {
             item { SectionHeader(tr("Album teratas", "Top albums")) }
-            items(s.albums.size, key = { "al$span-$it" }) { i -> ShareRow(i, s.albums[i].first, s.albums[i].second, s.albums[0].second) }
+            items(s.albums.size, key = { "al$span-$range-$it" }) { i -> ShareRow(i, s.albums[i].first, s.albums[i].second, s.albums[0].second) }
         }
         if (s.top.isNotEmpty()) {
             item { SectionHeader(tr("Lagu teratas", "Top songs")) }
-            items(s.top.size, key = { "ts$span-$it" }) { i -> val (song, n) = s.top[i]; SongRow(song, { PlayerConn.playRadio(song) }, subtitle = "${song.artistText} · $n " + tr("kali", "plays")) }
+            items(s.top.size, key = { "ts$span-$range-$it" }) { i -> val (song, n) = s.top[i]; SongRow(song, { PlayerConn.playRadio(song) }, subtitle = "${song.artistText} · $n " + tr("kali", "plays")) }
         }
     }
 }
 
 /** Name, time, and how that compares with the first one. */
 @Composable
-private fun ShareRow(i: Int, name: String, ms: Long, most: Long) {
+internal fun ShareRow(i: Int, name: String, ms: Long, most: Long, go: (() -> Unit)? = null) {
     val c = M.c; val grow = remember { Animatable(if (Fx.live(Fx.countUp)) 0f else 1f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(700, 40 * i, FastOutSlowInEasing)) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().then(if (go == null) Modifier else Modifier.pressable(go)).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("${i + 1}", style = M.t.title3, color = c.accent, modifier = Modifier.width(34.dp))
         Column(Modifier.weight(1f)) {
             Row { Text(name, style = M.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text(formatMinutes(ms), style = M.t.subhead, color = c.text2) }
@@ -147,14 +159,13 @@ private fun ShareRow(i: Int, name: String, ms: Long, most: Long) {
 
 /** Bars of one kind of thing in one colour. The highest carries its value; a tap shows any other. */
 @Composable
-private fun Chart(title: String, values: List<Long>, names: List<String>, named: List<Boolean>) {
+internal fun Chart(title: String, values: List<Long>, names: List<String>, named: List<Boolean>, say: (Long) -> String = { formatMinutes(it * 60_000) }) {
     val c = M.c; val most = values.max().coerceAtLeast(1); val peak = values.indexOf(values.max())
     var chosen by remember(values) { mutableStateOf(-1) }
     val at = if (chosen >= 0) chosen else peak
     val grow = remember { Animatable(if (Fx.live(Fx.countUp)) 0f else 1f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(800, 80, FastOutSlowInEasing)) }
-    fun say(v: Long) = formatMinutes(v * 60_000)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(20.dp)).background(c.card).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = M.t.headline, color = c.text, modifier = Modifier.weight(1f))
             if (values[at] > 0) Text("${names[at]} · ${say(values[at])}", style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text2)

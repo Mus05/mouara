@@ -102,7 +102,7 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = fg)
+                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg)
                 val left = upcoming.sumOf { (it.durationSec ?: 0) * 1000L }
                 Text(
                     listOfNotNull(name.ifBlank { null }?.let { tr("Dari ", "From ") + it }, if (upcoming.isEmpty()) null else "${upcoming.size} " + tr("lagu", "songs"), if (left > 60_000) formatMinutes(left) else null, if (left > 60_000) endsAt(left) else null).joinToString(" · "),
@@ -184,7 +184,7 @@ private enum class Do { Next, List, Drop }
 private fun PickRow(n: Int, fg: Color, close: () -> Unit, act: (Do) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedRectangle(14.dp)).background(fg.copy(alpha = 0.10f)).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         SmallIcon(R.drawable.ic_x, fg, fg = fg, size = 19.dp, label = tr("Tutup", "Close")) { close() }
-        Text(if (n == 0) tr("Pilih lagu", "Choose songs") else "$n " + tr("dipilih", "chosen"), style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = fg, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        Text(if (n == 0) tr("Pilih lagu", "Choose songs") else "$n " + tr("dipilih", "chosen"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, modifier = Modifier.weight(1f).padding(start = 4.dp))
         val on = if (n > 0) fg else fg.copy(alpha = 0.35f)
         SmallIcon(R.drawable.ic_list_ordered, on, fg = fg, size = 20.dp, label = tr("Main seterusnya", "Play next")) { if (n > 0) act(Do.Next) }
         SmallIcon(R.drawable.ic_list_plus, on, fg = fg, size = 20.dp, label = tr("Tambah ke playlist", "Add to playlist")) { if (n > 0) act(Do.List) }
@@ -219,7 +219,7 @@ private fun NowRow(fg: Color) {
     val song by NowPlaying.song.collectAsState(); val playing by NowPlaying.playing.collectAsState()
     val s = song ?: return
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedRectangle(14.dp)).background(fg.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(s.thumbnail, Modifier.size(40.dp), RoundedRectangle(7.dp), hdSize = 226)
+        Artwork(s.thumbnail, Modifier.size(40.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Sedang dimainkan", "Now playing"), style = M.t.caption2, color = fg.copy(alpha = 0.6f))
@@ -259,7 +259,7 @@ private fun QueueRow(s: Song, abs: Int, fg: Color, hints: Boolean, moving: Boole
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (picked != null) { Icon(painterResource(if (picked) R.drawable.ic_check else R.drawable.ic_circle_dot), null, tint = fg.copy(alpha = if (picked) 1f else 0.3f), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
-            Artwork(s.thumbnail, Modifier.size(46.dp), RoundedRectangle(7.dp), hdSize = 226)
+            Artwork(s.thumbnail, Modifier.size(46.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

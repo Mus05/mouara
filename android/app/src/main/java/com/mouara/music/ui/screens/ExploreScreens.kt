@@ -68,21 +68,10 @@ fun ExploreScreen() {
 @Composable
 private fun ExploreButtons(s: Shelf) {
     val icons = listOf(R.drawable.ic_sparkles, R.drawable.ic_trending_up, R.drawable.ic_sun_moon)
-    val grads = listOf(
-        listOf(Color(0xFFFF375F), Color(0xFFFF8A5B)),
-        listOf(Color(0xFF5B8CFF), Color(0xFF8E7CF0)),
-        listOf(Color(0xFF20BF6B), Color(0xFF0FB9B1)),
-    )
+    val lights = listOf(Color(0xFFFF7A4D), Color(0xFF6E9BFF), Color(0xFF2FCFA6))
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m ->
-            Column(
-                Modifier.weight(1f).height(92.dp).clip(RoundedRectangle(18.dp)).background(Brush.linearGradient(grads[i % 3]))
-                    .pressable({ open(m) }).padding(12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Icon(painterResource(icons[i % 3]), null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Text(m.title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 2)
-            }
+            com.mouara.music.ui.components.LightTile(m.title, lights[i % 3], Modifier.weight(1f).height(104.dp), icons[i % 3]) { open(m) }
         }
     }
 }
@@ -107,19 +96,25 @@ fun RadioScreen() {
     val topArtists = remember(lib.stats) { lib.stats.artistMs.entries.sortedByDescending { it.value }.take(8).map { it.key } }
     LargeTitleScreen("Radio", onRefresh = { home.refresh(); moods.refresh() }) {
         item(key = "stations") {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"),
-                    listOf(Color(0xFF2B2B33), Color(0xFF55556A)), Modifier.weight(1f)) {
+            // Each station shows songs it could start from.
+            val heard = remember(lib.history.size / 5) { (lib.history.map { it.song } + lib.liked).distinctBy { it.id }.take(3).map { it.thumbnail } }
+            val likes = remember(lib.liked.size) { lib.liked.takeLast(3).map { it.thumbnail } }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { val d = minOf((maxWidth - 14.dp) / 2, 210.dp); Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"), heard, Modifier.weight(1f), d) {
                     val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
                     if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
                 }
-                StationTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"),
-                    listOf(Color(0xFFB06AB3), Color(0xFFFF375F)), Modifier.weight(1f)) {
+                StationTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"), likes, Modifier.weight(1f), d) {
                     val seed = lib.liked.randomOrNull()
                     if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
                 }
-            }
+            } }
         }
+        item(key = "own") { Group(Modifier.padding(top = 14.dp)) {
+            LibRow(R.drawable.ic_sliders_horizontal, tr("Radio sendiri", "Your own radio")) { Nav.push(Route.RadioMaker()) }
+            LibRow(R.drawable.ic_sparkles, tr("Artis kegemaran, belum pernah dengar", "Your artists, never heard")) { Nav.push(Route.Unheard) }
+            LibRow(R.drawable.ic_trending_up, tr("Carta negara", "Charts by country"), last = true) { Nav.push(Route.Charts) }
+        } }
         if (mixes.isNotEmpty()) item(key = "mixes") { Carousel(Shelf(tr("Campuran anda", "Your Mixes"), mixes)) }
         if (topArtists.isNotEmpty()) item(key = "artists") {
             Column {
@@ -128,8 +123,8 @@ fun RadioScreen() {
                     items(topArtists, key = { it }) { name ->
                         val seed = lib.history.firstOrNull { e -> e.song.artists.any { it.name == name } }?.song
                         Column(Modifier.width(136.dp).pressable({ seed?.let { PlayerConn.playRadio(it, "$name Radio") } })) {
-                            Box(Modifier.size(136.dp).clip(RoundedRectangle(18.dp))) {
-                                com.mouara.music.ui.components.Artwork(seed?.thumbnail, Modifier.size(136.dp), RoundedRectangle(18.dp), hdSize = 400)
+                            Box(Modifier.size(136.dp).clip(RoundedRectangle(26.dp))) {
+                                com.mouara.music.ui.components.Artwork(seed?.thumbnail, Modifier.size(136.dp), RoundedRectangle(26.dp), hdSize = 400)
                                 Box(Modifier.size(136.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
                                 Icon(painterResource(R.drawable.io_radio), null, tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp))
                             }

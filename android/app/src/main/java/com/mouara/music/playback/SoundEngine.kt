@@ -45,11 +45,17 @@ class SoundParams(
     val orbit: Float = 0f,      // 0..1
     val night: Float = 0f,      // 0..1
     val headphones: Boolean = true,
+    // 4.2
+    /** Free filters, four numbers each: kind (0 bell, 1 low shelf, 2 high shelf), Hz, dB, Q. */
+    val points: FloatArray = FloatArray(0),
+    val mono: Boolean = false,
+    val balance: Float = 0f,    // -1 left .. 1 right
+    val cross: Float = 0f,      // 0..1, each ear hears a little of the other side
 ) {
     /** Nothing to do: the samples are passed on untouched. */
     val neutral: Boolean
         get() = !on || (bands.all { it == 0f } && bass == 0f && clarity == 0f && resonance == 0f && width == 0f && vocal == 0f &&
-            (space == "off" || spaceAmount == 0f) && orbit == 0f && night == 0f)
+            (space == "off" || spaceAmount == 0f) && orbit == 0f && night == 0f && points.indices.none { it % 4 == 2 && points[it] != 0f } && !mono && balance == 0f && cross == 0f)
 }
 
 /** Second-order filter, stereo, double precision (31 Hz at 48 kHz needs it). */
@@ -120,6 +126,9 @@ class SoundEngine(private val fs: Int) {
     private var bass = 0f; private var clarity = 0f; private var resonance = 0f; private var width = 0f
     private var vocal = 0f; private var amount = 0f; private var orbit = 0f; private var night = 0f; private var pre = 1f
     private var head = 1f
+    private val pt = Array(MAX_POINTS) { Biquad() }; private val ptDb = FloatArray(MAX_POINTS); private val ptHz = FloatArray(MAX_POINTS) { 1000f }; private val ptQ = FloatArray(MAX_POINTS) { 1f }; private val ptKind = IntArray(MAX_POINTS)
+    private var mono = 0f; private var balance = 0f; private var cross = 0f
+    private val farL = DelayLine(ms(1f).toInt()); private val farR = DelayLine(ms(1f).toInt()); private var fl = 0f; private var fr = 0f
     private var space = SPACES[0]
     /** 0 = original samples, 1 = processed; glides, so switching anything (and A/B) never clicks. */
     private var wet = 0f
@@ -182,6 +191,7 @@ class SoundEngine(private val fs: Int) {
 
     fun reset() {
         (eq.toList() + listOf(bassShelf, bassLow, bassBand, airShelf, airHigh, body1, body2, body3, warm, voiceHp, voiceLp, sideHp, height)).forEach { it.clear() }
+        pt.forEach { it.clear() }; farL.clear(); farR.clear(); fl = 0f; fr = 0f
         listOf(inL, inR, ap1, ap2, rearL, rearR, orbL, orbR).forEach { it.clear() }
         fdn.forEach { it.clear() }; fdnLp.fill(0f)
         xl = 0f; xr = 0f; shL = 0f; shR = 0f; olp = 0f; orp = 0f; env = 0f; nightGain = 1f
@@ -207,7 +217,25 @@ class SoundEngine(private val fs: Int) {
                 }
                 loud = max(loud, v)
             }
+            var up = 0f
+            for (i in 0 until MAX_POINTS) {
+                val there = i * 4 + 3 < t.points.size; val jump = all || wet == 0f || ptDb[i] == 0f
+                val db = if (there) t.points[i * 4 + 2].coerceIn(-18f, 18f) else 0f; val hz = if (there) t.points[i * 4 + 1].coerceIn(20f, 20_000f) else ptHz[i]; val q = if (there) t.points[i * 4 + 3].coerceIn(0.2f, 10f) else ptQ[i]; val kind = if (there) t.points[i * 4].toInt() else ptKind[i]
+                // Another kind of filter: down to nothing first, then up again as the new one.
+                val to = if (kind != ptKind[i] && !jump) 0f else db
+                val v = if (all || wet == 0f) to else (ptDb[i] + (to - ptDb[i]) * 0.08f).let { if (abs(it - to) < 0.01f) to else it }
+                val f = if (jump) hz else (ptHz[i] * (hz / ptHz[i]).pow(0.12f)).let { if (abs(it - hz) < 0.5f) hz else it }; val w = if (jump) q else (ptQ[i] + (q - ptQ[i]) * 0.12f).let { if (abs(it - q) < 0.005f) q else it }
+                val k = if (jump) kind else ptKind[i]
+                if (v != ptDb[i] || f != ptHz[i] || w != ptQ[i] || k != ptKind[i] || all) {
+                    if (ptDb[i] == 0f && v != 0f) pt[i].clear()
+                    ptDb[i] = v; ptHz[i] = f; ptQ[i] = w; ptKind[i] = k
+                    when (k) { 1 -> pt[i].lowShelf(fs, f, v); 2 -> pt[i].highShelf(fs, f, v); else -> pt[i].peak(fs, f, w.toDouble(), v) }
+                }
+                up = max(up, v)
+            }
+            loud = max(0f, loud) + up
             fun g(cur: Float, to: Float) = if (all || wet == 0f) to else glide(cur, to)
+            mono = g(mono, if (t.mono) 1f else 0f); balance = g(balance, t.balance.coerceIn(-1f, 1f)); cross = g(cross, if (t.headphones) t.cross else 0f)
             val b = g(bass, t.bass); if (b != bass || all) { bass = b; bassShelf.lowShelf(fs, 95f, 8.5f * b) }
             val c = g(clarity, t.clarity); if (c != clarity || all) { clarity = c; airShelf.highShelf(fs, 8200f, 4.5f * c) }
             resonance = g(resonance, t.resonance); width = g(width, t.width); vocal = g(vocal, t.vocal)
@@ -275,6 +303,8 @@ class SoundEngine(private val fs: Int) {
             var l = oL * pre; var r = oR * pre
 
             for (b in 0 until n) if (eqDb[b] != 0f) { l = eq[b].left(l); r = eq[b].right(r) }
+
+            for (b in 0 until MAX_POINTS) if (ptDb[b] != 0f) { l = pt[b].left(l); r = pt[b].right(r) }
 
             if (bass > 0f) {
                 // Real low end, plus its harmonics so small speakers seem to reach lower than they do.
@@ -358,6 +388,14 @@ class SoundEngine(private val fs: Int) {
                 l *= nightGain; r *= nightGain
             }
 
+            if (cross > 0f) {
+                // As from speakers: the other side comes a little later, and without its high notes.
+                farL.push(l); farR.push(r); fl += (farR.at(itd) - fl) * lp700; fr += (farL.at(itd) - fr) * lp700
+                val c = 0.55f * cross; val keep = 1f / (1f + 0.6f * c); l = (l + fl * c) * keep; r = (r + fr * c) * keep
+            }
+            if (mono > 0f) { val mid = (l + r) * 0.5f; l += (mid - l) * mono; r += (mid - r) * mono }
+            if (balance > 0f) l *= 1f - balance else if (balance < 0f) r *= 1f + balance
+
             // Limiter.
             val p = max(abs(l), abs(r))
             val want = if (p > CEIL) CEIL / p else 1f
@@ -386,6 +424,7 @@ class SoundEngine(private val fs: Int) {
 
     companion object {
         const val BLOCK = 64
+        const val MAX_POINTS = 10
         const val CEIL = 0.97f
     }
 }

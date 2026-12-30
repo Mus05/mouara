@@ -117,7 +117,7 @@ fun CheerRain(modifier: Modifier = Modifier) {
                 val k = (t * 7f).coerceAtMost(1f) * (1f + 0.25f * sin(t * 9f)); scaleX = k; scaleY = k; alpha = ((1f - t) * 3.2f).coerceIn(0f, 1f); rotationZ = f.sway * 14f * sin(t * 6f)
             }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(f.what, fontSize = 40.sp)
-                if (f.name.isNotEmpty()) Text(f.name, style = M.t.caption2.copy(fontWeight = FontWeight.Bold), color = Color.White, modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 8.dp, vertical = 2.dp))
+                if (f.name.isNotEmpty()) Text(f.name, style = M.t.caption2.copy(fontWeight = FontWeight.SemiBold), color = Color.White, modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         } }
     }

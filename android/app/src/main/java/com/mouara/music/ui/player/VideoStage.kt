@@ -152,7 +152,7 @@ fun SongVideoSwitch(s: Song, fg: Color, modifier: Modifier = Modifier) {
                     if (i == 1 && state == VideoMode.State.Looking) com.mouara.music.ui.alive.Spinner(tint, 14.dp, 2.dp)
                     else Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = tint, maxLines = 1)
+                    Text(label, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = tint, maxLines = 1)
                 }
             }
         }
@@ -219,7 +219,7 @@ private fun Bubble(icon: Int, size: Dp = 38.dp, onClick: () -> Unit) {
 @Composable
 private fun Bubble(text: String, fg: Color = Color.White, onClick: () -> Unit) {
     Box(Modifier.height(38.dp).clip(Capsule()).background(Color.Black.copy(alpha = 0.32f)).pressable(onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.ExtraBold), color = fg)
+        Text(text, style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg)
     }
 }
 
@@ -302,7 +302,7 @@ fun VideoFullscreenHost() {
         contentAlignment = Alignment.Center,
     ) {
         VideoPicture(Modifier.fit(ratio).graphicsLayer { val z = if (fill) zoomToFill(size.width, size.height) else 1f; scaleX = z; scaleY = z })
-        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.Bold), color = Color.White,
+        if (jump != 0) Text(if (jump > 0) "+10 s" else "−10 s", style = M.t.title2.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
             modifier = Modifier.align(if (jump > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 60.dp))
         if (buffering && !controls) com.mouara.music.ui.alive.Spinner(Color.White, 48.dp, 4.dp)
         AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
@@ -310,7 +310,7 @@ fun VideoFullscreenHost() {
                 .windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song?.title.orEmpty(), style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(song?.artistText.orEmpty(), style = M.t.subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     QualityBubble()

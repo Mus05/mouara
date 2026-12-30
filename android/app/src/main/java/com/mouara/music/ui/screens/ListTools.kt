@@ -80,12 +80,14 @@ class ListLook(sort: String = "own", private val keep: (String) -> Unit = {}) {
             "artist" -> some.sortedWith { a, b -> by.compare(a.artistText, b.artistText).takeIf { it != 0 } ?: by.compare(a.title, b.title) }
             "old" -> some.asReversed()
             "length" -> some.sortedBy { it.durationSec ?: Int.MAX_VALUE }
+            "plays" -> { val n = Library.data.value.stats.songPlays; some.sortedByDescending { n[it.id] ?: 0 } }
+            "stars" -> { val n = Library.data.value.notes; some.sortedByDescending { n[it.id]?.stars ?: 0 } }
             else -> some
         }
     }
 
     companion object {
-        val orders get() = listOf("own" to tr("Terbaru / asal", "Newest / original"), "old" to tr("Terlama dahulu", "Oldest first"), "title" to tr("Tajuk A-Z", "Title A-Z"), "artist" to tr("Artis A-Z", "Artist A-Z"), "length" to tr("Paling pendek", "Shortest first"))
+        val orders get() = listOf("own" to tr("Terbaru / asal", "Newest / original"), "old" to tr("Terlama dahulu", "Oldest first"), "title" to tr("Tajuk A-Z", "Title A-Z"), "artist" to tr("Artis A-Z", "Artist A-Z"), "length" to tr("Paling pendek", "Shortest first"), "plays" to tr("Paling kerap didengar", "Most played"), "stars" to tr("Bintang tertinggi", "Most stars"))
     }
 }
 
@@ -163,10 +165,10 @@ fun RearrangeScreen(r: Route.Rearrange) {
             val aside by animateFloatAsState(room, if (moving && drag != null) spring(0.8f, 500f) else snap(), label = "aside")
             Row(
                 Modifier.then(if (drag == null) rowMotion() else Modifier).zIndex(if (held) 1f else 0f).graphicsLayer { translationY = if (held) dragY else aside; if (held) { scaleX = 1.03f; scaleY = 1.03f } }
-                    .fillMaxWidth().height(62.dp).background(if (held) c.card else Color.Transparent).padding(horizontal = 16.dp),
+                    .fillMaxWidth().height(62.dp).background(if (held) c.bgElevated.copy(alpha = 0.94f) else Color.Transparent).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(s.thumbnail, Modifier.size(46.dp), RoundedRectangle(7.dp), hdSize = 226); Spacer(Modifier.width(12.dp))
+                Artwork(s.thumbnail, Modifier.size(46.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.title, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.artistText, style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)

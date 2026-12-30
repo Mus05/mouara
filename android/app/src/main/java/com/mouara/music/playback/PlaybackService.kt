@@ -17,7 +17,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
@@ -34,6 +35,7 @@ import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Eco
 import com.mouara.music.core.Fx
 import com.mouara.music.core.Phone
+import com.mouara.music.core.Opt
 import com.mouara.music.core.Prefs
 import com.mouara.music.core.Safe
 import com.mouara.music.core.Stops
@@ -56,6 +58,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,13 +77,13 @@ private data class SavedQueue(
     val radioCont: String? = null,
 )
 
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
     lateinit var player: ExoPlayer
         private set
     /** What every button talks to: the player itself, or the session when listening together (com.mouara.music.geng.Jams). */
     lateinit var remote: Player
         private set
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ticker: Job? = null
     private var sleepJob: Job? = null
@@ -93,6 +96,8 @@ class PlaybackService : MediaSessionService() {
     private var failedAt = 0L
     private val sound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
 
+    /** A radio the listener put together (data/RadioMaker.kt), instead of YouTube's own. */
+    private var made: com.mouara.music.data.RadioMaker.Order? = null
     /** Endless radio state: the seed song and YouTube's continuation token. */
     private var radioSeed: String? = null
     private var radioCont: String? = null
@@ -104,6 +109,7 @@ class PlaybackService : MediaSessionService() {
         instance = this
         images = ImageLoader.Builder(this).okHttpClient(Net.okHttp).build()
         MediaCache.init(this)
+        Keep.start(); Ambience.start()
         // Two minutes ahead for songs; with a picture the 48 MB limit is reached first, so memory stays safe.
         val load = DefaultLoadControl.Builder().setBufferDurationsMs(25_000, 120_000, 1_200, 2_500)
             .setTargetBufferBytes(48 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
@@ -123,10 +129,7 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         remote = com.mouara.music.geng.SharedPlayer(player) { com.mouara.music.geng.Jams.session.value }
-        session = MediaSession.Builder(this, remote)
-            .setSessionActivity(open)
-            .setCallback(sessionCallback)
-            .build()
+        session = MediaLibrarySession.Builder(this, remote, sessionCallback).setSessionActivity(open).build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_mouara) })
 
         player.addListener(listener)
@@ -140,7 +143,10 @@ class PlaybackService : MediaSessionService() {
         if (!Safe.off(Safe.Part.Drive)) com.mouara.music.drive.DriveBar.attach(this)
         if (!Safe.off(Safe.Part.Island)) com.mouara.music.island.Island.attach(this)
         Stops.look(this)
-        scope.launch { combine(Prefs.speed.flow, Prefs.pitch.flow, Library.data) { s, p, d -> Triple(s, p, d.tweaks[lastSong?.id]) }.distinctUntilChanged().collect { applyTweak() } }
+        scope.launch { combine(Prefs.speed.flow, Prefs.pitch.flow, Library.data) { s, p, d -> Triple(s, p, d.tweaks[lastSong?.id]) }.distinctUntilChanged().collect { wordsLate = it.third?.words ?: 0; applyTweak() } }
+        scope.launch { Opt.notifButtons.flow.collect { updateLikeButton() } }
+        scope.launch { Library.data.map { it.playlists to it.pins }.distinctUntilChanged().collect { com.mouara.music.widget.MoreWidgets.refresh(this@PlaybackService) } }
+        scope.launch { com.mouara.music.core.Opt.lyricsNotice.flow.collect { shownLine() } }
         Devices.attach(this)
         scope.launch { Prefs.skipSilence.flow.collect { player.skipSilenceEnabled = it && !com.mouara.music.geng.Jams.on } }
         scope.launch { Prefs.normalize.flow.collect { applyNormalization(NowPlaying.stream.value) } }
@@ -173,9 +179,45 @@ class PlaybackService : MediaSessionService() {
 
     private val likeCommand = SessionCommand(CMD_LIKE, Bundle.EMPTY)
 
-    private val sessionCallback = object : MediaSession.Callback {
+    /** Who may look into the library: Mouara itself, the system, and Google's car and assistant apps. Playlist names are nobody else's business. */
+    private fun mayBrowse(c: MediaSession.ControllerInfo) = c.isTrusted || c.packageName == packageName || c.packageName in setOf("com.google.android.projection.gearhead", "com.google.android.carassistant", "com.google.android.googlequicksearchbox", "com.google.android.wearable.app", "com.android.car.media", "com.google.android.apps.automotive.templates.host")
+    private fun <T> later(block: suspend () -> T): ListenableFuture<T> { val f = com.google.common.util.concurrent.SettableFuture.create<T>(); scope.launch { runCatching { block() }.onSuccess { f.set(it) }.onFailure { f.setException(it) } }; return f }
+
+    private val sessionCallback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(if (mayBrowse(browser)) LibraryResult.ofItem(CarShelves.root(), params) else LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED))
+
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> = later {
+            val all = if (mayBrowse(browser)) withContext(Dispatchers.IO) { CarShelves.children(parentId, Library.data.value) } else null
+            if (all == null) LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE) else LibraryResult.ofItemList(all.drop((page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).take(pageSize), params)
+        }
+
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> = later {
+            val hit = if (mayBrowse(browser)) withContext(Dispatchers.IO) { CarShelves.chosen(mediaId, Library.data.value)?.let { (l, i) -> l[i].toMediaItem() } } else null
+            if (hit == null) LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE) else LibraryResult.ofItem(hit, null)
+        }
+
+        /** Mouara's own lists come complete. From a car comes only a name: of a song in a list, or what somebody said. */
+        override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val one = mediaItems.singleOrNull()
+            if (one == null || one.localConfiguration != null) return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            return later {
+                val said = one.requestMetadata.searchQuery
+                val (songs, at) = withContext(Dispatchers.IO) {
+                    CarShelves.chosen(one.mediaId, Library.data.value) ?: (if (said.isNullOrBlank()) Library.data.value.liked.shuffled().take(100) to 0 else com.mouara.music.yt.YouTube.search(said, com.mouara.music.yt.SearchFilter.Songs).items.filterIsInstance<Song>().take(1) to 0)
+                }
+                startRadio(songs.getOrNull(at), if (said.isNullOrBlank()) "Android Auto" else said)
+                MediaSession.MediaItemsWithStartPosition(songs.map { it.toMediaItem() }, at, 0)
+            }
+        }
+
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
+            if (mediaItems.all { it.localConfiguration != null }) return Futures.immediateFuture(mediaItems)
+            return later { val d = withContext(Dispatchers.IO) { Library.data.value }; mediaItems.mapNotNull { m -> if (m.localConfiguration != null) m else CarShelves.chosen(m.mediaId, d)?.let { (l, i) -> l[i].toMediaItem() } } }
+        }
+
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(likeCommand).build()
+            val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(likeCommand).apply { extraButtons.forEach { add(SessionCommand(EXTRA + it, Bundle.EMPTY)) } }.build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(cmds).build()
         }
 
@@ -187,7 +229,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-            if (customCommand.customAction == CMD_LIKE) toggleLike()
+            if (customCommand.customAction == CMD_LIKE) toggleLike() else if (customCommand.customAction.startsWith(EXTRA)) extra(customCommand.customAction.removePrefix(EXTRA))
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
@@ -202,11 +244,38 @@ class PlaybackService : MediaSessionService() {
     private fun updateLikeButton() {
         val s = NowPlaying.song.value ?: return
         val liked = Library.isLiked(s.id)
-        val btn = CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-            .setDisplayName(if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like"))
-            .setSessionCommand(likeCommand)
-            .build()
-        runCatching { session?.setMediaButtonPreferences(listOf(btn)) }
+        fun other(k: String, icon: Int, name: String, res: Int = 0) = CommandButton.Builder(icon).setDisplayName(name).setSessionCommand(SessionCommand(EXTRA + k, Bundle.EMPTY)).apply { if (res != 0) setCustomIconResId(res) }.build()
+        val all = Opt.notifButtons.value.split(',').take(2).mapNotNull { k -> when (k) {
+            "like" -> CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED).setDisplayName(if (liked) tr("Buang suka", "Unlike") else tr("Suka", "Like")).setSessionCommand(likeCommand).build()
+            "shuffle" -> other(k, if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, tr("Rawak", "Shuffle"))
+            "repeat" -> other(k, when (player.repeatMode) { Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE; Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL; else -> CommandButton.ICON_REPEAT_OFF }, tr("Ulang", "Repeat"))
+            "back" -> other(k, CommandButton.ICON_SKIP_BACK_10, tr("Undur 10 saat", "Back 10 seconds")); "forward" -> other(k, CommandButton.ICON_SKIP_FORWARD_10, tr("Maju 10 saat", "Forward 10 seconds"))
+            "later" -> other(k, CommandButton.ICON_PLAYLIST_ADD, tr("Dengar kemudian", "Listen later")); "sleep" -> other(k, CommandButton.ICON_UNDEFINED, tr("Pemasa tidur", "Sleep timer"), R.drawable.ic_moon)
+            else -> null
+        } }
+        runCatching { session?.setMediaButtonPreferences(all) }
+    }
+
+    private fun extra(k: String) {
+        when (k) {
+            "shuffle" -> remote.shuffleModeEnabled = !player.shuffleModeEnabled
+            "repeat" -> remote.repeatMode = when (player.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
+            "back" -> remote.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); "forward" -> remote.seekTo((player.currentPosition + 10_000).let { if (player.duration > 0) it.coerceAtMost(player.duration - 800) else it })
+            "later" -> NowPlaying.song.value?.let { Library.later(listOf(it)) }
+            "sleep" -> setSleepTimer(SleepTile.following(NowPlaying.sleepAt.value.let { if (it > 0) ((it - System.currentTimeMillis() + 59_999) / 60_000).toInt() else 0 }))
+        }
+        updateLikeButton()
+    }
+
+    /** What an automation app asked for (playback/Control.kt). */
+    internal fun obey(what: String, name: String?, minutes: Int) {
+        fun go() { if (player.playbackState == Player.STATE_IDLE) player.prepare(); remote.play() }
+        when (what) {
+            "PLAY" -> if (!player.isPlaying) go(); "PAUSE" -> remote.pause(); "TOGGLE" -> if (player.isPlaying) remote.pause() else go()
+            "NEXT" -> remote.seekToNext(); "PREVIOUS" -> remote.seekToPrevious(); "LIKE" -> toggleLike(); "SLEEP" -> setSleepTimer(minutes.coerceIn(0, 600))
+            "SHUFFLE" -> Library.data.value.liked.let { l -> if (l.isNotEmpty()) { PlayerConn.connect(applicationContext); PlayerConn.play(l, 0, shuffle = true, from = tr("Lagu disukai", "Liked songs")) } }
+            "PLAYLIST" -> Library.data.value.playlists.let { l -> l.firstOrNull { it.name.equals(name?.trim(), true) } ?: l.firstOrNull { !name.isNullOrBlank() && it.name.contains(name.trim(), true) } }?.let { com.mouara.music.widget.MoreWidgets.playList(this, it.id) }
+        }
     }
 
     private val listener = object : Player.Listener {
@@ -229,7 +298,7 @@ class PlaybackService : MediaSessionService() {
             NowPlaying.stream.value?.let { NowPlaying.badge.value = it.badge; applyNormalization(it) }
             lastSong = s
             if (s != null) begin(s, reason)
-            if (s != null) { VideoMode.onSong(this@PlaybackService, s); onNewSong(s) }
+            if (s != null) { VideoMode.onSong(this@PlaybackService, s); onNewSong(s); if (player.playWhenReady && !NowPlaying.sampling.value) com.mouara.music.drive.Speaker.song(s) }
             if (NowPlaying.sleepEndOfSong.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 rest(); NowPlaying.sleepEndOfSong.value = false; NowPlaying.sleepAt.value = 0
             }
@@ -244,7 +313,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             NowPlaying.playing.value = isPlaying
-            if (isPlaying) { com.mouara.music.account.Saver.stopTelling(); listenStart = System.currentTimeMillis(); Stops.playing(); startTicker(); startMelting(); VideoMode.onPlaying(this@PlaybackService) }
+            if (isPlaying) { com.mouara.music.account.Saver.stopTelling(); listenStart = System.currentTimeMillis(); Devices.limit(this@PlaybackService); Stops.playing(); startTicker(); startMelting(); VideoMode.onPlaying(this@PlaybackService) }
             else {
                 if (listenStart > 0) listened += System.currentTimeMillis() - listenStart
                 listenStart = 0
@@ -266,7 +335,8 @@ class PlaybackService : MediaSessionService() {
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) { AudioFx.attach(this@PlaybackService, audioSessionId) }
 
-        override fun onShuffleModeEnabledChanged(on: Boolean) { if (on) orderShuffle() }
+        override fun onShuffleModeEnabledChanged(on: Boolean) { if (on) orderShuffle(); updateLikeButton(); Widgets.refresh(this@PlaybackService) }
+        override fun onRepeatModeChanged(mode: Int) = updateLikeButton()
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
@@ -426,6 +496,7 @@ class PlaybackService : MediaSessionService() {
     private fun onNewSong(s: Song) {
         NowPlaying.lyrics.value = null
         NowPlaying.line.value = -1
+        wordsLate = Library.tweak(s.id).words; shownLine()
         if (Prefs.lyricsOn.value) scope.launch {
             NowPlaying.lyricsLoading.value = true
             val l = runCatching { LyricsRepo.get(s, (s.durationSec ?: 0) * 1000L) }.getOrNull()
@@ -480,7 +551,7 @@ class PlaybackService : MediaSessionService() {
                 widgets += step; queue += step; ears += step
                 if (widgets >= 4_000) { widgets = 0; if (seen) Widgets.updateProgress(this@PlaybackService) }
                 if (queue >= 24_000) { queue = 0; saveQueue(); Stops.playing() }
-                if (ears >= 60_000) { ears = 0; EarRest.minute(this@PlaybackService); planSleep() }
+                if (ears >= 60_000) { ears = 0; com.mouara.music.core.Profiles.check(com.mouara.music.core.Profiles.deviceNow.value); EarRest.minute(this@PlaybackService); planSleep() }
                 delay(edge?.coerceIn(30L, step) ?: step)
             }
             NowPlaying.position.value = player.currentPosition
@@ -489,11 +560,20 @@ class PlaybackService : MediaSessionService() {
 
     private fun updateLine() {
         val l = NowPlaying.lyrics.value
-        val idx = l?.indexAt(VideoMode.toSong(player.currentPosition) + Prefs.lyricsOffset.value + 120) ?: -1
+        val idx = l?.indexAt(VideoMode.toSong(player.currentPosition) + Prefs.lyricsOffset.value + wordsLate + 120) ?: -1
         if (idx != NowPlaying.line.value) {
             NowPlaying.line.value = idx
+            shownLine()
             Widgets.refreshLyrics(this)
         }
+    }
+
+    /** How much later than usual the words of this song come (ms). */
+    private var wordsLate = 0
+    /** The line being sung takes the artist's place in the notification (and on a car's display), when that is wanted. */
+    private fun shownLine() {
+        val r = remote as? com.mouara.music.geng.SharedPlayer ?: return; val l = NowPlaying.lyrics.value
+        r.line = if (!com.mouara.music.core.Opt.lyricsNotice.value || l == null || !l.synced) null else l.lines.getOrNull(NowPlaying.line.value)?.text?.takeIf { it.isNotBlank() }
     }
 
     private fun flushListen() {
@@ -590,12 +670,17 @@ class PlaybackService : MediaSessionService() {
         if (com.mouara.music.geng.Jams.on) return
         radioSeed = seed?.id
         radioCont = null
+        made = nextMade; nextMade = null
         NowPlaying.queueName.value = name
     }
 
     /** Endless radio: near the end of the queue, add songs YouTube Music would play next. */
     private fun maybeExtendRadio(force: Boolean = false) {
-        if (!Prefs.autoRadio.value || radioBusy || com.mouara.music.geng.Jams.on) return
+        val own = made
+        // A mix with a length ends when it ends, and children hear only what was chosen for them.
+        if (Opt.kidsOn.value) return
+        if (own != null && own.minutes > 0) return
+        if ((!Prefs.autoRadio.value && own == null) || radioBusy || com.mouara.music.geng.Jams.on) return
         if (player.repeatMode != Player.REPEAT_MODE_OFF) return
         val cur = player.currentMediaItem ?: return
         val left = player.mediaItemCount - player.currentMediaItemIndex - 1
@@ -604,17 +689,18 @@ class PlaybackService : MediaSessionService() {
         radioBusy = true
         scope.launch {
             val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toHashSet()
-            val r = runCatching {
+            val r = if (own != null) null else runCatching {
                 if (radioCont != null && radioSeed == seed) YouTube.next(null, continuation = radioCont)
                 else YouTube.radio(seed)
             }.getOrNull()
-            radioSeed = seed
+            if (own == null) radioSeed = seed
             radioCont = r?.continuation
-            val more = r?.songs.orEmpty()
+            val more = (if (own != null) runCatching { withContext(Dispatchers.Default) { com.mouara.music.data.RadioMaker.build(own, Library.data.value, have) } }.getOrDefault(emptyList()) else r?.songs.orEmpty())
                 .filterNot { it.id in have }
                 .filterNot { Prefs.hideExplicit.value && it.explicit }
                 .filterNot { Prefs.hideVideos.value && it.isVideo }
                 .filterNot { Library.isBlocked(it) }
+                .filterNot { com.mouara.music.core.Opt.radioNoLiked.value && Library.isLiked(it.id) }
                 .let { if (Fx.varyArtists.value) varied(it, player.getMediaItemAt(player.mediaItemCount - 1).toSong()) else it }
                 .take(20)
             if (more.isNotEmpty()) {
@@ -740,7 +826,7 @@ class PlaybackService : MediaSessionService() {
     internal fun wake(songs: List<Song>, slowly: Boolean) {
         com.mouara.music.geng.Jams.leave(); remember(); NowPlaying.sampling.value = false
         player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_ALARM).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
-        radioSeed = songs.first().id; radioCont = null; NowPlaying.queueName.value = tr("Penggera", "Alarm")
+        made = null; radioSeed = songs.first().id; radioCont = null; NowPlaying.queueName.value = tr("Penggera", "Alarm")
         dawning?.cancel(); dawn = if (slowly) 0.06f else 1f; volume()
         player.shuffleModeEnabled = false; player.setMediaItems(songs.map { it.toMediaItem() }, 0, 0); player.prepare(); player.play()
         // Counted from the first sound, not from the wait for it.
@@ -818,7 +904,7 @@ class PlaybackService : MediaSessionService() {
 
     fun playShot(q: com.mouara.music.data.QueueShot, play: Boolean = true) {
         if (com.mouara.music.geng.Jams.on || q.songs.isEmpty()) return
-        radioSeed = null; radioCont = null; NowPlaying.queueName.value = q.name
+        made = null; radioSeed = null; radioCont = null; NowPlaying.queueName.value = q.name
         player.shuffleModeEnabled = false
         player.setMediaItems(q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, q.songs.size - 1), q.pos)
         player.prepare(); player.playWhenReady = play
@@ -860,6 +946,7 @@ class PlaybackService : MediaSessionService() {
             ACTION_PREV -> remote.seekToPrevious()
             ACTION_LIKE -> toggleLike()
             ACTION_CONNECTED -> { hold(); if (player.mediaItemCount == 0) { stopForeground(STOP_FOREGROUND_REMOVE) } else if (!player.isPlaying) scope.launch { delay(2500); if (player.playbackState == Player.STATE_IDLE) player.prepare(); remote.play() } }
+            ACTION_CONTROL -> { hold(); val what = intent.getStringExtra("what").orEmpty(); if (player.mediaItemCount == 0 && what != "PLAYLIST") stopForeground(STOP_FOREGROUND_REMOVE) else obey(what, intent.getStringExtra("name"), 0) }
             ACTION_ALARM -> { hold(); val a = Alarms.all.firstOrNull { it.id == intent.getIntExtra("id", 0) }; if (a != null) Ringer.start(this, a) }
         }
         return super.onStartCommand(intent, flags, startId)
@@ -871,7 +958,7 @@ class PlaybackService : MediaSessionService() {
         com.mouara.music.island.Island.onConfigChanged()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     /** Swiping Mouara away from Recents stops the music (unless "Keep playing after closing" is on). */
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -890,7 +977,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         Stops.quiet()
-        Devices.detach(this)
+        Devices.detach(this); com.mouara.music.drive.Speaker.close()
         ChipSound.detach()
         com.mouara.music.geng.Jams.detach()
         flushListen()
@@ -911,6 +998,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        /** The next list that is played is this one. */
+        internal var nextMade: com.mouara.music.data.RadioMaker.Order? = null
         /** The same songs with no artist twice in a row, as far as that is possible. */
         internal fun varied(songs: List<Song>, before: Song?): List<Song> {
             val left = songs.toMutableList(); val out = ArrayList<Song>(); var last = before?.artists?.firstOrNull()?.name
@@ -918,6 +1007,10 @@ class PlaybackService : MediaSessionService() {
             return out
         }
 
+        const val ACTION_CONTROL = "com.mouara.music.CONTROL"
+        private const val EXTRA = "com.mouara.music.X_"
+        /** What may stand beside play and skip in the notification, besides the heart. */
+        val extraButtons = listOf("shuffle", "repeat", "back", "forward", "later", "sleep")
         const val ACTION_TOGGLE = "com.mouara.music.TOGGLE"
         const val ACTION_NEXT = "com.mouara.music.NEXT"
         const val ACTION_PREV = "com.mouara.music.PREV"

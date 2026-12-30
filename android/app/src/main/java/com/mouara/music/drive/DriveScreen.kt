@@ -111,7 +111,11 @@ fun DriveHost() {
         Drive.open,
         enter = fadeIn(tween(240)) + scaleIn(spring(dampingRatio = 0.85f, stiffness = 320f), initialScale = 0.94f),
         exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.96f),
-    ) { DriveScreen { Drive.stop() } }
+    ) {
+        // Larger: everything on the page at once, so nothing is squeezed.
+        val d = androidx.compose.ui.platform.LocalDensity.current; val by = if (DrivePrefs.bigger.flow.collectAsState().value) 1.2f else 1f
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * by, d.fontScale)) { DriveScreen { Drive.stop() } }
+    }
 }
 
 private val White = Color.White
@@ -447,6 +451,7 @@ private fun MapPanel(a: DriveActions, modifier: Modifier) {
     val work by DrivePrefs.work.flow.collectAsState()
     val recentRaw by DrivePrefs.recent.flow.collectAsState()
     val recents = remember(recentRaw) { DrivePrefs.recents() }
+    val faveRaw by DrivePrefs.places.flow.collectAsState(); val faves = remember(faveRaw) { DrivePrefs.favourites() }
     val bar by DrivePrefs.bar.flow.collectAsState()
     var canDraw by remember { mutableStateOf(Island.canDraw(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canDraw = Island.canDraw(ctx) }
@@ -466,12 +471,25 @@ private fun MapPanel(a: DriveActions, modifier: Modifier) {
                 Tile(R.drawable.ic_briefcase, tr("Kerja", "Work"), work.ifBlank { set }, Modifier.weight(1f), onLongClick = { a.setPlace(false) }) { if (work.isBlank()) a.setPlace(false) else a.navigate(work) }
             }
         }
+        items(faves, key = { "f:${it.first}" }) { (n, p) -> Tile(R.drawable.ic_star, n, p, Modifier.fillMaxWidth(), onLongClick = { favouriteSheet(n, p) }) { a.navigate(p) } }
         item(key = "maps") { Tile(R.drawable.ic_columns_2, tr("Buka Google Maps", "Open Google Maps"), tr("Di sebelah Mouara jika telefon menyokong", "Beside Mouara if the phone supports it"), Modifier.fillMaxWidth(), onClick = a.openMaps) }
         if (bar && !canDraw) item(key = "perm") {
             Tile(R.drawable.ic_app_window, tr("Benarkan butang terapung", "Allow the floating buttons"), tr("Kawal lagu di atas Google Maps", "Control music on top of Google Maps"), Modifier.fillMaxWidth()) {
                 runCatching { ctx.startActivity(Island.permissionIntent(ctx)) }
             }
         }
-        items(recents, key = { "r:$it" }) { p -> Tile(R.drawable.ic_map_pin, p, null, Modifier.fillMaxWidth(), onLongClick = { DrivePrefs.forget(p) }) { a.navigate(p) } }
+        items(recents, key = { "r:$it" }) { p -> Tile(R.drawable.ic_map_pin, p, null, Modifier.fillMaxWidth(), onLongClick = { recentSheet(p) }) { a.navigate(p) } }
     }
+}
+
+private fun recentSheet(p: String) = Overlay.sheet { dismiss ->
+    com.mouara.music.ui.components.SheetTitle(p)
+    com.mouara.music.ui.components.MenuItem(tr("Jadikan kegemaran", "Make it a favourite"), R.drawable.ic_star) { dismiss(); Overlay.prompt(tr("Nama tempat ini", "Name of this place"), tr("Contoh: Kampung", "For example: Parents"), "") { DrivePrefs.favourite(it, p); DrivePrefs.forget(p) } }
+    com.mouara.music.ui.components.MenuItem(tr("Buang", "Remove"), R.drawable.ic_trash, danger = true) { dismiss(); DrivePrefs.forget(p) }
+}
+
+internal fun favouriteSheet(n: String, p: String) = Overlay.sheet { dismiss ->
+    com.mouara.music.ui.components.SheetTitle(n, p)
+    com.mouara.music.ui.components.MenuItem(tr("Tukar alamat", "Change the address"), R.drawable.ic_pencil) { dismiss(); Overlay.prompt(n, tr("Alamat atau nama tempat", "Address or place name"), p) { DrivePrefs.favourite(n, it) } }
+    com.mouara.music.ui.components.MenuItem(tr("Buang", "Remove"), R.drawable.ic_trash, danger = true) { dismiss(); DrivePrefs.favourite(n, null) }
 }

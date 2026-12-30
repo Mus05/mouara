@@ -57,6 +57,7 @@ object Widgets {
 
     fun refresh(ctx: Context) {
         if (com.mouara.music.core.Safe.off(com.mouara.music.core.Safe.Part.Widgets)) return
+        MoreWidgets.refresh(ctx)
         if (!any(ctx)) return
         job?.cancel()
         job = scope.launch {
@@ -216,8 +217,8 @@ object Plate {
         val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         if (style == "solid" || art == null) {
-            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF1C1C22.toInt(), accent, 0xFF2B1B3D.toInt()), null, Shader.TileMode.CLAMP)
-            if (style == "solid" && art != null) p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF151519.toInt(), 0xFF26262C.toInt()), null, Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF0A0B0F.toInt(), accent, 0xFF14161E.toInt()), null, Shader.TileMode.CLAMP)
+            if (style == "solid" && art != null) p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF0A0B0F.toInt(), 0xFF1A1C24.toInt()), null, Shader.TileMode.CLAMP)
             c.drawRect(r, p)
         } else {
             val sq = square(art)
@@ -274,6 +275,7 @@ class PillWidgetReceiver : AppWidgetProvider() {
 /** Widget buttons land here and drive the player service directly. */
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (MoreWidgets.handle(context, intent)) return
         val s = PlaybackService.instance
         if (s == null) {
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("resume", true))

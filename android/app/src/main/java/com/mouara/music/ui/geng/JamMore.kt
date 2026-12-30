@@ -1,5 +1,6 @@
 package com.mouara.music.ui.geng
 
+import com.mouara.music.ui.glass.pane
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -131,15 +132,15 @@ internal fun JamLive(s: JamSession, who: Map<String, Friend>, fg: Color) {
     )
     if (lines.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(lines.joinToString("  ·  "), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (v.wait && s.mine) Text(tr("Mula", "Begin"), style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = fg, modifier = Modifier.clip(Capsule()).background(fg.copy(alpha = 0.2f)).pressable({ Haptic.thump(); x.countDown() }).padding(horizontal = 16.dp, vertical = 7.dp))
-        else if (v.turn > 0 && (t.dj == s.me || s.mine)) Text(tr("Beri giliran", "Pass it on"), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = fg, modifier = Modifier.pressable({ Overlay.choose(tr("Giliran siapa?", "Whose turn?"), people.map { it to (who[it]?.person?.name ?: "…") }, t.dj) { x.giveTurn(it) } }).padding(6.dp))
+        if (v.wait && s.mine) Text(tr("Mula", "Begin"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, modifier = Modifier.clip(Capsule()).background(fg.copy(alpha = 0.2f)).pressable({ Haptic.thump(); x.countDown() }).padding(horizontal = 16.dp, vertical = 7.dp))
+        else if (v.turn > 0 && (t.dj == s.me || s.mine)) Text(tr("Beri giliran", "Pass it on"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = fg, modifier = Modifier.pressable({ Overlay.choose(tr("Giliran siapa?", "Whose turn?"), people.map { it to (who[it]?.person?.name ?: "…") }, t.dj) { x.giveTurn(it) } }).padding(6.dp))
     }
     val p by x.pick.collectAsState(); val picks by x.picks.collectAsState(); val entry = s.now.collectAsState().value?.entry
     p?.takeIf { it.entry == entry && it.options.size > 1 }?.let { n ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             n.options.forEachIndexed { i, o -> val mine = picks[s.me] == i; val c = picks.values.count { it == i }
                 Column(Modifier.weight(1f).clip(RoundedRectangle(16.dp)).background(fg.copy(alpha = if (mine) 0.28f else 0.12f)).pressable({ Haptic.tap(); x.choose(i) }).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Artwork(o.thumbnail, Modifier.size(38.dp), RoundedRectangle(8.dp), hdSize = 226); Text(o.title, style = M.t.caption2.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)); Text(if (c == 0) tr("Undi", "Vote") else "$c", style = M.t.caption2, color = fg.copy(alpha = 0.7f))
+                    Artwork(o.thumbnail, Modifier.size(38.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226); Text(o.title, style = M.t.caption2.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)); Text(if (c == 0) tr("Undi", "Vote") else "$c", style = M.t.caption2, color = fg.copy(alpha = 0.7f))
                 }
             }
         }
@@ -153,7 +154,7 @@ private fun Said(s: JamSession, who: Map<String, Friend>, fg: Color) {
     val all by s.extra.talk.collectAsState(); val now = rememberNow(2000); val l = all.filter { now - it.at < 25_000 }.takeLast(2)
     AnimatedVisibility(l.isNotEmpty(), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { l.forEach { t -> Row(Modifier.clip(RoundedRectangle(16.dp)).background(Color.Black.copy(alpha = 0.34f)).pressable({ talkSheet(s) }).padding(horizontal = 11.dp, vertical = 7.dp)) {
-            Text(who[t.by]?.person?.name ?: "?", style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = Color.White); Spacer(Modifier.width(7.dp)); Text(t.text, style = M.t.footnote, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(who[t.by]?.person?.name ?: "?", style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White); Spacer(Modifier.width(7.dp)); Text(t.text, style = M.t.footnote, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } } }
     }
 }
@@ -188,7 +189,7 @@ fun CountDown() {
     LaunchedEffect(at) { while (true) { n = ((at - s.extra.serverNow + 999) / 1000).toInt(); if (n <= 0) break; delay(40) } }
     if (n !in 1..5) return
     val a = remember(n) { Animatable(0.3f) }; LaunchedEffect(n) { Haptic.thump(); a.animateTo(1f, spring(0.5f, 320f)) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { Text("$n", style = M.t.largeTitle.copy(fontSize = 170.sp, lineHeight = 180.sp, fontWeight = FontWeight.ExtraBold), color = Color.White, modifier = Modifier.graphicsLayer { scaleX = a.value; scaleY = a.value; alpha = a.value.coerceIn(0f, 1f) }) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { Text("$n", style = M.t.largeTitle.copy(fontSize = 170.sp, lineHeight = 180.sp, fontWeight = FontWeight.SemiBold), color = Color.White, modifier = Modifier.graphicsLayer { scaleX = a.value; scaleY = a.value; alpha = a.value.coerceIn(0f, 1f) }) }
 }
 
 /** The quiz covers the player, whose title would give the answer away. */
@@ -231,7 +232,7 @@ fun MomentRain() {
     Box(Modifier.fillMaxSize()) { up.forEachIndexed { i, (k, m) -> key(k) {
         val a = remember { Animatable(0f) }; LaunchedEffect(Unit) { a.animateTo(1f, androidx.compose.animation.core.tween(2600)); up.removeAll { it.first == k } }
         Column(Modifier.align(Alignment.BottomStart).padding(start = (28 + i * 54).dp, bottom = 250.dp).graphicsLayer { translationY = -a.value * 120.dp.toPx(); alpha = ((1f - a.value) * 3f).coerceIn(0f, 1f) }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(m.what, fontSize = 34.sp); Text(friends.firstOrNull { it.id == m.by }?.person?.name.orEmpty(), style = M.t.caption2.copy(fontWeight = FontWeight.Bold), color = Color.White, modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 7.dp, vertical = 2.dp))
+            Text(m.what, fontSize = 34.sp); Text(friends.firstOrNull { it.id == m.by }?.person?.name.orEmpty(), style = M.t.caption2.copy(fontWeight = FontWeight.SemiBold), color = Color.White, modifier = Modifier.clip(Capsule()).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 7.dp, vertical = 2.dp))
         }
     } } }
 }
@@ -251,8 +252,8 @@ fun SessionsScreen() {
     val lib by Library.data.collectAsState(); val c = M.c; val fmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()) }
     LargeTitleScreen(tr("Sesi lepas", "Past sessions"), actions = {}) {
         if (lib.sessions.isEmpty()) item { EmptyState(R.drawable.ic_users, tr("Belum ada sesi", "No sessions yet"), tr("Sesi dengar bersama disimpan di sini, hanya di telefon ini.", "Sessions of listening together are kept here, only on this phone.")) }
-        items(lib.sessions, key = { it.at }) { l -> Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedRectangle(22.dp)).background(c.card).pressable({ sessionSheet(l) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(l.songs.firstOrNull()?.thumbnail, Modifier.size(54.dp), RoundedRectangle(12.dp), hdSize = 226); Spacer(Modifier.width(13.dp))
+        items(lib.sessions, key = { it.at }) { l -> Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().pane(RoundedRectangle(22.dp)).pressable({ sessionSheet(l) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Artwork(l.songs.firstOrNull()?.thumbnail, Modifier.size(54.dp), RoundedRectangle(15.dp), hdSize = 226); Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) { Text(l.name, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(l.people.joinToString(", "), style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(fmt.format(Date(l.at)) + " · ${l.songs.size} " + tr("lagu", "songs"), style = M.t.footnote, color = c.text3) }
         } }
     }

@@ -1,5 +1,6 @@
 package com.mouara.music.ui.account
 
+import com.mouara.music.ui.glass.pane
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -85,7 +86,7 @@ internal fun Entry(
     last: Boolean = false, onDone: () -> Unit = {}, onChange: (String) -> Unit,
 ) {
     val c = M.c; val focus = LocalFocusManager.current; var open by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().clip(RoundedRectangle(14.dp)).background(c.chip).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().pane(RoundedRectangle(23.dp)).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(vertical = 13.dp)) {
             if (text.isEmpty()) Text(hint, style = M.t.body, color = c.text3)
             BasicTextField(
@@ -127,7 +128,7 @@ fun SignInScreen() {
             Text(tr("Lagu, playlist, sejarah dan tetapan kau disimpan dalam akaun, dan muncul semula di telefon baharu.", "Your songs, playlists, history and settings are kept in your account and come back on a new phone."), style = M.t.subhead, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         }
         item(key = "form") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedRectangle(26.dp)).background(c.card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (new) Entry(name, tr("Nama kau", "Your name"), ContentType.PersonFirstName) { name = it.take(24) }
                 Entry(mail, tr("E-mel", "E-mail"), if (new) ContentType.NewUsername + ContentType.EmailAddress else ContentType.Username + ContentType.EmailAddress, keyboard = KeyboardType.Email) { mail = it.take(200).trim() }
                 Entry(secret, if (new) tr("Kata laluan baharu", "New password") else tr("Kata laluan", "Password"), if (new) ContentType.NewPassword else ContentType.Password, keyboard = KeyboardType.Password, secret = true, last = true, onDone = ::go) { secret = it.take(200) }
@@ -234,7 +235,7 @@ fun AccountScreen() {
 @Composable
 private fun Choice(h: com.mouara.music.account.Head) {
     val c = M.c
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Akaun dan telefon ini ada lagu berlainan", "Your account and this phone have different songs"), style = M.t.headline, color = c.text)
         Text(tr("Akaun: ${h.songs} lagu disukai, ${h.lists} playlist, disimpan ${whenSaved(h.at)}", "Account: ${h.songs} liked songs, ${h.lists} playlists, saved ${whenSaved(h.at)}") + if (h.phone.isNotBlank()) " · ${h.phone}" else "", style = M.t.subhead, color = c.text2)
         AccentButton(tr("Gabungkan kedua-duanya", "Bring both together"), R.drawable.ic_blend, { Saver.choose(Keeper.Choice.Both) }, Modifier.fillMaxWidth())
@@ -294,8 +295,8 @@ fun PrivacyScreen() = LargeTitleScreen(tr("Privasi", "Privacy"), actions = {}) {
     val parts = listOf(
         tr("Tanpa akaun", "Without an account") to tr("Pustaka, sejarah dan tetapan kau kekal dalam telefon ini.", "Your library, history and settings stay on this phone."),
         tr("Dengan akaun", "With an account") to tr(
-            "Mouara menyimpan e-mel, nama dan gambar profil, lagu disukai, playlist, album, artis, sejarah dengar, carian, statistik dan tetapan, serta nama telefon kau dan lagu terakhir yang dimainkan di situ. Kau boleh memilih apa yang disimpan. Kata laluan disimpan oleh Google Firebase dalam bentuk yang tak boleh dibaca.",
-            "Mouara keeps your e-mail, name and profile picture, liked songs, playlists, albums, artists, listening history, searches, statistics and settings, and the names of your phones with the last song played on each. You can choose what is kept. Google Firebase stores your password in a form nobody can read."),
+            "Mouara menyimpan e-mel, nama dan gambar profil, lagu disukai, playlist, album, artis, bintang, tag dan nota, baris lirik yang disimpan, sejarah dengar, carian, statistik dan tetapan, serta nama telefon kau dan lagu terakhir yang dimainkan di situ. Kau boleh memilih apa yang disimpan. Kata laluan disimpan oleh Google Firebase dalam bentuk yang tak boleh dibaca.",
+            "Mouara keeps your e-mail, name and profile picture, liked songs, playlists, albums, artists, stars, tags and notes, kept lines of lyrics, listening history, searches, statistics and settings, and the names of your phones with the last song played on each. You can choose what is kept. Google Firebase stores your password in a form nobody can read."),
         tr("Tidak disimpan", "Never kept") to tr("Fail lagu, muzik dari telefon kau, dan log masuk YouTube Music atau Spotify.", "Song files, music from your phone, and your YouTube Music or Spotify sign-in."),
         "Geng" to tr(
             "Ahli geng nampak nama, gambar, mesej, playlist yang kau kongsi, lagu dan artis yang paling kerap kau dengar, lagu yang sedang dimainkan, status 24 jam, undian, dan sampai mana kau dah baca (boleh dimatikan). Mesej yang kau laporkan ditunjuk kepada admin bersama nama kau. Kau boleh sorokkan lagu dan playlist dalam Profil geng. Gambar dan nota suara dipadam selepas 30 hari apabila app dibuka.",
@@ -303,6 +304,9 @@ fun PrivacyScreen() = LargeTitleScreen(tr("Privasi", "Privacy"), actions = {}) {
         tr("Siapa boleh membaca", "Who can read it") to tr(
             "Simpanan dan chat berada di pelayan Google Firebase di Singapura; e-mel dan kata laluan diurus oleh Google. Data itu tidak disulitkan hujung ke hujung: pembuat Mouara boleh membaca simpanan dan chat. Jangan hantar rahsia dalam chat.",
             "What is saved and said is on Google Firebase servers in Singapore; Google handles e-mail and password. The data is not end-to-end encrypted: the maker of Mouara can read what is saved and said. Do not send secrets in the chat."),
+        tr("Perkhidmatan lain", "Other services") to tr(
+            "Untuk mencari lirik, tajuk dan artis lagu dihantar kepada sumber lirik. Bila kau minta maksud perkataan atau terjemahan lirik, teks itu dihantar kepada Google Translate, dan perkataan itu juga kepada Wiktionary. Ujian pendengaran, statistik dan playlist pintar dikira dalam telefon sahaja.",
+            "To find lyrics, the song's title and artist go to the lyrics sources. When you ask for the meaning of a word or a translation, that text goes to Google Translate, and the word also to Wiktionary. The hearing check, statistics and smart playlists are worked out on the phone only."),
         tr("Padam", "Deleting") to tr("Akaun Mouara, Padam akaun. Simpanan, profil, gambar dan nota suara dipadam terus. Mesej dalam geng kekal tanpa nama kau.", "Mouara account, Delete account. Your saved library, profile, pictures and voice notes are deleted at once. Messages in gangs stay without your name."),
     )
     item {

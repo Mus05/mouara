@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cover, play and next (2x1). IDs must match widget/MoreWidgets.kt. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/m_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_pill_bg"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/m_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_rim_pill" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+
+        <ImageView
+            android:id="@+id/m_art0"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:contentDescription="@string/widget_art"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_note" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/m_play"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/widget_play_circle"
+            android:contentDescription="@string/widget_play"
+            android:src="@drawable/widget_play_dark" />
+
+        <ImageButton
+            android:id="@+id/m_next"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_next"
+            android:src="@drawable/widget_next" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,5 +1,6 @@
 package com.mouara.music.ui.settings
 
+import com.mouara.music.ui.glass.iris
 import com.mouara.music.core.now
 import com.mouara.music.core.Fx
 import android.content.Intent
@@ -12,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -252,13 +254,21 @@ private fun WidgetSettings() {
             SGroup {
                 SRow(R.drawable.ic_layout_grid, tr("Tambah widget pil", "Add pill widget"), tr("Pil kaca kecil dengan kawalan", "Small glass pill with controls")) { pin(com.mouara.music.widget.PillWidgetReceiver::class.java) }
                 SRow(R.drawable.ic_message_square_quote, tr("Tambah widget lirik + pemain", "Add lyrics + player widget"), tr("Lirik semasa bersama kawalan", "Live lyrics with controls")) { pin(com.mouara.music.widget.LyricWidgetReceiver::class.java) }
-                SRow(R.drawable.io_musical_notes, tr("Tambah widget sedang main", "Add now playing widget"), divider = false) { pin(com.mouara.music.widget.NowPlayingWidgetReceiver::class.java) }
+                SRow(R.drawable.io_musical_notes, tr("Tambah widget sedang main", "Add now playing widget")) { pin(com.mouara.music.widget.NowPlayingWidgetReceiver::class.java) }
+            }
+            SGroup {
+                SRow(R.drawable.ic_square, tr("Kecil 2x1", "Small 2x1"), tr("Cover, main dan seterusnya", "Cover, play and next")) { pin(com.mouara.music.widget.SmallWidgetReceiver::class.java) }
+                SRow(R.drawable.ic_list_ordered, tr("Lagu seterusnya", "Up next"), tr("Tiga lagu dalam barisan, ketik untuk lompat", "Three songs in the queue, tap to jump")) { pin(com.mouara.music.widget.NextWidgetReceiver::class.java) }
+                SRow(R.drawable.ic_pin, tr("Playlist semat", "Pinned playlists"), tr("Empat playlist, sekali ketik untuk main", "Four playlists, one tap to play")) { pin(com.mouara.music.widget.ListsWidgetReceiver::class.java) }
+                SRow(R.drawable.ic_chart_column, tr("Minggu ini", "This week"), tr("Berapa lama kau mendengar", "How long you listened")) { pin(com.mouara.music.widget.WeekWidgetReceiver::class.java) }
+                SRow(R.drawable.ic_users, tr("Lagu kawan", "Friends' songs"), tr("Apa yang geng dengar, dikemas kini bila Mouara berhubung", "What the gang listens to, updated whenever Mouara is connected"), divider = false) { pin(com.mouara.music.widget.FriendsWidgetReceiver::class.java) }
             }
             SLabel(tr("Rupa", "Look"))
             SGroup {
                 SChoice(R.drawable.ic_palette, tr("Gaya widget", "Widget style"), Prefs.widgetStyle, listOf("glass" to tr("Kaca", "Glass"), "solid" to tr("Padu", "Solid"), "minimal" to "Minimal")) { com.mouara.music.widget.Widgets.refresh(ctx) }
                 SToggle(R.drawable.ic_message_square_text, tr("Lirik dalam widget", "Lyrics in widgets"), Prefs.widgetLyrics, divider = false) { com.mouara.music.widget.Widgets.refresh(ctx) }
             }
+            com.mouara.music.ui.library.AroundRows()
         }
     }
 }
@@ -275,6 +285,12 @@ private fun GeneralSettings() {
                 SChoice(R.drawable.ic_globe, tr("Rantau kandungan", "Content region"), Prefs.region, regions) { App.instance.applyLocale(); PageCache.clear() }
                 SChoice(R.drawable.ic_house, tr("Tab mula", "Start tab"), Prefs.startTab,
                     listOf("home" to tr("Utama", "Home"), "explore" to tr("Teroka", "Explore"), "geng" to "Geng", "radio" to "Radio", "library" to tr("Pustaka", "Library")), divider = false)
+            }
+            SGroup {
+                SRow(R.drawable.ic_sliders_horizontal, tr("Profil tetapan", "Settings profiles"), com.mouara.music.core.Profiles.active.now().ifEmpty { tr("Rumah, Kereta, Malam", "Home, car, night") }) { Nav.push(Route.Profiles) }
+                SRow(R.drawable.ic_rotate_ccw, tr("Baru ditukar", "Recently changed"), tr("Batalkan satu demi satu", "Take changes back one by one")) { Nav.push(Route.Changed) }
+                SRow(R.drawable.ic_users, tr("Mod kanak-kanak", "Kids mode"), tr("Hanya playlist yang kau pilih", "Only the playlists you choose")) { com.mouara.music.ui.library.kidsSheet() }
+                SRow(R.drawable.ic_mic, tr("Arahan suara", "Voice commands"), divider = false) { Nav.push(Route.Voice) }
             }
             SLabel(tr("Penapis kandungan", "Content filters"))
             SGroup {
@@ -403,14 +419,11 @@ private fun AppearanceSettings() {
     val fontKey by Prefs.font.flow.collectAsState()
     LargeTitleScreen(tr("Rupa", "Appearance"), actions = {}) {
         item {
-            SLabel(tr("Tema", "Theme"))
+            SLabel(tr("Kaca dan warna", "Glass and colour"))
             SGroup {
-                SChoice(R.drawable.ic_sun_moon, tr("Tema", "Theme"), Prefs.theme, listOf("system" to tr("Ikut sistem", "System"), "light" to tr("Cerah", "Light"), "dark" to tr("Gelap", "Dark"), "schedule" to tr("Ikut jadual", "On a schedule")))
-                if (Prefs.theme.now() == "schedule") {
-                    SIntSlider(R.drawable.ic_sunset, tr("Gelap mula", "Dark from"), Fx.darkFrom, 0..23, labelOf = { "%02d:00".format(it) })
-                    SIntSlider(R.drawable.ic_sunrise, tr("Gelap tamat", "Dark until"), Fx.darkTo, 0..23, labelOf = { "%02d:00".format(it) })
-                }
-                SToggle(R.drawable.ic_contrast, tr("Hitam pekat (mod gelap)", "Pure black (dark mode)"), Prefs.pureBlack)
+                SChoice(R.drawable.ic_droplet, tr("Kaca", "Glass"), Fx.glassKind, listOf("clear" to tr("Jernih", "Clear"), "frosted" to tr("Berkabus", "Frosted")))
+                SIntSlider(R.drawable.ic_sun, tr("Cahaya latar", "Light behind the pages"), Fx.lightAmount, 0..160, "%")
+                SToggle(R.drawable.ic_contrast, tr("Hitam pekat", "Pure black"), Prefs.pureBlack)
                 SChoice(R.drawable.ic_palette, tr("Warna aksen", "Accent colour"), Prefs.accent, accentChoices.map { it.first to accentLabel(it.first) }) { if (it == "custom") accentSheet() }
                 SRow(R.drawable.ic_pencil, tr("Warna sendiri…", "Your own colour…"), "#%06X".format(Fx.customAccent.now() and 0xFFFFFF)) { accentSheet() }
                 SIntSlider(R.drawable.ic_rectangle_horizontal, tr("Kebulatan bucu", "Roundness"), Prefs.cornerScale, 30..170, "%")
@@ -432,8 +445,8 @@ private fun AppearanceSettings() {
             }
             SLabel(tr("Pemain", "Player"))
             SGroup {
-                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("immersive" to tr("Imersif (artwork penuh)", "Immersive (full artwork)"), "card" to tr("Kad (klasik)", "Card (classic)")))
-                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Aliran warna", "Colour flow"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
+                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("disc" to tr("Cakera kaca", "Glass disc"), "immersive" to tr("Artwork penuh", "Full artwork"), "card" to tr("Kad", "Card")))
+                SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Cahaya cover", "Light of the cover"), "river" to tr("Aliran warna", "Colour flow"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
                 SToggle(R.drawable.ic_badge_check, tr("Tunjuk lencana codec", "Show codec badge"), Prefs.showCodec)
                 SToggle(R.drawable.ic_image, tr("Artwork HD", "HD artwork"), Prefs.hdArtwork, tr("Ambil resolusi asal dari pelayan", "Fetch the original resolution"))
                 SToggle(R.drawable.ic_wand_sparkles, tr("Tingkatkan artwork", "Enhance artwork"), Prefs.enhanceArtwork, tr("Upscale + tajamkan cover kecil", "Upscale + sharpen small covers"), divider = false)
@@ -447,18 +460,20 @@ private fun AppearanceSettings() {
                 SToggle(R.drawable.ic_arrow_up, tr("Leret ke atas untuk barisan", "Swipe up for the queue"), Fx.swipeQueue)
                 SToggle(R.drawable.ic_sun, tr("Skrin kekal hidup dalam pemain", "Screen stays on in the player"), Fx.playerAwake, divider = false)
             }
+            SGroup {
+                SRow(R.drawable.ic_qr_code, tr("Kongsi rupa dengan kod QR", "Share this look as a QR code")) { com.mouara.music.ui.library.shareLook() }
+                SRow(R.drawable.ic_scan, tr("Imbas rupa", "Scan a look"), divider = false) { com.mouara.music.ui.library.scanCode() }
+            }
             SLabel(tr("Halaman Utama", "Home page"))
             SGroup {
                 val off = Fx.homeHidden.now().split(',').count { it.isNotBlank() }
-                SRow(R.drawable.ic_layout_grid, tr("Bahagian Utama", "Parts of Home"), if (off == 0) tr("Semua ditunjuk", "All shown") else tr("$off disorok", "$off hidden")) { homePartsSheet() }
+                SRow(R.drawable.ic_layout_grid, tr("Bahagian Utama", "Parts of Home"), if (off == 0) tr("Susun, tunjuk atau sorok", "Arrange, show or hide") else tr("$off disorok", "$off hidden")) { Nav.push(Route.HomeOrder) }
                 SToggle(R.drawable.ic_circle_dot, tr("Butang terapung", "Floating buttons"), Fx.homeFab, tr("Memandu, kenal lagu dan rawak", "Driving, identify and shuffle"), divider = false)
             }
             SLabel(tr("Navigasi & ikon", "Navigation & icon"))
             SGroup {
                 SToggle(R.drawable.ic_panel_top, tr("Label tab", "Tab labels"), Prefs.navLabels)
-                SChoice(R.drawable.ic_app_window, tr("Ikon app", "App icon"), Prefs.appIcon, com.mouara.music.core.IconSwitcher.icons.map { it.key to it.label }, divider = false) {
-                    com.mouara.music.core.IconSwitcher.apply(ctx, it)
-                }
+                IconChoice()
             }
         }
     }
@@ -543,7 +558,14 @@ private fun LyricsSettings() {
             SGroup {
                 SToggle(R.drawable.ic_message_square_text, tr("Tunjuk lirik", "Show lyrics"), Prefs.lyricsOn)
                 SToggle(R.drawable.ic_text_cursor_input, tr("Utamakan lirik perkataan demi perkataan", "Prefer word-by-word lyrics"), Prefs.lyricsWordSync)
-                SToggle(R.drawable.ic_captions, tr("Pratonton lirik dalam pemain", "Lyric preview in player"), Prefs.lyricsPreviewInPlayer, divider = false)
+                SToggle(R.drawable.ic_captions, tr("Pratonton lirik dalam pemain", "Lyric preview in player"), Prefs.lyricsPreviewInPlayer)
+                SToggle(R.drawable.ic_bell, tr("Baris lirik dalam notifikasi", "Lyric line in the notification"), com.mouara.music.core.Opt.lyricsNotice, tr("Menggantikan nama artis semasa lagu dimainkan, juga pada skrin kereta", "Takes the artist's place while a song plays, on a car's display too"))
+                SToggle(R.drawable.ic_download, tr("Lirik untuk lagu dimuat turun", "Lyrics for downloaded songs"), com.mouara.music.core.Opt.lyricsOffline, tr("Disimpan bersama lagu, boleh dibaca tanpa internet", "Kept with the song, readable without internet"))
+                SChoice(R.drawable.ic_arrow_down, tr("Gulung lirik tanpa masa", "Roll lyrics without times"), com.mouara.music.core.Opt.lyricsScroll, listOf(0 to tr("Mati", "Off"), 60 to tr("Perlahan", "Slow"), 80 to tr("Sederhana", "Medium"), 100 to tr("Ikut panjang lagu", "By the length of the song"), 130 to tr("Laju", "Fast")), divider = false)
+            }
+            SGroup {
+                SRow(R.drawable.ic_search, tr("Cari lagu melalui liriknya", "Find a song by its lyrics")) { Nav.push(Route.FindByLyrics) }
+                SRow(R.drawable.ic_message_square_quote, tr("Baris disimpan", "Kept lines"), divider = false) { Nav.push(Route.KeptLines) }
             }
             SLabel(tr("Sumber (atas = utama)", "Sources (top = first choice)"))
             SGroup {
@@ -621,12 +643,14 @@ private fun DataSettings() {
                 SToggle(R.drawable.ic_leaf, tr("Jimat data", "Data saver"), Fx.dataSaver, tr("Pada data mudah alih: bunyi ringan, cover kecil, tiada video", "On mobile data: lighter sound, small covers, no video")) { qualityChanged() }
                 SToggle(R.drawable.ic_wifi, tr("Muat turun dengan Wi-Fi sahaja", "Download on Wi-Fi only"), Fx.downloadWifi)
                 SToggle(R.drawable.ic_heart, tr("Muat turun lagu yang disukai", "Download songs you like"), Fx.downloadLikes, tr("Setiap lagu baharu yang kau suka disimpan dalam telefon", "Every song you like from now on is kept on the phone"))
+                com.mouara.music.ui.library.KeepLikedRow()
                 SToggle(R.drawable.ic_bell, tr("Notis tiada internet", "Notice when offline"), Fx.offlineNote, divider = false)
             }
             SLabel(tr("Storan", "Storage"))
             SGroup { StorageCard(cleared) }
             SGroup {
                 SRow(R.drawable.ic_download, tr("Muat turun", "Downloads"), "${lib.downloads.size} " + tr("lagu", "songs") + " · ${MediaCache.downloadBytes() / (1024 * 1024)} MB") { Nav.push(Route.LibraryList("downloads")) }
+                com.mouara.music.ui.library.DownloadRoomRows()
                 SRow(R.drawable.ic_database, tr("Cache lagu", "Song cache"), "$cacheMb MB") {
                     Overlay.confirm(tr("Kosongkan cache?", "Clear cache?"), tr("Lagu yang dimuat turun tidak terjejas.", "Downloaded songs are kept."), tr("Kosongkan", "Clear")) {
                         MediaCache.clearPlayback(); cacheMb = 0
@@ -675,6 +699,8 @@ private fun AboutSettings() {
             }
             SGroup {
                 val update by Updater.state.collectAsState()
+                SRow(R.drawable.ic_activity, tr("Semakan app", "App check"), tr("Sambungan, storan dan kebenaran", "Connection, storage and permissions")) { Nav.push(Route.Checkup) }
+                SRow(R.drawable.ic_sparkles, tr("Panduan ciri baharu", "Guide to what's new")) { Nav.push(Route.Guide) }
                 SRow(R.drawable.ic_refresh_cw, tr("Semak kemas kini", "Check for updates"), UpdateText.row(update)) { onUpdateRow(update) }
                 SToggle(R.drawable.ic_bell, tr("Beritahu versi baharu", "Tell me about new versions"), Prefs.updateAuto, tr("Semak laman Mouara sekali sehari", "Checks Mouara's website once a day"))
                 SToggle(R.drawable.ic_zap, tr("Versi ujian awal", "Early test versions"), Prefs.updateTest, tr("Dapat versi baharu lebih awal. Ia mungkin ada pepijat.", "Get new versions sooner. They may have bugs.")) { Updater.check() }
@@ -771,4 +797,24 @@ object Licenses {
         Lib("Lyrics: LRCLIB, KuGou, BetterLyrics, LyricsPlus (KPoe), BiniLyrics, Paxsenix, SimpMusic Lyrics", "Their respective providers", "Service terms", "lrclib.net · better-lyrics · youlyplus · simpmusic.org", "GPL-3.0.txt"),
         Lib("Real-ESRGAN (artwork enhancement inspiration)", "Xintao Wang", "BSD-3-Clause", "github.com/xinntao/Real-ESRGAN", "Backdrop-Apache-2.0.txt"),
     )
+}
+
+/** The launcher icons as pictures; the chosen one wears the rainbow edge. */
+@Composable
+private fun IconChoice() {
+    val ctx = LocalContext.current; val now = Prefs.appIcon.now(); val title = tr("Ikon app", "App icon")
+    com.mouara.music.core.Changes.names[Prefs.appIcon.key] = title
+    com.mouara.music.core.IconSwitcher.icons.forEach { com.mouara.music.core.Changes.values[Prefs.appIcon.key to it.key] = it.label }
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text, modifier = Modifier.padding(horizontal = 18.dp))
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(com.mouara.music.core.IconSwitcher.icons.size) { i ->
+                val icon = com.mouara.music.core.IconSwitcher.icons[i]; val on = icon.key == now || (i == 0 && com.mouara.music.core.IconSwitcher.icons.none { it.key == now })
+                Column(Modifier.pressable({ com.mouara.music.core.Haptic.tap(); Prefs.appIcon.value = icon.key; com.mouara.music.core.IconSwitcher.apply(ctx, icon.key) }), horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.mouara.music.ui.components.AppIconArt(Modifier.iris(RoundedRectangle(20.dp), on = on, width = 2.4.dp), size = 80.dp, key = icon.key)
+                    Text(icon.label, style = M.t.footnote.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) M.c.text else M.c.text2, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+    }
 }

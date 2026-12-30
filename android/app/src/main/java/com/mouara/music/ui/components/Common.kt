@@ -1,5 +1,8 @@
 package com.mouara.music.ui.components
 
+import androidx.compose.ui.unit.sp
+import com.mouara.music.ui.glass.glassEdge
+import com.mouara.music.ui.glass.pane
 import com.mouara.music.data.Library
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -113,7 +116,7 @@ private fun placeholderBrush(dark: Boolean) = if (dark) darkPlaceholder else lig
 /** The picture of any item. A playlist of Mouara's own with four different covers shows all four. */
 @Composable
 fun ItemArt(item: YtItem, modifier: Modifier, shape: Shape, hdSize: Int) {
-    val four = if (item is Playlist && item.local) { val lib by Library.data.collectAsState(); remember(lib.playlists, item.id) { fourCovers(lib.playlists.firstOrNull { it.id == item.id }?.songs.orEmpty()) } } else null
+    val four = if (item is Playlist && item.local) { val lib by Library.data.collectAsState(); if (com.mouara.music.data.Covers.of(item.id) != null) null else remember(lib.playlists, item.id) { fourCovers(lib.playlists.firstOrNull { it.id == item.id }?.songs.orEmpty()) } } else null
     if (four != null) Mosaic(four, modifier, shape, hdSize) else Artwork(item.thumbnail, modifier, shape, hdSize)
 }
 
@@ -186,8 +189,8 @@ fun SongRow(
         }
         if (showArt) {
             Box {
-                Artwork(song.thumbnail, Modifier.size(50.dp), RoundedRectangle(7.dp), hdSize = 226)
-                if (isCurrent) Box(Modifier.size(50.dp).clip(RoundedRectangle(7.dp)).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                Artwork(song.thumbnail, Modifier.size(50.dp), CircleShape, hdSize = 226)
+                if (isCurrent) Box(Modifier.size(50.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                     NowBars(Color.White, Modifier.size(18.dp, 16.dp))
                 }
             }
@@ -222,8 +225,10 @@ fun ExplicitBadge() {
     Box(
         Modifier.padding(end = 5.dp).size(14.dp).clip(RoundedRectangle(3.dp)).background(M.c.text3),
         contentAlignment = Alignment.Center,
-    ) { Text("E", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
+    ) { Text("E", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
 }
+
+private val CardShape = RoundedRectangle(26.dp)
 
 /** Square / round card used in carousels and grids. */
 @Composable
@@ -232,10 +237,10 @@ fun ItemCard(item: YtItem, onClick: () -> Unit, modifier: Modifier = Modifier, w
     val round = item is Artist
     val video = item is Song && item.isVideo
     Column(modifier.width(width).pressable(onClick, onLongClick)) {
-        ItemArt(item, Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f), if (round) CircleShape else RoundedRectangle(10.dp), 544)
-        Spacer(Modifier.height(7.dp))
+        ItemArt(item, Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f).glassEdge(if (round) CircleShape else CardShape, 0.5f), if (round) CircleShape else CardShape, 544)
+        Spacer(Modifier.height(9.dp))
         Text(
-            item.title, style = M.t.subhead.copy(fontWeight = FontWeight.Medium), color = c.text, maxLines = if (round) 1 else 1,
+            item.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp), color = c.text, maxLines = if (round) 1 else 1,
             overflow = TextOverflow.Ellipsis, modifier = if (round) Modifier.align(Alignment.CenterHorizontally) else Modifier,
         )
         val sub = subtitleOf(item)
@@ -257,8 +262,8 @@ fun subtitleOf(item: YtItem): String = when (item) {
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, onMore: (() -> Unit)? = null) {
     val c = M.c
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp)) {
-        if (subtitle != null) Text(subtitle.uppercase(), style = M.t.caption2, color = c.text2)
+    Column(modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 12.dp)) {
+        if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2)
         Row(
             Modifier.fillMaxWidth().then(if (onMore != null) Modifier.pressable(onMore) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
@@ -317,13 +322,13 @@ fun EmptyState(icon: Int, title: String, message: String? = null, modifier: Modi
 fun AccentButton(text: String, icon: Int?, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
     val c = M.c
     Row(
-        modifier.height(46.dp).clip(RoundedRectangle(14.dp))
-            .background(if (filled) c.accent else c.chip)
+        // White for the one thing to do, glass for the others.
+        modifier.height(48.dp).then(if (filled) Modifier.clip(com.kyant.shapes.Capsule()).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White, Color.White, androidx.compose.ui.graphics.lerp(com.mouara.music.ui.glass.LocalLight.current.b, Color.White, 0.5f)))) else Modifier.pane(com.kyant.shapes.Capsule(), strength = 1.3f))
             .pressable(onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { Icon(painterResource(icon), null, tint = if (filled) c.onAccent else c.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (filled) c.onAccent else c.accent)
+        if (icon != null) { Icon(painterResource(icon), null, tint = if (filled) Color(0xFF0A0B0F) else c.text, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (filled) Color(0xFF0A0B0F) else c.text)
     }
 }
 

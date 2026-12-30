@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import com.mouara.music.core.Opt
 import com.mouara.music.core.Prefs
 import com.mouara.music.yt.Song
 import java.io.File
@@ -27,16 +28,32 @@ import java.io.File
 object MediaCache {
     private var playback: SimpleCache? = null
     private var downloads: SimpleCache? = null
+    /** Downloads on a memory card, when there is one and it is or was used. */
+    private var card: SimpleCache? = null
     private lateinit var app: Context
+    private lateinit var db: StandaloneDatabaseProvider
 
     fun init(ctx: Context) {
         if (playback != null) return
         app = ctx.applicationContext
-        val db = StandaloneDatabaseProvider(app)
+        db = StandaloneDatabaseProvider(app)
         val mb = Prefs.cacheMb.value.coerceIn(128, 8192).toLong()
         playback = SimpleCache(File(app.cacheDir, "media"), LeastRecentlyUsedCacheEvictor(mb * 1024 * 1024), db)
         downloads = SimpleCache(File(app.filesDir, "downloads"), NoOpCacheEvictor(), db)
+        // A card that is broken or was taken out must not keep the music from starting.
+        cardFolder(app)?.let { d -> if (d.isDirectory || Opt.downloadCard.value) openCard(d) }
     }
+
+    /** Where downloads lie on a card that can be taken out; null without one. The app's own folder there needs no permission. */
+    fun cardFolder(ctx: Context): File? = runCatching {
+        ctx.getExternalFilesDirs(null).drop(1).firstOrNull { it != null && android.os.Environment.getExternalStorageState(it) == android.os.Environment.MEDIA_MOUNTED && android.os.Environment.isExternalStorageRemovable(it) }?.let { File(it, "downloads") }
+    }.getOrNull()
+
+    private fun openCard(d: File): Boolean { if (card == null) card = runCatching { d.mkdirs(); SimpleCache(d, NoOpCacheEvictor(), db) }.getOrNull(); return card != null }
+    /** From now on downloads go to the card. */
+    fun useCard(): Boolean = playback != null && cardFolder(app)?.let(::openCard) == true
+    private val stores: List<SimpleCache> get() = listOfNotNull(downloads, card)
+    private fun target(): SimpleCache = card?.takeIf { Opt.downloadCard.value } ?: downloads!!
 
     val keyFactory = CacheKeyFactory { spec: DataSpec ->
         val u = spec.uri
@@ -57,10 +74,12 @@ object MediaCache {
     }
 
     /** Data source used by the player. */
-    fun playerFactory(): CacheDataSource.Factory = CacheDataSource.Factory()
-        .setCache(downloads!!)
+    fun playerFactory(): CacheDataSource.Factory = card.let { c -> val phone = reading(downloads!!, upstream()); if (c == null) phone else reading(c, phone) }
+
+    private fun reading(from: SimpleCache, then: androidx.media3.datasource.DataSource.Factory?) = CacheDataSource.Factory()
+        .setCache(from)
         .setCacheKeyFactory(keyFactory)
-        .setUpstreamDataSourceFactory(upstream())
+        .setUpstreamDataSourceFactory(then)
         .setCacheWriteDataSinkFactory(null)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
@@ -72,10 +91,11 @@ object MediaCache {
 
     /** Writes a whole song into the permanent downloads cache. Blocking: call from a worker thread. */
     fun download(song: Song, onProgress: (Float) -> Unit = {}): Boolean {
+        val to = target()
         val from = CacheDataSource.Factory()
-            .setCache(downloads!!)
+            .setCache(to)
             .setCacheKeyFactory { "a:${song.id}" }
-            .setUpstreamDataSourceFactory(RoutingDataSource.Factory(app, YtDataSource.Factory(downloads) { Quality.forDownload() }))
+            .setUpstreamDataSourceFactory(RoutingDataSource.Factory(app, YtDataSource.Factory(to) { Quality.forDownload() }))
         val spec = DataSpec.Builder().setUri("$SCHEME://$HOST_AUDIO/${song.id}").build()
         // A stream that YouTube cuts off is replaced by another one; that file starts from the beginning.
         repeat(4) {
@@ -86,20 +106,42 @@ object MediaCache {
         return false
     }
 
-    fun removeDownload(id: String) { runCatching { downloads?.removeResource("a:$id") } }
+    fun removeDownload(id: String) { stores.forEach { runCatching { it.removeResource("a:$id") } } }
 
-    /** The whole song is in the permanent downloads cache. */
-    fun isDownloaded(id: String): Boolean {
-        val c = downloads ?: return false
+    private fun whole(c: SimpleCache, id: String): Boolean {
         val len = androidx.media3.datasource.cache.ContentMetadata.getContentLength(c.getContentMetadata("a:$id"))
         return len > 0 && c.isCached("a:$id", 0, len)
+    }
+    /** The whole song is in one of the permanent downloads caches. */
+    fun isDownloaded(id: String): Boolean = stores.any { whole(it, id) }
+
+    /** Bytes of one download, and when it was made. */
+    fun sizeAndTime(id: String): Pair<Long, Long> { var n = 0L; var at = 0L; stores.forEach { c -> runCatching { c.getCachedSpans("a:$id").forEach { n += it.length; at = maxOf(at, it.lastTouchTimestamp) } } }; return n to at }
+
+    /** Takes whole songs from the phone to the card, or back. Each is only removed from its old place once it is complete in the new one. Blocking. */
+    fun move(ids: List<String>, toCard: Boolean, wanted: () -> Boolean = { true }, step: (Int) -> Unit = {}): Int {
+        if (toCard && !useCard()) return 0
+        val from = (if (toCard) downloads else card) ?: return 0; val to = (if (toCard) card else downloads) ?: return 0; var n = 0
+        ids.forEachIndexed { i, id ->
+            if (!wanted()) return n
+            if (whole(from, id)) {
+                if (!whole(to, id)) runCatching {
+                    val f = CacheDataSource.Factory().setCache(to).setCacheKeyFactory { "a:$id" }.setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(from).setCacheKeyFactory { "a:$id" }.setCacheWriteDataSinkFactory(null).setUpstreamDataSourceFactory(null))
+                    CacheWriter(f.createDataSource(), DataSpec.Builder().setUri("$SCHEME://$HOST_AUDIO/$id").build(), null, null).cache()
+                }
+                if (whole(to, id)) { runCatching { from.removeResource("a:$id") }; n++ } else runCatching { to.removeResource("a:$id") }
+            }
+            step(i + 1)
+        }
+        return n
     }
 
     /** Forgets what was fetched of one song, downloads excepted. */
     fun dropPlayback(id: String) { val c = playback ?: return; runCatching { c.keys.filter { it.startsWith("s:$id:") }.forEach { c.removeResource(it) } } }
 
     fun playbackBytes(): Long = playback?.cacheSpace ?: 0L
-    fun downloadBytes(): Long = downloads?.cacheSpace ?: 0L
+    fun downloadBytes(): Long = stores.sumOf { it.cacheSpace }
+    fun cardBytes(): Long = card?.cacheSpace ?: 0L
 
     fun clearPlayback() {
         val c = playback ?: return
@@ -109,7 +151,7 @@ object MediaCache {
 
 /** Songs are one progressive audio stream. An item with a video merges the picture with the video's best audio. */
 class MouaraMediaSourceFactory : MediaSource.Factory {
-    private val progressive = ProgressiveMediaSource.Factory(MediaCache.playerFactory())
+    private val progressive = ProgressiveMediaSource.Factory { MediaCache.playerFactory().createDataSource() } // asked anew each time: a memory card can join while the app runs
 
     override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory {
         progressive.setDrmSessionManagerProvider(drmSessionManagerProvider); return this

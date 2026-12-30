@@ -56,7 +56,7 @@ object Downloads {
                     ok = two.withPermit { withContext(Dispatchers.IO) {
                         MediaCache.download(s) { p -> if (me?.isActive == false) throw CancellationException(); App.scope.launch(Dispatchers.Main) { if (s.id in running) running[s.id] = p } }
                     } }
-                    if (ok) Library.markDownloaded(s, true) else if (!quiet) Overlay.toast(tr("Tak dapat muat turun: ${s.title}", "Couldn't download: ${s.title}"), R.drawable.ic_octagon_exclamation_point)
+                    if (ok) { Library.markDownloaded(s, true); Keep.trim(); DownloadNote.done(App.ctx, running.size - 1); if (com.mouara.music.core.Opt.lyricsOffline.value) App.scope.launch { com.mouara.music.lyrics.LyricsRepo.keep(s) } } else if (!quiet) Overlay.toast(tr("Tak dapat muat turun: ${s.title}", "Couldn't download: ${s.title}"), R.drawable.ic_octagon_exclamation_point)
                 } finally {
                     running.remove(s.id); jobs.remove(s.id)
                     // Half a song is of no use. Only now, when nobody writes to it any more.
@@ -72,7 +72,7 @@ object Downloads {
 
     fun remove(songs: List<Song>) {
         songs.forEach { Library.markDownloaded(it, false) }
-        App.scope.launch(Dispatchers.IO) { songs.forEach { MediaCache.removeDownload(it.id) } }
+        App.scope.launch(Dispatchers.IO) { songs.forEach { MediaCache.removeDownload(it.id); com.mouara.music.lyrics.LyricsRepo.unkeep(it.id) } }
     }
 
     /** "Download what I like". */

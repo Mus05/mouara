@@ -1,5 +1,6 @@
 package com.mouara.music.ui.alarm
 
+import com.mouara.music.ui.glass.pane
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Context
@@ -86,9 +87,9 @@ fun AlarmsScreen() {
         item(key = "new") { Box(Modifier.padding(16.dp)) { AccentButton(tr("Penggera baharu", "New alarm"), R.drawable.ic_plus, { val k = Calendar.getInstance(); ask(ctx, 7, 0) { h, m -> val a = Alarm(Alarms.newId(), h, m); saved(ctx, a); editSheet(ctx, a) }; k.time }, Modifier.fillMaxWidth()) } }
         if (all.isEmpty()) item { EmptyState(R.drawable.ic_clock, tr("Belum ada penggera", "No alarms yet"), tr("Bangun dengan lagu kau. Tanpa internet, lagu dalam telefon dimainkan, atau bunyi penggera telefon.", "Wake up with your songs. Without internet, songs on the phone play, or the phone's own alarm sound.")) }
         items(all, key = { it.id }) { a ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).pressable({ editSheet(ctx, a) }).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).pressable({ editSheet(ctx, a) }).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("%02d:%02d".format(a.hour, a.minute), style = M.t.largeTitle.copy(fontWeight = FontWeight.Bold), color = if (a.on) c.text else c.text3)
+                    Text("%02d:%02d".format(a.hour, a.minute), style = M.t.largeTitle.copy(fontWeight = FontWeight.SemiBold), color = if (a.on) c.text else c.text3)
                     Text(Alarms.days(a) + " · " + sourceName(a.source), style = M.t.subhead, color = c.text2); if (a.on) Text(until(a), style = M.t.footnote, color = c.accent)
                 }
                 LiquidToggle(selected = { a.on }, onSelect = { v -> if (v != a.on) { Haptic.tick(); saved(ctx, a.copy(on = v)) } }, backdrop = LocalBackdrop.current, accent = if (c.dark) Color(0xFF30D158) else Color(0xFF1C1C1E), light = !c.dark)
@@ -106,7 +107,7 @@ private fun editSheet(ctx: Context, first: Alarm) = Overlay.sheet { dismiss ->
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(tr("I", "M"), tr("S", "T"), tr("R", "W"), tr("K", "T"), tr("J", "F"), "S", tr("A", "S")).forEachIndexed { i, n ->
             val d = i + 1; val on = d in a.days
-            Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.accent else c.chip).pressable({ Haptic.tick(); Alarms.put(ctx, a.copy(days = if (on) a.days - d else a.days + d)) }), contentAlignment = Alignment.Center) { Text(n, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = if (on) Color.White else c.text) }
+            Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) c.accent else c.chip).pressable({ Haptic.tick(); Alarms.put(ctx, a.copy(days = if (on) a.days - d else a.days + d)) }), contentAlignment = Alignment.Center) { Text(n, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (on) Color.White else c.text) }
         }
     }
     MenuItem(tr("Lagu", "Songs"), R.drawable.io_musical_note, value = sourceName(a.source)) {

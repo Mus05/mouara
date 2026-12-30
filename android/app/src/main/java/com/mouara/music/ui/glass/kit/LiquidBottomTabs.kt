@@ -80,6 +80,14 @@ fun LiquidBottomTabs(
     onHold: (index: Int) -> Unit = {},
     /** Light behind the bead while it is dragged. */
     trail: Boolean = false,
+    /** Lies inside another pane of glass, so it is only a hollow in it, not glass of its own (Mouara 5.0). */
+    hollow: Boolean = false,
+    /** Colours of the chosen tab from top to bottom; unspecified = all of it in [accent]. */
+    glow: List<Color> = emptyList(),
+    /** Light lying under the bead. */
+    under: Color = Color.Unspecified,
+    /** False while something outside the bar is open: no tab is marked then. */
+    chosen: () -> Boolean = { true },
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = light ?: !isSystemInDarkTheme()
@@ -201,20 +209,23 @@ fun LiquidBottomTabs(
                     translationX = panelOffset
                 }
                 .drawBackdrop(
-                    backdrop = backdrop,
+                    backdrop = if (hollow) com.kyant.backdrop.backdrops.emptyBackdrop() else backdrop,
                     shape = { Capsule() },
                     effects = {
+                        if (hollow) return@drawBackdrop
                         vibrancy()
                         blur(8f.dp.toPx())
                         lens(24f.dp.toPx(), 24f.dp.toPx())
                     },
+                    highlight = if (hollow) null else ({ Highlight.Default }),
+                    shadow = if (hollow) null else ({ Shadow.Default }),
                     layerBlock = {
                         val progress = dampedDragAnimation.pressProgress
                         val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
                         scaleX = scale
                         scaleY = scale
                     },
-                    onDrawSurface = { drawRect(containerColor) }
+                    onDrawSurface = { drawRect(if (hollow) Color.White.copy(alpha = 0.055f) else containerColor) }
                 )
                 .then(interactiveHighlight.modifier)
                 .layout { tabs, room ->
@@ -239,7 +250,7 @@ fun LiquidBottomTabs(
             Row(
                 Modifier
                     .clearAndSetSemantics {}
-                    .whileOpen(fold)
+                    .whileOpen(fold, chosen)
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
                     .graphicsLayer {
@@ -268,16 +279,22 @@ fun LiquidBottomTabs(
                     .fillMaxWidth()
                     .padding(horizontal = 4f.dp)
                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                    .drawWithContent { drawContent(); drawRect(accentColor, blendMode = androidx.compose.ui.graphics.BlendMode.SrcIn) },
+                    .drawWithContent {
+                        drawContent()
+                        if (glow.size > 1) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(glow, size.height * 0.12f, size.height * 0.66f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcIn)
+                        else drawRect(accentColor, blendMode = androidx.compose.ui.graphics.BlendMode.SrcIn)
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
             )
         }
 
+        // Inside a pane the bead looks at the pane, never past it at the bare page.
+        val behind = if (hollow) com.kyant.backdrop.backdrops.rememberCanvasBackdrop { drawRect(Color(0xFF191B22)) } else backdrop
         Box(
             Modifier
                 .padding(horizontal = 4f.dp)
-                .whileOpen(fold)
+                .whileOpen(fold, chosen)
                 .graphicsLayer {
                     val f = fold().fastCoerceIn(0f, 1f)
                     val open =
@@ -287,6 +304,11 @@ fun LiquidBottomTabs(
                     translationX = lerp(open, foldedSize.toPx() / 2f - 4f.dp.toPx() - tabWidth / 2f, f) + panelOffset
                 }
                 .graphicsLayer { alpha = (1f - fold() * 2f).fastCoerceIn(0f, 1f) }
+                .then(if (under == Color.Unspecified) Modifier else Modifier.drawBehind {
+                    // Light of its own under the bead.
+                    val r = size.width * 0.62f; val at = Offset(size.width / 2, size.height * 0.72f)
+                    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(under.copy(alpha = 0.55f), under.copy(alpha = 0f)), at, r), r, at)
+                })
                 .then(if (!trail) Modifier else Modifier.drawBehind {
                     // Longer and brighter the faster it goes, on the side it comes from.
                     val v = (dampedDragAnimation.velocity / 6f).fastCoerceIn(-1f, 1f); val p = abs(v) * (0.4f + 0.6f * dampedDragAnimation.pressProgress)
@@ -302,7 +324,7 @@ fun LiquidBottomTabs(
                 .then(interactiveHighlight.gestureModifier)
                 .then(dampedDragAnimation.modifier)
                 .drawBackdrop(
-                    backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                    backdrop = rememberCombinedBackdrop(behind, tabsBackdrop),
                     shape = { Capsule() },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
@@ -353,4 +375,4 @@ fun LiquidBottomTabs(
 private class BeadTouch { var moved = 0f; var used = false; var job: kotlinx.coroutines.Job? = null }
 
 /** Not drawn at all once the bar is half folded: the bead and its tinted copy of the tabs cost a blur each. */
-private fun Modifier.whileOpen(fold: () -> Float): Modifier = drawWithContent { if (fold() < 0.5f) drawContent() }
+private fun Modifier.whileOpen(fold: () -> Float, chosen: () -> Boolean): Modifier = drawWithContent { if (fold() < 0.5f && chosen()) drawContent() }

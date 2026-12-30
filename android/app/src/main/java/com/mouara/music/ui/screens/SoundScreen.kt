@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,6 +88,7 @@ fun EqualizerScreen() {
 
     LargeTitleScreen(tr("Studio bunyi", "Sound studio"), actions = {}) {
         item(key = "stage") { Stage(style, fxOn) }
+        item(key = "compare") { CompareRow() }
         item(key = "scenes") {
             SLabel(tr("Suasana sekali sentuh", "One-tap scenes"))
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -96,7 +98,7 @@ fun EqualizerScreen() {
         item(key = "eq") {
             SLabel("Equalizer")
             SGroup { SToggle(R.drawable.ic_sliders_horizontal, tr("Equalizer 10 jalur", "10-band equalizer"), Prefs.eqEnabled, AudioFx.presetLabel(preset), divider = false) { AudioFx.setEnabled(it) } }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedRectangle(24.dp)).background(c.card).padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                     Text("+${AudioFx.RANGE.toInt()} dB", style = M.t.caption, color = c.text3, modifier = Modifier.weight(1f))
                     Text(tr("Seret untuk ubah", "Drag to adjust"), style = M.t.caption, color = c.text3)
@@ -118,6 +120,7 @@ fun EqualizerScreen() {
                 }
             }
         }
+        item(key = "eq-more") { EqMore() }
         item(key = "space") {
             SLabel(tr("Bunyi ruang (Spatial)", "Spatial sound"))
             Chips(AudioFx.spaceKeys, { AudioFx.spaceLabel(it) }, { fxOn && it == space }) { AudioFx.setSpace(it) }
@@ -143,6 +146,7 @@ fun EqualizerScreen() {
                 SRow(R.drawable.ic_rotate_ccw, tr("Set semula semua", "Reset everything"), chevron = false, divider = false) { AudioFx.resetAll() }
             }
         }
+        item(key = "ears") { Ears() }
         item(key = "phone") {
             SLabel(tr("Telefon", "Phone"))
             SGroup {
@@ -176,13 +180,13 @@ private fun Stage(style: String, fxOn: Boolean) {
         Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.shown, Color.White) }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                Text(if (bypass) tr("Asal", "Original") else if (fxOn) AudioFx.styleLabel(style) else tr("Kesan dimatikan", "Effects off"), style = M.t.title2.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
                 Text(if (hd == com.mouara.music.playback.HdLink.Stage.On) tr("Video HD guna bunyi YouTube; pilih 360p untuk kesan ini", "HD video uses YouTube's sound; choose 360p for these effects") else if (playing) song?.title.orEmpty() else tr("Mainkan lagu untuk dengar perubahan", "Play a song to hear the changes"), style = M.t.footnote, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             // Held down: the song as it is. Let go: with the effects.
             Text(
-                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.Bold), color = if (bypass) dark else Color.White,
+                tr("Tahan: asal", "Hold: original"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (bypass) dark else Color.White,
                 modifier = Modifier.clip(Capsule()).background(Color.White.copy(alpha = if (bypass) 0.95f else 0.16f))
                     .pointerInput(Unit) { detectTapGestures(onPress = { AudioFx.compare(true); try { tryAwaitRelease() } finally { AudioFx.compare(false) } }) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -201,13 +205,13 @@ private fun SceneCard(s: AudioFx.Scene, on: Boolean, onClick: () -> Unit) {
     val c = M.c
     Column(
         Modifier.width(112.dp).height(92.dp).clip(RoundedRectangle(22.dp))
-            .background(if (on) Brush.linearGradient(listOf(Color(0xFF7A5CFF), Color(0xFFFF5C8A))) else Brush.linearGradient(listOf(c.card, c.card)))
+            .background(if (on) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))) else Brush.linearGradient(listOf(c.card, c.card)))
             .pressable(onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         val fg = if (on) Color.White else c.text
         Icon(painterResource(s.icon), null, tint = fg, modifier = Modifier.size(24.dp))
-        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

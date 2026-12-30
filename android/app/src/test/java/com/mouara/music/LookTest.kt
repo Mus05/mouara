@@ -107,6 +107,7 @@ abstract class LookTest {
         save(name)
     }
     protected fun ui(f: () -> Unit) { rule.runOnUiThread(f); go(3) }
+    protected fun scrollTo(i: Int) { rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(i) }
     protected fun play() {
         NowPlaying.song.value = songs[0]; NowPlaying.playing.value = true; NowPlaying.duration.value = 214_000; NowPlaying.position.value = 83_000; NowPlaying.badge.value = "Opus · 156 kbps"
         NowPlaying.art.value = cover(0); NowPlaying.palette.value = listOf(0xFFFF7A59.toInt(), 0xFF5B3BE8.toInt(), 0xFF2B1B3D.toInt(), 0xFFE0569B.toInt()); NowPlaying.surface.value = 0xFF2B1B3D.toInt()

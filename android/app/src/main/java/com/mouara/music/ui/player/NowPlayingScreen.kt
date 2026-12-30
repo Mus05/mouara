@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.Capsule
@@ -138,8 +140,12 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val conf = LocalConfiguration.current
     val wide = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560
     val mode = when { Nav.queueOpen -> Mode.Queue; Nav.lyricsOpen -> Mode.Lyrics; else -> Mode.Main }
+    val disc = style != "immersive" && style != "card"
     val immersiveStyle = style == "immersive"
     val immersive = immersiveStyle && !wide
+    val stage = rememberDiscStage()
+    // 1 while lyrics or queue are open: the playing cover moves up into their header.
+    val lifted = animateFloatAsState(if (disc && mode != Mode.Main && !wide) 1f else 0f, spring(0.82f, 260f), label = "lifted")
     // Dark text on light artwork (immersive/flow), white text everywhere else.
     val fg = if (lightArt && bgMode != "blur" && mode == Mode.Main && immersive) Color(0xFF121214) else Color.White
     val view = LocalView.current
@@ -163,53 +169,69 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val tilt = rememberTilt()
     // The artwork makes room for the picture once it is really there.
     val artShown by animateFloatAsState(if (video && videoReady && mode == Mode.Main) 0f else 1f, tween(500), label = "art-video")
+    val height = with(androidx.compose.ui.platform.LocalDensity.current) { conf.screenHeightDp.dp.toPx() }.coerceAtLeast(1f)
     var dragY by remember { mutableFloatStateOf(0f) }
     val backdrop = rememberLayerBackdrop()
-    val dismissDrag = Modifier.pointerInput(swipeQueue) {
-        detectVerticalDragGestures(
-            onDragStart = { upY = 0f },
-            onDragEnd = { if (dragY > 220f) onClose() else if (swipeQueue && upY < -150f && !Nav.queueOpen) { Haptic.tap(); Nav.lyricsOpen = false; Nav.queueOpen = true }; dragY = 0f; upY = 0f },
-            onDragCancel = { dragY = 0f; upY = 0f },
-        ) { ch, d -> if (dragY + d >= 0 && upY == 0f) { dragY += d; com.mouara.music.ui.shell.Cover.held = true; ch.consume() } else upY = (upY + d).coerceAtMost(0f) }
+    val dismissDrag = Modifier.pointerInput(swipeQueue, height) {
+        fun end(cancelled: Boolean) {
+            val far = dragY; dragY = 0f
+            if (!cancelled && far > 150f) onClose()
+            else {
+                if (far > 0f) scope.launch { PlayerOpen.go(true); com.mouara.music.ui.shell.Cover.settled = true; com.mouara.music.ui.shell.Cover.held = false }
+                if (!cancelled && far <= 0f && swipeQueue && upY < -150f && !Nav.queueOpen) { Haptic.tap(); Nav.lyricsOpen = false; Nav.queueOpen = true }
+            }
+            upY = 0f
+        }
+        detectVerticalDragGestures(onDragStart = { upY = 0f; dragY = 0f }, onDragEnd = { end(false) }, onDragCancel = { end(true) }) { ch, d ->
+            // Pulled down, the player shrinks back towards the bar; the finger decides how far.
+            if (dragY + d > 0f && upY == 0f) { dragY += d; com.mouara.music.ui.shell.Cover.held = true; ch.consume(); val to = (1f - dragY / (height * 0.85f)).coerceIn(0.02f, 1f); scope.launch { PlayerOpen.p.snapTo(to) } }
+            else upY = (upY + d).coerceAtMost(0f)
+        }
     }
-    val settle by animateFloatAsState(dragY, spring(stiffness = 900f), label = "drag")
-    // Back in its place: the page beneath need not be drawn any more.
-    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { dragY == 0f && settle == 0f }.collect { if (it) com.mouara.music.ui.shell.Cover.held = false } }
 
     Box(
-        Modifier.fillMaxSize().offset { IntOffset(0, settle.roundToInt()) }
-            .graphicsLayer { val p = (settle / 1400f).coerceIn(0f, 0.12f); scaleX = 1f - p; scaleY = 1f - p }
-            .clip(RoundedRectangle(if (settle > 1f) 36.dp else 0.dp)).wakes(rest),
+        Modifier.fillMaxSize().wakes(rest)
+            // Nothing beneath the player may be touched, not even while it is still opening.
+            .pointerInput(Unit) { detectTapGestures { } },
     ) {
         // Background + artwork: recorded so the glass buttons refract it.
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            when {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = PlayerOpen.part(0f, 0.62f) }) { when {
                 bgMode == "blur" && art != null && android.os.Build.VERSION.SDK_INT >= 31 -> {
                     Image(art!!.asImageBitmap(), null, Modifier.fillMaxSize().blur(90.dp), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
                 }
                 bgMode == "solid" -> Box(Modifier.fillMaxSize().background(Color(surface)))
+                bgMode != "river" -> {
+                    com.mouara.music.ui.glass.LightField(Modifier.fillMaxSize(), player = true, lyrics = { lifted.value })
+                    if (dim > 0.22f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (dim - 0.22f).coerceIn(0f, 0.7f))))
+                }
                 else -> {
                     FlowBackground(palette, Color(surface), animate = animatedBg && motion == "full" && Fx.moves()) { levels.frame; if (visual == "off") 0f else levels.beat * pulse }
                     if (!lightArt || !immersive) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
                 }
             }
+            }
             if (floating) LightMotes(fg, Modifier.fillMaxSize()) { levels.frame; levels.beat }
-            if (artShown > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown }.follows(swipe, card = false)) {
+            if (disc) DiscCovers(stage, s, { if (mode == Mode.Main || !wide) artShown else 0f }, { lifted.value })
+            if (artShown > 0f && !disc) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown * PlayerOpen.part(0.2f, 0.9f) }.follows(swipe, card = false)) {
                 if (immersive && mode == Mode.Main) ImmersiveArt(s, tilt)
                 if (wide && immersiveStyle && mode == Mode.Main) ImmersiveArtWide(s, tilt)
             }
         }
-        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalLevels provides levels, LocalCover provides CoverTouch(swipe, taps, { awakeness.value }) { coverOpen = true }) {
-            if (wide) WideLayout(s, fg, mode, dismissDrag, immersiveStyle)
+        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalLevels provides levels, LocalStage provides stage, LocalCover provides CoverTouch(swipe, taps, { awakeness.value }) { coverOpen = true }) { Box(Modifier.fillMaxSize().graphicsLayer {
+            // The buttons come after the cover, from below.
+            alpha = PlayerOpen.part(0.45f, 0.95f)
+        }) {
+            if (wide) WideLayout(s, fg, mode, dismissDrag, immersiveStyle, disc)
             else AnimatedContent(mode, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "mode") { m ->
                 when (m) {
-                    Mode.Main -> if (immersive) ImmersiveLayout(s, fg, dismissDrag) else CardLayout(s, fg, dismissDrag)
-                    Mode.Lyrics -> SubLayout(s, fg, dismissDrag) { LyricsView(fg, Modifier.weight(1f)) }
-                    Mode.Queue -> SubLayout(s, fg, dismissDrag) { QueueView(fg, Modifier.weight(1f)) }
+                    Mode.Main -> if (disc) DiscLayout(s, fg, dismissDrag, stage, { 1f - lifted.value }) else if (immersive) ImmersiveLayout(s, fg, dismissDrag) else CardLayout(s, fg, dismissDrag)
+                    Mode.Lyrics -> SubLayout(s, fg, dismissDrag, stage.takeIf { disc }) { LyricsView(fg, Modifier.weight(1f)) }
+                    Mode.Queue -> SubLayout(s, fg, dismissDrag, stage.takeIf { disc }) { QueueView(fg, Modifier.weight(1f)) }
                 }
             }
-        }
+        } }
         com.mouara.music.ui.geng.CheerRain()
         com.mouara.music.ui.geng.MomentRain()
         com.mouara.music.ui.geng.CountDown()
@@ -262,6 +284,63 @@ private fun Handle(fg: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** The glass disc with everything round it (5.0). */
+@Composable
+private fun DiscLayout(s: Song, fg: Color, drag: Modifier, stage: DiscStage, shown: () -> Float) {
+    val name by NowPlaying.queueName.collectAsState()
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val roomy = maxHeight > 700.dp
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().then(drag)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassIconButton(R.drawable.ic_chevron_down, { Nav.playerOpen = false }, size = 46.dp, iconSize = 22.dp, tint = fg, surface = fg.copy(alpha = 0.05f), contentDescription = tr("Tutup pemain", "Close the player"))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SongVideoSwitch(s, fg) }
+                    MoreButton(s, fg)
+                }
+                Row(Modifier.padding(start = 24.dp, end = 18.dp, top = if (roomy) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SlideIn(s, Fx.on(Fx.titleSlide), Modifier.weight(1f), { it.id }) { s -> Column(Modifier.fillMaxWidth()) {
+                        if (roomy && name.isNotBlank()) Text(tr("Dari ", "From ") + name, style = M.t.footnote, color = fg.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.title, style = M.t.title1.copy(fontWeight = FontWeight.Medium, fontSize = 29.sp, lineHeight = 36.sp, letterSpacing = (-1).sp), color = fg, maxLines = 1, modifier = Modifier.basicMarqueeSafe())
+                        Text(s.artistText, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = fg.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.pressable({ Nav.playerOpen = false; Actions.goArtist(s) }))
+                    } }
+                    Spacer(Modifier.width(10.dp))
+                    LikeButton(s, fg)
+                }
+            }
+            DiscSpot(s, fg, stage, shown, drag, Modifier.weight(1f).fillMaxWidth())
+            val cover = LocalCover.current
+            Column(Modifier.graphicsLayer { alpha = cover.awake(); translationY = (1f - PlayerOpen.p.value).coerceIn(0f, 1f) * 70.dp.toPx() }.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(if (roomy) 12.dp else 6.dp)) {
+                if (Prefs.lyricsPreviewInPlayer.value) LyricPreview(fg, { Nav.lyricsOpen = true })
+                com.mouara.music.ui.geng.JamStrip(fg)
+                LiveChips(fg)
+                Scrubber(fg)
+                Controls(fg)
+                if (Fx.showVolume.now() && roomy) VolumeRow(fg)
+                BottomActions(fg, s, Mode.Main)
+            }
+        }
+    }
+}
+
+/** The room of the disc: tells the covers behind the glass where they belong, and takes the turns, taps and pulls. */
+@Composable
+private fun DiscSpot(s: Song, fg: Color, stage: DiscStage, shown: () -> Float, drag: Modifier, modifier: Modifier) {
+    val cover = LocalCover.current
+    BoxWithConstraints(modifier.then(drag).pointerInput(stage) { stage.listen(this) }.coverTaps(cover.taps, s, cover.open), contentAlignment = Alignment.Center) {
+        val d = minOf(maxWidth * 0.84f, maxHeight - 14.dp, 380.dp).coerceAtLeast(80.dp)
+        val shownArt by animateFloatAsState(if (videoOn() && VideoMode.ready.collectAsState().value) 0f else 1f, tween(500), label = "disc")
+        Box(Modifier.size(d).onGloballyPositioned { if (it.isAttached) { val b = it.boundsInRoot(); if (b.width > 0f) stage.center = b.center }; stage.width = it.size.width.toFloat() }.graphicsLayer { alpha = shownArt * shown().coerceIn(0f, 1f); val k = 0.8f + 0.2f * shown(); scaleX = k; scaleY = k }) { GlassDisc(d, stage) }
+        if (Prefs.visualizer.now() == "ring" && !videoOn()) Visualizer(fg.copy(alpha = 0.8f), Modifier.size(d))
+        // The time line already moves with the music; bars on top of it would say the same twice.
+        else if (!videoOn() && !(Prefs.visualizer.now() == "bars" && Fx.scrubStyle.now() == "wave")) Visualizer(fg.copy(alpha = 0.6f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(26.dp).padding(horizontal = 24.dp), ring = null)
+        if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp))
+        VideoNote(Color.White, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+        NextHint(fg, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+        BigHearts(cover.taps)
+    }
+}
+
 @Composable
 private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
     val name by NowPlaying.queueName.collectAsState()
@@ -273,7 +352,7 @@ private fun ImmersiveLayout(s: Song, fg: Color, drag: Modifier) {
                 Text(tr("Sedang dimainkan", "Now playing"), style = M.t.callout.copy(fontWeight = FontWeight.Medium), color = Color.White,
                     modifier = Modifier.graphicsLayer { shadowElevation = 0f })
                 Text(
-                    name.ifBlank { s.album?.title ?: s.artistText }, style = M.t.title2.copy(fontStyle = FontStyle.Italic, fontWeight = FontWeight.ExtraBold),
+                    name.ifBlank { s.album?.title ?: s.artistText }, style = M.t.title2.copy(fontStyle = FontStyle.Italic, fontWeight = FontWeight.SemiBold),
                     color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
               }
@@ -350,15 +429,17 @@ private fun CardLayout(s: Song, fg: Color, drag: Modifier) {
 
 /** Lyrics or queue: compact header, content, slim controls. */
 @Composable
-private fun SubLayout(s: Song, fg: Color, drag: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun SubLayout(s: Song, fg: Color, drag: Modifier, stage: DiscStage? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.fillMaxWidth().then(drag)) {
             Handle(fg)
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Artwork(s.thumbnail, Modifier.size(56.dp).shadow(10.dp, RoundedRectangle(9.dp)), RoundedRectangle(9.dp), hdSize = 226)
+                // The cover of the disc comes up here by itself.
+                if (stage != null) Spacer(Modifier.size(56.dp).onGloballyPositioned { if (it.isAttached) stage.header = it.boundsInRoot().center })
+                else Artwork(s.thumbnail, Modifier.size(56.dp).shadow(10.dp, RoundedRectangle(14.dp)), RoundedRectangle(14.dp), hdSize = 226)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, style = M.t.headline.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.artistText, style = M.t.subhead, color = fg.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 LikeButton(s, fg)
@@ -380,13 +461,13 @@ private fun SubLayout(s: Song, fg: Color, drag: Modifier, content: @Composable C
  * lyric preview setting, volume, all actions), with the artwork, lyrics or queue on the left.
  */
 @Composable
-private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersiveStyle: Boolean) {
+private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersiveStyle: Boolean, disc: Boolean) {
     val name by NowPlaying.queueName.collectAsState()
     val playing by NowPlaying.playing.collectAsState()
     val ambient by Prefs.ambientMode.flow.collectAsState()
     val accent by NowPlaying.accent.collectAsState()
     val ctx = LocalContext.current
-    val cardStyle = !immersiveStyle
+    val cardStyle = !immersiveStyle && !disc
     val cover = LocalCover.current
     val scale by animateFloatAsState(if (playing) 1f else 0.86f, spring(dampingRatio = 0.62f, stiffness = 300f), label = "art-wide")
     Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 8.dp)) {
@@ -395,13 +476,14 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
                 Mode.Lyrics -> LyricsView(fg, contentPadding = PaddingValues(vertical = 80.dp))
                 Mode.Queue -> QueueView(fg)
                 // Immersive: the artwork is the background layer, this area only takes the gestures.
-                Mode.Main -> if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(vertical = 8.dp))
+                Mode.Main -> if (disc) DiscSpot(s, fg, LocalStage.current, { 1f }, Modifier, Modifier.fillMaxSize())
+                else if (videoOn()) VideoCard(Modifier.fillMaxSize().padding(vertical = 8.dp))
                 else if (immersiveStyle) Spacer(Modifier.fillMaxSize().pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open))
                 else Box(Modifier.fillMaxSize().pointerInput(s.id) { cover.swipe.listen(this) }.coverTaps(cover.taps, s, cover.open), contentAlignment = Alignment.Center) {
                         CardCover(s, 16.dp, { scale }, Modifier.follows(cover.swipe).fillMaxHeight(0.86f).aspectRatio(1f))
                 }
             }
-            if (mode == Mode.Main) {
+            if (mode == Mode.Main && !disc) {
                 VideoNote(Color.White, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
                 if (!videoOn()) Visualizer(Color.White.copy(alpha = 0.85f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp), ring = Modifier.fillMaxSize())
                 NextHint(fg, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
@@ -449,13 +531,14 @@ private fun videoOn(): Boolean = VideoMode.state.collectAsState().value == Video
 
 /** What the layouts share about the cover, which lies in the layer behind them. */
 private class CoverTouch(val swipe: CoverSwipe, val taps: CoverTaps, val awake: () -> Float, val open: () -> Unit)
+private val LocalStage = androidx.compose.runtime.staticCompositionLocalOf<DiscStage> { error("no player") }
 private val LocalCover = androidx.compose.runtime.compositionLocalOf<CoverTouch> { error("no player") }
 
 @Composable
 private fun TitleRow(s: Song, fg: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         SlideIn(s, Fx.on(Fx.titleSlide), Modifier.weight(1f), { it.id }) { s -> Column(if (Fx.on(Fx.titleSlide)) Modifier.fillMaxWidth() else Modifier.weight(1f)) {
-            Text(s.title, style = M.t.title2.copy(fontWeight = FontWeight.ExtraBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(s.title, style = M.t.title2.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarqueeSafe())
             Text(s.artistText, style = M.t.title3.copy(fontWeight = FontWeight.Medium), color = fg.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.pressable({ Nav.playerOpen = false; Actions.goArtist(s) }))
@@ -573,7 +656,8 @@ fun playerMenu(song: Song, anchor: Rect?) = Overlay.popover(anchor) { dismiss ->
     MenuItem(tr("Tempo dan pic", "Tempo and pitch"), R.drawable.ic_gauge, value = "%.1f×".format(speed)) { dismiss(); Actions.tempoPitch() }
     MenuItem(tr("Mod ambien", "Ambient mode"), R.drawable.ic_moon, value = if (ambient) tr("Hidup", "On") else null) { Prefs.ambientMode.value = !ambient }
     MenuDivider()
-    MenuItem(tr("Sumber lirik", "Lyrics source"), R.drawable.ic_message_square_text) { dismiss(); lyricsSourceSheet(song) }
+    MenuItem(tr("Alat lirik", "Lyrics tools"), R.drawable.ic_message_square_text) { dismiss(); lyricsToolsSheet(song) }
+    MenuItem(tr("Karaoke skrin penuh", "Full-screen karaoke"), R.drawable.ic_mic_vocal) { dismiss(); Karaoke.start() }
     if (!song.isLocal) MenuItem(tr("Muat turun", "Download"), R.drawable.ic_download, value = if (Library.isDownloaded(song.id)) "✓" else null) {
         dismiss(); PlaybackService.instance?.download(song); Overlay.toast(tr("Memuat turun…", "Downloading…"))
     }
@@ -586,31 +670,4 @@ private fun VisualiserItem() {
     MenuItem(tr("Visualiser", "Visualiser"), R.drawable.ic_audio_waveform, value = visualiserName(kind)) {
         Prefs.visualizer.value = visualiserKinds[(visualiserKinds.indexOf(kind) + 1) % visualiserKinds.size]
     }
-}
-
-private fun lyricsSourceSheet(song: Song) = Overlay.sheet { dismiss ->
-    val cur by NowPlaying.lyrics.collectAsState()
-    SheetTitle(tr("Sumber lirik", "Lyrics source"), cur?.source?.let { tr("Sekarang: ", "Current: ") + it })
-    allLyricsProviders.forEach { p ->
-        MenuItem(p.label, if (cur?.source?.startsWith(p.label) == true) R.drawable.ic_check else null, tint = M.c.accent) {
-            dismiss()
-            Overlay.toast(tr("Mencari di ${p.label}…", "Searching ${p.label}…"))
-            MainScope().launch {
-                val l = LyricsRepo.get(song, NowPlaying.duration.value, only = p.id)
-                if (l != null && NowPlaying.song.value?.id == song.id) { NowPlaying.lyrics.value = l; LyricsRepo.store(song.id, l) }
-                else Overlay.toast(tr("${p.label}: tiada lirik", "${p.label}: no lyrics"))
-            }
-        }
-    }
-    MenuItem(tr("Cari semula semua", "Search all again"), R.drawable.ic_refresh_cw) {
-        dismiss()
-        MainScope().launch {
-            LyricsRepo.forget(song.id)
-            NowPlaying.lyricsLoading.value = true
-            val l = LyricsRepo.get(song, NowPlaying.duration.value, force = true)
-            if (NowPlaying.song.value?.id == song.id) NowPlaying.lyrics.value = l
-            NowPlaying.lyricsLoading.value = false
-        }
-    }
-    Spacer(Modifier.height(6.dp))
 }

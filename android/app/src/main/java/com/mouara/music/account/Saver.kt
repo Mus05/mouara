@@ -61,10 +61,10 @@ object Choices {
         return x
     }
 
-    enum class Own(internal val keys: List<Pref<*>>) {
+    enum class Own(val keys: List<Pref<*>>) {
         Look(listOf(Prefs.theme, Prefs.pureBlack, Prefs.accent, Fx.customAccent, Fx.darkFrom, Fx.darkTo, Prefs.font, Fx.textScale, Fx.boldText, Fx.highContrast, Prefs.playerStyle, Prefs.playerBackground)),
         Effects(Fx.switches.map { it.pref } + listOf(Fx.level, Prefs.motion, Fx.motionSpeed, Fx.homeSky, Prefs.visualizer, Fx.hapticLevel)),
-        Sound(listOf(Prefs.eqEnabled, Prefs.eqBands, Prefs.eqBands10, Prefs.eqPreset, Prefs.soundStyle, Prefs.bassBoost, Prefs.virtualizer, Prefs.fxOn, Prefs.fxSpace, Prefs.fxSpaceAmount, Prefs.fxClarity, Prefs.fxResonance, Prefs.fxVocal, Prefs.fxOrbit, Prefs.fxNight, Prefs.fxOutput)),
+        Sound(listOf(Prefs.eqEnabled, Prefs.eqBands, Prefs.eqBands10, Prefs.eqPreset, Prefs.soundStyle, Prefs.bassBoost, Prefs.virtualizer, Prefs.fxOn, Prefs.fxSpace, Prefs.fxSpaceAmount, Prefs.fxClarity, Prefs.fxResonance, Prefs.fxVocal, Prefs.fxOrbit, Prefs.fxNight, Prefs.fxOutput) + com.mouara.music.core.Opt.sound),
         Quality(listOf(Prefs.quality, Prefs.qualityMobile, Prefs.qualityDownload, Prefs.hiFi, Prefs.videoQuality, Prefs.videoMobile, Fx.dataSaver, Fx.downloadWifi, Fx.downloadLikes)),
         Lyrics(listOf(Prefs.lyricsSize, Prefs.lyricsFont, Prefs.lyricsAlign, Prefs.lyricsBlur, Prefs.lyricsGlow, Fx.lyricsColor, Fx.lyricsFlow, Fx.lyricsGap, Fx.lyricsWeight)),
     }
@@ -194,7 +194,7 @@ object Saver {
     private val ears = SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k in keys) changed(true) }
 
     /** Something the user did on purpose, not just another song that was played. */
-    private fun matters(a: LibraryData, b: LibraryData) = a.liked !== b.liked || a.playlists !== b.playlists || a.albums !== b.albums || a.artists !== b.artists || a.savedPlaylists !== b.savedPlaylists || a.pins !== b.pins || a.marks !== b.marks || a.blocked !== b.blocked || a.blockedArtists !== b.blockedArtists || a.tweaks !== b.tweaks || a.later !== b.later
+    private fun matters(a: LibraryData, b: LibraryData) = a.liked !== b.liked || a.playlists !== b.playlists || a.albums !== b.albums || a.artists !== b.artists || a.savedPlaylists !== b.savedPlaylists || a.pins !== b.pins || a.marks !== b.marks || a.blocked !== b.blocked || a.blockedArtists !== b.blockedArtists || a.tweaks !== b.tweaks || a.later !== b.later || a.notes !== b.notes || a.folders !== b.folders || a.archived !== b.archived || a.lines !== b.lines
 
     private fun changed(big: Boolean) {
         if (uid == null) return

@@ -1,5 +1,6 @@
 package com.mouara.music.ui.screens
 
+import com.mouara.music.ui.glass.pane
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
@@ -110,7 +111,7 @@ fun RemoteScreen() {
         item(key = "host") {
             SLabel(tr("Telefon ini", "This phone"))
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedRectangle(28.dp)).background(c.card).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (link == null) tr("Benarkan dikawal", "Allow remote control") else tr("Imbas untuk mengawal telefon ini", "Scan to control this phone"), style = M.t.headline, color = c.text)
@@ -288,7 +289,7 @@ fun RemoteControlScreen(link: String) {
         }
         item(key = "search") {
             SLabel(tr("Tukar lagu", "Change the song"))
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedRectangle(14.dp)).background(c.chip).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedRectangle(23.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (query.isEmpty()) Text(tr("Cari lagu untuk dimainkan di sana", "Search a song to play there"), style = M.t.body, color = c.text3)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = M.t.body.copy(color = c.text), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
             }
@@ -314,7 +315,7 @@ private fun RemoteBtn(icon: Int, size: Int, tint: Color, onClick: () -> Unit) {
 private fun RemoteRow(t: Triple<String, String, String>, current: Boolean, onClick: () -> Unit) {
     val c = M.c
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(t.third.ifBlank { null }, Modifier.size(48.dp), RoundedRectangle(8.dp), hdSize = 226)
+        Artwork(t.third.ifBlank { null }, Modifier.size(48.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(t.first, style = M.t.body.copy(fontWeight = FontWeight.Medium), color = if (current) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

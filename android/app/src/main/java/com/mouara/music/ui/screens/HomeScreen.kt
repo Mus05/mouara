@@ -62,7 +62,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.mouara.music.ui.alive.GreetingBlock
-import com.mouara.music.ui.alive.LivingHeader
 import com.mouara.music.ui.alive.SkeletonShelves
 import com.mouara.music.ui.alive.VibeRow
 import com.mouara.music.ui.alive.reveal
@@ -110,13 +109,14 @@ fun HomeScreen() {
 
     val name by com.mouara.music.core.Prefs.ytName.flow.collectAsState()
     val hidden = com.mouara.music.core.Fx.homeHidden.now().split(',').toSet()
-    val headerFade = { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f) }
+    val order = homeOrder(com.mouara.music.core.Opt.homeOrder.now()); val pinsOn = com.mouara.music.core.Opt.homePins.now()
+    val pinned = remember(lib.pins, lib.playlists, lib.savedPlaylists, lib.albums, lib.artists, pinsOn) { if (!pinsOn || lib.pins.isEmpty()) emptyList() else { val all = (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).associateBy { it.key }; lib.pins.mapNotNull { all[it] } } }
 
     Box(Modifier.fillMaxSize()) {
-        // Living aurora behind the top of the page; it melts away as you scroll.
-        LivingHeader(headerFade)
-        LargeTitleScreen(tr("Utama", "Home"), state = state, onRefresh = { load.refresh() }) {
-            if ("greet" !in hidden) item(key = "greet") { GreetingBlock(name) }
+        LargeTitleScreen(tr("Utama", "Home"), state = state, onRefresh = { load.refresh() }, actions = {
+            GlassIconButton(R.drawable.ic_mic, { Nav.push(Route.Identify) }, size = 44.dp, iconSize = 20.dp, contentDescription = tr("Kenal lagu", "Identify a song")); ProfileButton()
+        }) {
+            if ("greet" !in hidden && (order[0] == "greet" || load.value !is Load.Ok)) item(key = "greet") { GreetingBlock(name) }
             when (val v = load.value) {
                 is Load.Loading -> item(key = "loading") { SkeletonShelves() }
                 is Load.Err -> item(key = "err") {
@@ -127,10 +127,13 @@ fun HomeScreen() {
                 is Load.Ok -> {
                     val p = v.value
                     val quick = p.shelves.firstOrNull { it.style == ShelfStyle.QuickPicks }
-                    if (quick != null && "quick" !in hidden) item(key = "quick") { Box(Modifier.reveal("home-quick")) { QuickPicks(quick) } }
-                    if (mixes.isNotEmpty() && chip == null && "mixes" !in hidden) item(key = "mixes") { Box(Modifier.reveal("home-mixes")) { MixRow(mixes) } }
-                    if (chip == null && "vibes" !in hidden) item(key = "vibes") { VibeRow() }
-                    if (p.chips.isNotEmpty() && "chips" !in hidden) item(key = "chips") {
+                    order.forEachIndexed { place, part -> when (part) {
+                    "greet" -> if (place > 0 && "greet" !in hidden) item(key = "greet") { GreetingBlock(name) }
+                    "pins" -> if (pinned.isNotEmpty() && chip == null) item(key = "pins") { Carousel(com.mouara.music.yt.Shelf(tr("Disemat", "Pinned"), pinned)) }
+                    "quick" -> if (quick != null && "quick" !in hidden) item(key = "quick") { Box(Modifier.reveal("home-quick")) { QuickPicks(quick) } }
+                    "mixes" -> if (mixes.isNotEmpty() && chip == null && "mixes" !in hidden) item(key = "mixes") { Box(Modifier.reveal("home-mixes")) { MixRow(mixes) } }
+                    "vibes" -> if (chip == null && "vibes" !in hidden) item(key = "vibes") { VibeRow() }
+                    "chips" -> if (p.chips.isNotEmpty() && "chips" !in hidden) item(key = "chips") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(p.chips, key = { it.title }) { ch ->
                                 val sel = chip?.title == ch.title
@@ -138,8 +141,9 @@ fun HomeScreen() {
                             }
                         }
                     }
-                    if (recent.isNotEmpty() && chip == null && "keep" !in hidden) item(key = "keep") { Box(Modifier.reveal("home-keep")) { BigCards(tr("Teruskan", "Keep going"), recent) } }
-                    p.shelves.filter { it !== quick }.forEachIndexed { i, s -> shelf(s, "home$i") }
+                    "keep" -> if (recent.isNotEmpty() && chip == null && "keep" !in hidden) item(key = "keep") { Box(Modifier.reveal("home-keep")) { BigCards(tr("Teruskan", "Keep going"), recent) } }
+                    "shelves" -> p.shelves.filter { it !== quick }.forEachIndexed { i, s -> shelf(s, "home$i") }
+                    } }
                     if (loadingMore) item(key = "more") { Loading() }
                 }
             }
@@ -175,71 +179,45 @@ private fun Modifier.popsIn(i: Int): Modifier {
 val homeParts get() = listOf(
     "greet" to tr("Sapaan", "Greeting"), "quick" to tr("Pilihan pantas", "Quick picks"), "mixes" to tr("Dicipta untuk kau", "Made for you"),
     "vibes" to tr("Rasa hari ini", "Today's vibe"), "chips" to tr("Cip penapis", "Filter chips"), "keep" to tr("Teruskan", "Keep going"),
+    "pins" to tr("Disemat", "Pinned"), "shelves" to tr("Cadangan YouTube Music", "From YouTube Music"),
 )
+
+private val homeUsual = listOf("greet", "keep", "pins", "quick", "mixes", "vibes", "chips", "shelves")
+/** The parts of Home as arranged; what the arrangement does not know yet stands where it always did. */
+fun homeOrder(s: String): List<String> {
+    val out = s.split(',').filter { it in homeUsual }.distinct().toMutableList(); if (out.isEmpty()) return homeUsual
+    homeUsual.forEachIndexed { i, k -> if (k !in out) out.add(i.coerceAtMost(out.size), k) }
+    return out
+}
 
 @Composable
 fun SmallHeaderSpacer() = Spacer(Modifier.height(8.dp))
 
+/** A round station: its covers turn in a disc of glass. */
 @Composable
-fun StationTile(title: String, subtitle: String?, colors: List<androidx.compose.ui.graphics.Color>, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.pressable(onClick)) {
-        Box(
-            Modifier.fillMaxWidth().height(150.dp).clip(RoundedRectangle(18.dp))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(colors)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.io_radio), null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(42.dp))
-            Text(title, style = M.t.callout.copy(fontWeight = FontWeight.Bold), color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
-        }
-        if (subtitle != null) Text(subtitle, style = M.t.footnote, color = M.c.text2, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
-        Spacer(Modifier.width(4.dp))
-    }
+fun StationTile(title: String, subtitle: String?, covers: List<String?>, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(modifier, contentAlignment = Alignment.TopCenter) { com.mouara.music.ui.components.DiscCard(covers, title, subtitle, size = size, onClick = onClick) }
 }
 
-/** "Made for you": covers fanned out like cards in a hand. */
+/** "Made for you": discs of glass with the covers of the mix. */
 @Composable
 internal fun MixRow(mixes: List<com.mouara.music.data.Mix>) {
     var busy by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val white = androidx.compose.ui.graphics.Color.White
     Column {
         com.mouara.music.ui.components.SectionHeader(tr("Dicipta untuk kau", "Made for you"))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(mixes, key = { it.key }) { m ->
-                val fan = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }; val fans = com.mouara.music.core.Fx.on(com.mouara.music.core.Fx.mixFan)
-                Box(
-                    Modifier.width(166.dp).height(212.dp).clip(RoundedRectangle(24.dp))
-                        .then(if (!fans) Modifier else Modifier.onFinger({ scope.launch { fan.animateTo(1.55f, androidx.compose.animation.core.spring(0.5f, 420f)) } }) { scope.launch { fan.animateTo(1f, androidx.compose.animation.core.spring(0.45f, 260f)) } })
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(m.a), androidx.compose.ui.graphics.Color(m.b))))
-                        .pressable({
-                            if (busy == null) {
-                                busy = m.key
-                                scope.launch {
-                                    val songs = runCatching { com.mouara.music.data.Mixes.songs(m) }.getOrDefault(m.own)
-                                    if (songs.isNotEmpty()) PlayerConn.play(songs, 0, from = m.title)
-                                    else com.mouara.music.ui.components.Overlay.toast(tr("Tak dapat susun mix. Semak internet.", "Could not build the mix. Check the internet."))
-                                    busy = null
-                                }
-                            }
-                        }),
-                ) {
-                    m.covers.reversed().forEachIndexed { i, url ->
-                        val k = m.covers.size - 1 - i // 0 = front
-                        com.mouara.music.ui.components.Artwork(url, Modifier.align(Alignment.TopCenter).padding(top = 18.dp).size(88.dp).graphicsLayer {
-                            val f = fan.value
-                            rotationZ = when (k) { 0 -> 0f; 1 -> 13f; else -> -13f } * f
-                            translationX = when (k) { 0 -> 0f; 1 -> 26.dp.toPx(); else -> -26.dp.toPx() } * f
-                            translationY = if (k == 0) 0f else 7.dp.toPx()
-                            scaleX = if (k == 0) 1f else 0.88f; scaleY = scaleX
-                        }, RoundedRectangle(14.dp), hdSize = 226)
+                com.mouara.music.ui.components.DiscCard(m.covers, m.title, m.sub, busy = busy == m.key) {
+                    if (busy == null) {
+                        busy = m.key
+                        scope.launch {
+                            val songs = runCatching { com.mouara.music.data.Mixes.songs(m) }.getOrDefault(m.own)
+                            if (songs.isNotEmpty()) PlayerConn.play(songs, 0, from = m.title)
+                            else com.mouara.music.ui.components.Overlay.toast(tr("Tak dapat susun mix. Semak internet.", "Could not build the mix. Check the internet."))
+                            busy = null
+                        }
                     }
-                    Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                        Text(m.title, style = M.t.headline.copy(fontWeight = FontWeight.ExtraBold), color = white, maxLines = 1)
-                        Text(m.sub, style = M.t.caption, color = white.copy(alpha = 0.86f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                    if (busy == m.key) com.mouara.music.ui.alive.Spinner(white, 18.dp, 2.dp, Modifier.align(Alignment.TopEnd).padding(12.dp))
-                    else Icon(painterResource(m.icon), null, tint = white.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(18.dp))
                 }
             }
         }

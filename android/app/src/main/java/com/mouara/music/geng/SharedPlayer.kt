@@ -17,6 +17,14 @@ import com.mouara.music.yt.Song
  */
 class SharedPlayer(private val real: ExoPlayer, private val session: () -> JamSession?) : ForwardingPlayer(real) {
     private inline fun shared(alone: () -> Unit, together: (JamSession) -> Unit) { val s = session(); if (s == null) alone() else together(s) }
+    // The line of lyrics shown where the artist stands. The player itself knows nothing of it.
+    private val ears = java.util.concurrent.CopyOnWriteArrayList<androidx.media3.common.Player.Listener>()
+    override fun addListener(l: androidx.media3.common.Player.Listener) { super.addListener(l); ears += l }
+    override fun removeListener(l: androidx.media3.common.Player.Listener) { super.removeListener(l); ears -= l }
+    var line: String? = null
+        set(v) { if (field == v) return; field = v; val m = mediaMetadata; ears.forEach { it.onMediaMetadataChanged(m) } }
+    override fun getMediaMetadata(): androidx.media3.common.MediaMetadata = super.getMediaMetadata().let { m -> val l = line; if (l == null) m else m.buildUpon().setArtist(l).build() }
+
     private fun JamSession.keyAt(i: Int) = queue.value.getOrNull(i)?.key
     private fun List<MediaItem>.songs(): List<Song> = mapNotNull { it.toSong() }
 

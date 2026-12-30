@@ -2,9 +2,7 @@ package com.mouara.music.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.Spring
+import com.mouara.music.ui.player.PlayerOpen
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -101,7 +98,7 @@ fun MainShell() {
     val contentBackdrop = rememberLayerBackdrop()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The same whether the bar is open or folded: changing it would lay out every page anew at the end of a scroll.
-    val chromePad = navBottom + if (wide) 84.dp else if (hasSong) 156.dp else 92.dp
+    val chromePad = navBottom + if (wide) PaneBare + 12.dp else if (hasSong) PaneOpen + 14.dp else PaneBare + 14.dp
 
     BackHandler(enabled = Nav.depth > 1 || Nav.playerOpen || Nav.tab != Tab.Home) { Nav.pop() }
 
@@ -126,11 +123,17 @@ fun MainShell() {
     }
     DriftClocks()
     ErrorNotes()
+    AskHost()
     // Another page: the songs chosen on the last one are let go.
     LaunchedEffect(Nav.current, Nav.tab) { com.mouara.music.ui.components.Pick.close() }
     BackHandler(enabled = com.mouara.music.ui.components.Pick.open) { com.mouara.music.ui.components.Pick.close() }
 
-    CompositionLocalProvider(LocalWide provides wide, LocalChromePadding provides chromePad, com.mouara.music.ui.components.LocalRows provides com.mouara.music.ui.components.rowStyle()) {
+    // One light and one tilt for all glass on the screen.
+    val palette by NowPlaying.palette.collectAsState(); val lead by NowPlaying.accent.collectAsState()
+    val light = remember(palette, lead) { com.mouara.music.ui.glass.Light.of(palette, lead) }
+    val level = remember { mutableStateOf(Offset.Zero) }
+    val tilt = if (Fx.on(Fx.tiltLight)) com.mouara.music.ui.player.rememberTilt() else level
+    CompositionLocalProvider(com.mouara.music.ui.glass.LocalLight provides light, com.mouara.music.ui.glass.LocalTiltLight provides tilt, LocalWide provides wide, LocalChromePadding provides chromePad, com.mouara.music.ui.components.LocalRows provides com.mouara.music.ui.components.rowStyle()) {
         Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
             // Behind the open player nothing of this is visible, so it is not drawn. The recording below keeps its last
             // picture for the glass of menus and sheets.
@@ -140,8 +143,8 @@ fun MainShell() {
                     // The screen content: recorded so the tab bar and mini player can bend it.
                     val sunk = sinking()
                     Box(Modifier.fillMaxSize().sinks(sunk)) {
-                        Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { ScreenHost() }
-                        CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { BottomChrome(hasSong, wide); PickBar(); OfflineNote() }
+                        Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { com.mouara.music.ui.glass.LightField(Modifier.fillMaxSize()); ScreenHost() }
+                        CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { if (!com.mouara.music.ui.components.Pick.open) BottomChrome(hasSong, wide); PickBar(); OfflineNote() }
                     }
                 }
             }
@@ -150,6 +153,8 @@ fun MainShell() {
                 com.mouara.music.ui.player.VideoFullscreenHost()
                 com.mouara.music.drive.DriveHost()
                 com.mouara.music.ui.desk.DeskHost()
+                com.mouara.music.ui.player.KaraokeHost()
+                com.mouara.music.ui.library.KidsHost()
                 OverlayHost()
             }
             TapFxHost()
@@ -173,34 +178,35 @@ private fun ScreenHost() {
         transitionSpec = {
             val sameTab = initialState.first == targetState.first
             val way = Fx.pageMotion.value; val deeper = targetState.third >= initialState.third
-            if (sameTab && way == "fade") fadeIn(tween(240)) togetherWith fadeOut(tween(200))
-            else if (sameTab && way == "zoom") (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.86f, stiffness = 340f), if (deeper) 0.88f else 1.08f) + fadeIn(tween(200))) togetherWith
-                (androidx.compose.animation.scaleOut(tween(260), if (deeper) 1.08f else 0.88f) + fadeOut(tween(200)))
-            else if (!sameTab) fadeIn(tween(220)) togetherWith fadeOut(tween(160))
-            else if (targetState.third >= initialState.third)
-                (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { it } + fadeIn(tween(120))) togetherWith
-                    (slideOutHorizontally(tween(320)) { -it / 4 } + fadeOut(tween(260)))
-            else (slideInHorizontally(tween(320)) { -it / 4 } + fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { it } + fadeOut(tween(200)))
+            // The pages are clear glass over one light, so the old one is gone before the new one is really there.
+            val settle = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.82f, stiffness = 300f)
+            if (sameTab && way == "fade") fadeIn(tween(240, 60)) togetherWith fadeOut(tween(110))
+            else if (sameTab && way == "zoom") (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.86f, stiffness = 340f), if (deeper) 0.88f else 1.08f) + fadeIn(tween(220, 60))) togetherWith
+                (androidx.compose.animation.scaleOut(tween(200), if (deeper) 1.06f else 0.92f) + fadeOut(tween(110)))
+            else if (!sameTab) (fadeIn(tween(260, 50)) + slideInVertically(settle) { it / 26 }) togetherWith fadeOut(tween(100))
+            else if (deeper) (slideInHorizontally(settle) { it / 5 } + fadeIn(tween(240, 60))) togetherWith (slideOutHorizontally(tween(200)) { -it / 10 } + fadeOut(tween(110)))
+            else (slideInHorizontally(settle) { -it / 10 } + fadeIn(tween(240, 60))) togetherWith (slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(110)))
         },
         label = "screens",
     ) { (tab, route, depth) ->
         holder.SaveableStateProvider(Nav.pageKey(tab, depth, route)) {
-            Box(Modifier.fillMaxSize().background(M.c.bg)) { RouteContent(route) }
+            Box(Modifier.fillMaxSize()) { RouteContent(route) }
         }
     }
 }
 
 @Composable
 private fun PlayerHost() {
-    AnimatedVisibility(
-        Nav.playerOpen,
-        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(120)),
-        exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeOut(tween(260)),
-    ) {
-        val there = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-        // A moment later than that, so the page has been drawn at least once when the app opens straight into the player.
-        LaunchedEffect(there) { if (there) kotlinx.coroutines.delay(300); Cover.settled = there }
+    // It does not slide in: the small cover grows into the disc while the page fades (ui/player/GlassPlayer.kt).
+    val open = Nav.playerOpen
+    LaunchedEffect(open) {
+        if (!open) Cover.settled = false
+        PlayerOpen.go(open)
+        // A moment later, so the page has been drawn at least once when the app opens straight into the player.
+        if (open) { kotlinx.coroutines.delay(120); Cover.settled = true }
+    }
+    val there by remember { androidx.compose.runtime.derivedStateOf { PlayerOpen.p.value > 0.001f } }
+    if (open || there) {
         DisposableEffect(Unit) { onDispose { Cover.settled = false; Cover.held = false } }
         NowPlayingScreen(onClose = { Nav.playerOpen = false })
     }
