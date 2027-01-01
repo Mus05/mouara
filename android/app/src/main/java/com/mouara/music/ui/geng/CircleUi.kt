@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -26,7 +26,6 @@ import com.mouara.music.geng.Circle
 import com.mouara.music.geng.Friend
 import com.mouara.music.geng.GengClient
 import com.mouara.music.geng.Jams
-import com.mouara.music.geng.Person
 import com.mouara.music.geng.Plan
 import com.mouara.music.geng.Plans
 import com.mouara.music.geng.Place
@@ -58,7 +57,7 @@ internal fun Board(client: GengClient, g: String, all: List<Friend>, runs: Boole
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (reports.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedRectangle(20.dp)).background(c.danger.copy(alpha = 0.16f)).pressable({ reportsSheet(client, g, reports, all) }).padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Icon(painterResource(R.drawable.ic_octagon_exclamation_point), null, tint = c.danger, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text(tr("${reports.size} mesej dilaporkan", "${reports.size} reported messages"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text) }
         val today = days?.get(Circle.day(now)); val turn = remember(all, now / 60_000) { Circle.turn(all, now) }
-        if (days != null && all.size > 1) Row(Modifier.fillMaxWidth().pane(RoundedRectangle(24.dp)).pressable({ if (today?.song != null) PlayerConn.playRadio(today.song) else if (turn == me) chooseDaily(client, g) }, { today?.song?.let { Actions.songMenu(it) } }).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (days != null && all.size > 1) Row(Modifier.fillMaxWidth().card(RoundedRectangle(24.dp)).pressable({ if (today?.song != null) PlayerConn.playRadio(today.song) else if (turn == me) chooseDaily(client, g) }, { today?.song?.let { Actions.songMenu(it) } }).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             if (today?.song != null) Artwork(today.song.thumbnail, Modifier.size(52.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226) else Sign(R.drawable.ic_sun, c.accent, 52.dp)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
@@ -83,7 +82,7 @@ private fun Small(icon: Int, text: String, onClick: () -> Unit) = Row(Modifier.c
 @Composable
 private fun PlanRow(circle: Circle, g: String, k: String, p: Plan, me: String, runs: Boolean, who: (String) -> String, now: Long) {
     val c = M.c; val mine = p.yes[me] == true; val fmt = SimpleDateFormat("EEE d MMM, HH:mm", if (Lang.ms) java.util.Locale("ms") else java.util.Locale.ENGLISH)
-    Row(Modifier.fillMaxWidth().pane(RoundedRectangle(24.dp)).pressable({ if (p.by == me || runs) Overlay.confirm(tr("Batalkan rancangan?", "Call it off?"), p.title, tr("Batalkan", "Call off")) { attempt { circle.callOff(g, k) } } }).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().card(RoundedRectangle(24.dp)).pressable({ if (p.by == me || runs) Overlay.confirm(tr("Batalkan rancangan?", "Call it off?"), p.title, tr("Batalkan", "Call off")) { attempt { circle.callOff(g, k) } } }).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
         Sign(R.drawable.ic_calendar, c.accent, 46.dp); Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) { Text(p.title, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(if (p.time < now) tr("Sudah bermula", "Has begun") else fmt.format(Date(p.time)), style = M.t.footnote, color = c.accent); Text(p.yes.keys.joinToString(", ") { who(it) }.ifEmpty { "—" }, style = M.t.footnote, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Text(if (mine) tr("Datang ✓", "Coming ✓") else tr("Aku datang", "I'm in"), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (mine) c.onAccent else c.accent, modifier = Modifier.clip(Capsule()).background(if (mine) c.accent else c.chip).pressable({ Haptic.tap(); attempt { circle.coming(g, k, !mine) } }).padding(horizontal = 13.dp, vertical = 8.dp))

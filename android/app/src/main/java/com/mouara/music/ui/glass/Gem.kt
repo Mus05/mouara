@@ -10,10 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -25,7 +23,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.RoundedRectangle
 
 /*
  * Icons as gems (5.0): a small cushion of dark glass, light in the colours of the cover inside it, and the sign on top.
@@ -47,20 +44,10 @@ fun LightColors.shade(seed: Int): Color {
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
+/** A sign in front of a line of a menu or of the settings. Since 6.0 it stands bare, as on the PC; [seed] is kept for those who still name one. */
 @Composable
-fun Gem(icon: Int, modifier: Modifier = Modifier, seed: Int = icon, size: Dp = 38.dp, color: Color = Color.Unspecified, contentDescription: String? = null) {
-    val light = if (color.isSpecified) color else LocalLight.current.shade(seed)
-    val shape = RoundedRectangle(size * 0.36f)
-    Box(
-        modifier.size(size).pane(shape, tint = Color(0xFF0A0B10).copy(alpha = 0.72f), strength = 1.5f).drawBehind {
-            val w = this.size.width; val h = this.size.height
-            drawRect(Brush.radialGradient(0f to light.copy(alpha = 0.95f), 0.5f to light.copy(alpha = 0.42f), 1f to light.copy(alpha = 0f), center = Offset(w * 0.70f, h * 0.98f), radius = w * 0.98f))
-            drawRect(Brush.radialGradient(listOf(light.copy(alpha = 0.34f), light.copy(alpha = 0f)), Offset(w * 0.1f, h * 0.05f), w * 0.7f))
-            // The window it stands at, as a small bright bow.
-            drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0f)), 0f, h * 0.42f), Offset(w * 0.12f, h * 0.05f), Size(w * 0.76f, h * 0.36f))
-        },
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription, tint = Color.White, modifier = Modifier.size(size * 0.52f)) }
+fun Gem(icon: Int, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") seed: Int = icon, size: Dp = 38.dp, color: Color = Color.Unspecified, contentDescription: String? = null) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription, tint = if (color.isSpecified) color else Color.White, modifier = Modifier.size(size * 0.54f)) }
 }
 
 /** Paints whatever is drawn with a gradient instead of its own colour. */

@@ -79,16 +79,19 @@ abstract class Touch33 {
     protected fun ui(ms: Int = 480, f: () -> Unit) { rule.runOnUiThread(f); go(ms) }
     protected fun touch(ms: Int = 480, f: TouchInjectionScope.() -> Unit) { rule.onRoot().performTouchInput(f); go(ms) }
     protected fun seen(t: String) = rule.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    protected val row = 891f - 8f - 32f
-    protected fun tab(i: Int) = 14f + 4f + (411f - 28f - 74f - 8f) / 4f * (i + 0.5f)
+    /** Middle of the menu, and of the player above it. */
+    protected val row = 891f - 8f - 28f
+    protected val upper = 891f - 8f - 58f - 8f - 32f
+    /** Home, Search, Library, Explore, Radio, Geng. */
+    protected fun tab(i: Int) = 14f + 4f + (411f - 28f - 8f) / 6f * (i + 0.5f)
 }
 
 class Touch33BarTest : Touch33() {
     @Test fun theChosenTabFeelsTapAndHold() {
         ui { Nav.push(Route.LibraryList("liked")) }; assertEquals(2, Nav.depth)
-        touch { click(Offset(tab(3), row)) }; assertEquals("a tap on the open tab closes its page", 1, Nav.depth)
-        val before = Nav.reselect; touch { click(Offset(tab(3), row)) }; assertEquals("and then goes to the top", before + 1, Nav.reselect)
-        touch(900) { longClick(Offset(tab(3), row), 700) }; assertTrue("held: shortcuts", Overlay.entries.isNotEmpty()); assertEquals("no tap as well", before + 1, Nav.reselect); draw("tab-hold")
+        touch { click(Offset(tab(2), row)) }; assertEquals("a tap on the open tab closes its page", 1, Nav.depth)
+        val before = Nav.reselect; touch { click(Offset(tab(2), row)) }; assertEquals("and then goes to the top", before + 1, Nav.reselect)
+        touch(900) { longClick(Offset(tab(2), row), 700) }; assertTrue("held: shortcuts", Overlay.entries.isNotEmpty()); assertEquals("no tap as well", before + 1, Nav.reselect); draw("tab-hold")
         // Pulled down it closes.
         touch(900) { swipe(Offset(200f, 640f), Offset(200f, 880f), 160) }; assertTrue("sheet pulled away", Overlay.entries.none { it.state.targetState })
         touch(900) { longClick(Offset(tab(1), row), 700) }; assertTrue("another tab held", Overlay.entries.any { it.state.targetState }); assertEquals(Tab.Library, Nav.tab)
@@ -102,16 +105,14 @@ class Touch33BarTest : Touch33() {
     }
 
     @Test fun smallPlayer() {
-        touch(120) { down(Offset(150f, row - 74f)); repeat(6) { moveBy(Offset(-12f, 0f)) } }; draw("mini-drag"); touch { up() }; assertFalse(Nav.playerOpen)
-        val h = Offset(411f - 14f - 8f - 42f - 44f - 20f, row - 74f)
+        touch(120) { down(Offset(150f, upper)); repeat(6) { moveBy(Offset(-12f, 0f)) } }; draw("mini-drag"); touch { up() }; assertFalse(Nav.playerOpen)
+        val h = Offset(411f - 14f - 10f - 42f - 44f - 20f, upper)
         touch { click(h) }; assertFalse(Library.isLiked("s1")); touch(220) { click(h) }; draw("heart"); assertTrue(Library.isLiked("s1"))
         ui { NowPlaying.playing.value = false }; ui { NowPlaying.song.value = songs[4]; NowPlaying.playing.value = true }
     }
 
     @Test fun homeIsPulledAndDressed() {
         ui { Nav.select(Tab.Home) }
-        listOf("both", "aurora", "bubbles", "stars", "off").forEach { k -> ui(120) { Fx.homeSky.value = k }; draw("sky-$k") }
-        ui { Fx.homeSky.value = "stars" }
         touch(60) { down(Offset(200f, 200f)); repeat(14) { moveBy(Offset(0f, 22f)) } }; draw("pull"); touch(900) { up() }
         ui { Fx.homeHidden.value = "greet,vibes,quick"; Fx.homeFab.value = false }
         listOf("fade", "zoom", "slide").forEach { k -> ui { Fx.pageMotion.value = k; Nav.push(Route.Settings) }; ui { Nav.pop() } }

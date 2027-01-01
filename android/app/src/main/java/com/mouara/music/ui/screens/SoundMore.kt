@@ -1,11 +1,9 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +99,7 @@ internal fun CompareRow() {
     var level by remember { mutableFloatStateOf(-90f) }; var peak by remember { mutableFloatStateOf(-90f) }; val playing by NowPlaying.playing.collectAsState()
     DisposableEffect(Unit) { Meter.watching++; onDispose { Meter.watching-- } }
     LaunchedEffect(playing) { while (playing) withFrameMillis { level += (Meter.level - level) * 0.2f; peak = Meter.peak }; level = -90f; peak = -90f }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Kuat bunyi", "Loudness"), style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = c.text, modifier = Modifier.weight(1f))
             Text(if (level < -70f) "–" else "%.0f dB".format(level), style = M.t.subhead, color = c.text2)
@@ -193,7 +191,7 @@ fun EqPointsScreen() {
     val now by rememberUpdatedState(pts); val chosen by rememberUpdatedState(i)
     LargeTitleScreen(tr("Equalizer parametrik", "Parametric equalizer"), actions = {}) {
         item(key = "curve") { Column {
-            Canvas(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(230.dp).pane(RoundedRectangle(24.dp))
+            Canvas(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(230.dp).card(RoundedRectangle(24.dp))
                 .pointerInput(Unit) { detectTapGestures { o -> at = near(now, o, size.width.toFloat(), size.height.toFloat()); Haptic.tick() } }
                 .pointerInput(Unit) { detectDragGestures(onDragStart = { o -> at = near(now, o, size.width.toFloat(), size.height.toFloat()); Haptic.tick() }) { ch, _ ->
                     ch.consume(); val k = chosen; val f = LOW * (HIGH / LOW).pow((ch.position.x / size.width).coerceIn(0f, 1f)); val db = ((0.5f - ch.position.y / size.height) * 30f).coerceIn(-12f, 12f)

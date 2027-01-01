@@ -106,12 +106,13 @@ object Prefs {
     // ---- Appearance
     val theme = str("theme", "system")                     // system | light | dark | schedule
     val pureBlack = bool("pure_black", true)
-    val font = str("font", "plus_jakarta_sans")
-    val lyricsFont = str("lyrics_font", "plus_jakarta_sans")
+    val font = str("font", "inter")
+    val lyricsFont = str("lyrics_font", "inter")
     val accent = str("accent", "artwork")                  // artwork | rose | ocean | mint | sunset | lavender | mono | custom
-    val playerStyle = str("player_style", "disc")          // disc | immersive | card
+    val playerStyle = str("player_style", "poster")        // poster (6.0) | disc | immersive | card
+    val backdropKind = str("backdrop6", "cover")           // what lies behind the pages: cover | light (5.0)
     val playerBackground = str("player_bg", "flow")        // flow (light) | river | blur | solid
-    val visualizer = str("visualizer", "bars")             // off | bars | wave | ring | dots | mirror
+    val visualizer = str("visualizer", "off")              // off | bars | wave | ring | dots | mirror
     val videoQuality = str("video_quality", "auto")        // auto (HD on Wi-Fi) | hd | sd
     val tapFx = str("tap_fx", "random")                    // off | drop | vinyl | notes | random
     val art3d = bool("art_3d", true)                       // artwork that follows the tilt of the phone
@@ -123,7 +124,7 @@ object Prefs {
     val hdArtwork = bool("hd_artwork", true)
     val enhanceArtwork = bool("enhance_artwork", true)     // on-device detail enhancement of small covers
     val appIcon = str("app_icon", "Default")
-    val navLabels = bool("nav_labels", true)
+    val navLabels = bool("nav_labels", false)
     val cornerScale = int("corner_scale", 100)
 
     // ---- Performance
@@ -189,7 +190,7 @@ object Prefs {
             eqEnabled, eqBands, eqBands10, eqSaved, eqPreset, soundStyle, bassBoost, virtualizer, ambientMode,
             fxOn, fxSpace, fxSpaceAmount, fxClarity, fxResonance, fxVocal, fxOrbit, fxNight, fxOutput,
             visualizer, videoQuality, tapFx, art3d, deskFace, fadeSecs, flipPause, shakeSkip, videoAuto, videoMobile, videoPip,
-            theme, pureBlack, font, lyricsFont, accent, playerStyle, playerBackground, showCodec, hdArtwork, enhanceArtwork,
+            theme, pureBlack, font, lyricsFont, accent, playerStyle, playerBackground, backdropKind, showCodec, hdArtwork, enhanceArtwork,
             appIcon, navLabels, cornerScale, glassLevel, motion, animatedBackground, highRefresh, introAnim, introSound,
             lyricsOn, lyricsProviders, lyricsDisabled, lyricsSize, lyricsAlign, lyricsWordSync, lyricsBlur, lyricsGlow,
             lyricsTranslate, lyricsTranslateTo, lyricsRomanize, lyricsOffset, lyricsPreviewInPlayer,
@@ -221,6 +222,12 @@ object Prefs {
         if (lookVersion.value in 1..3) playerStyle.reset() // 3.0 had chosen the card for everybody
         // 5.0 is a new look: the player starts with the disc for everybody, whatever was chosen for the looks before.
         if (lookVersion.value < 6) { playerStyle.reset(); playerBackground.reset(); lookVersion.value = 6 }
+        // 6.0 looks like Mouara on the PC: cover behind everything, Inter, a plain time line, signs without names. Once; what is chosen afterwards stays.
+        if (lookVersion.value < 7) {
+            playerStyle.reset(); playerBackground.reset(); backdropKind.reset(); navLabels.reset(); Fx.scrubStyle.reset(); Fx.miniRing.reset(); Fx.wordGlow.reset()
+            listOf(font, lyricsFont).forEach { if (it.value == "plus_jakarta_sans") it.reset() }
+            lookVersion.value = 7
+        }
     }
 
     fun init(ctx: Context) {

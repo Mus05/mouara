@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,7 +112,7 @@ fun SyncPcScreen() {
         }
         item(key = "share") {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().card(RoundedRectangle(28.dp)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Hantar dari telefon ini", "Send from this phone"), style = M.t.headline, color = c.text)
@@ -154,7 +152,7 @@ fun SyncPcScreen() {
         }
         item(key = "receive") {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().card(RoundedRectangle(28.dp)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Imbas kod dari peranti lain", "Scan the other device's code"), style = M.t.headline, color = c.text)

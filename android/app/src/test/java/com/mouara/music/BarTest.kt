@@ -59,8 +59,11 @@ class BarTest {
     private fun up() = touch { swipe(Offset(200f, 600f), Offset(200f, 250f), 300) }
     private fun down() = touch { swipe(Offset(200f, 250f), Offset(200f, 600f), 300) }
 
-    /** Middle of the lower row; the bar has 8 below it and 14 at its sides. */
-    private val row = 891f - 8f - 32f
+    /** Middle of the menu and of the player above it; there is 8 below them and 14 at their sides. */
+    private val row = 891f - 8f - 28f
+    private val upper = 891f - 8f - 58f - 8f - 32f
+    /** Middle of a sign: Home, Search, Library, Explore, Radio, Geng. */
+    private fun x(i: Int) = 14f + 4f + (411f - 28f - 8f) / 6f * (i + 0.5f)
 
     @Test fun scrollingFoldsAndOpens() {
         assertEquals(0f, Chrome.progress, 0f)
@@ -84,20 +87,18 @@ class BarTest {
         assertEquals("the tab was not tapped as well", at, Nav.depth); assertEquals(Tab.Library, Nav.tab)
     }
 
-    @Test fun searchOpensFromTheFoldedBar() { up(); touch { click(Offset(411f - 14f - 32f, row)) }; assertEquals(Tab.Search, Nav.tab); assertFalse(Chrome.collapsed) }
+    @Test fun searchIsOneOfTheSigns() { up(); touch { click(Offset(14f + 27f, row)) }; touch { click(Offset(x(1), row)) }; assertEquals(Tab.Search, Nav.tab); assertFalse(Chrome.collapsed) }
 
     @Test fun tabsAreTappedAndDragged() {
-        val slot = (411f - 28f - 74f - 8f) / 5f
-        fun x(i: Int) = 14f + 4f + slot * (i + 0.5f)
-        touch { click(Offset(x(1), row)) }; assertEquals(Tab.Explore, Nav.tab)
-        // The bead is taken from Explore to Radio, then all the way to Home.
-        touch { swipe(Offset(x(1), row), Offset(x(2), row), 300) }; assertEquals(Tab.Geng, Nav.tab)
-        touch { swipe(Offset(x(2), row), Offset(x(0), row), 400) }; assertEquals(Tab.Home, Nav.tab)
+        listOf(Tab.Home, Tab.Search, Tab.Library, Tab.Explore, Tab.Radio, Tab.Geng).forEachIndexed { i, t -> touch { click(Offset(x(i), row)) }; assertEquals(t, Nav.tab) }
+        // The drop is pulled from Geng to Explore, then all the way to Home.
+        touch { swipe(Offset(x(5), row), Offset(x(3), row), 300) }; assertEquals(Tab.Explore, Nav.tab)
+        touch { swipe(Offset(x(3), row), Offset(x(0), row), 400) }; assertEquals(Tab.Home, Nav.tab)
     }
 
     @Test fun thePlayerOpensFromBothPlacesAndThePageRestsBehindIt() {
         assertFalse(Cover.hidesPage)
-        touch { click(Offset(150f, row - 74f)) }; assertTrue("open bar", Nav.playerOpen); assertTrue("page not drawn behind it", Cover.hidesPage)
+        touch { click(Offset(150f, upper)) }; assertTrue("open bar", Nav.playerOpen); assertTrue("page not drawn behind it", Cover.hidesPage)
         rule.runOnUiThread { Nav.playerOpen = false }; rule.mainClock.advanceTimeByFrame(); assertFalse("back at once", Cover.hidesPage); go()
         up(); touch { click(Offset(170f, row)) }; assertTrue("folded bar", Nav.playerOpen); assertTrue(Cover.hidesPage)
         // Pulled down a little: the page must be there under the finger at once, and rest again when the player goes back.
@@ -108,7 +109,7 @@ class BarTest {
     }
 
     @Test fun playAndHeartWorkInTheSmallPlayer() {
-        touch { click(Offset(411f - 14f - 8f - 42f - 44f - 20f, row - 74f)) } // the heart
+        touch { click(Offset(411f - 14f - 10f - 42f - 44f - 20f, upper)) } // the heart
         assertFalse("unliked", Library.isLiked("s1")); assertFalse(Nav.playerOpen)
     }
 
@@ -119,7 +120,8 @@ class BarTest {
 
     /** The slow decorations share one clock: it runs on a page at rest, waits while the page is scrolled and stops behind the player. */
     @Test fun decorationsRestWhenTheyShould() {
-        rule.runOnUiThread { Nav.pop(); Nav.select(Tab.Home) }; go()
+        // Home itself stands still since 6.0; the turning cover of the small player is one of the slow decorations.
+        rule.runOnUiThread { com.mouara.music.core.Fx.miniSpin.value = true; NowPlaying.playing.value = true; Nav.pop(); Nav.select(Tab.Home) }; go()
         val page = com.mouara.music.ui.alive.Drift.page
         fun ran(ms: Long, each: () -> Unit = {}): Long { val a = page.ms; repeat((ms / 16).toInt()) { each(); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)); rule.mainClock.advanceTimeByFrame() }; return page.ms - a }
         val still = ran(1000); assertTrue("runs at the pace of the clock: $still", still in 800..1100)
@@ -128,6 +130,7 @@ class BarTest {
         rule.runOnUiThread { Nav.playerOpen = true }; go(); assertTrue(Cover.hidesPage)
         assertEquals("nobody sees it", 0L, ran(500))
         rule.runOnUiThread { Nav.playerOpen = false }; go(); assertTrue(ran(500) > 200)
+        rule.runOnUiThread { com.mouara.music.core.Fx.miniSpin.reset(); NowPlaying.playing.value = false }; go(); assertEquals("nothing moves, so nothing is counted", 0L, ran(500))
     }
 
     @Test fun noRecapIsLeft() {

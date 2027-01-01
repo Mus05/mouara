@@ -39,25 +39,22 @@ object Fx {
     val particles = bool("fx3_particles", false)
     val melt = bool("fx3_melt", true)
     // ---- lyrics
-    val wordGlow = bool("fx3_word_glow", true)
+    val wordGlow = bool("fx3_word_glow", false)     // large letters need no lamp behind them
     val lyricsEdge = bool("fx3_lyrics_edge", true)
     val lyricsDots = bool("fx3_lyrics_dots", true)
     val previewSlide = bool("fx3_preview_slide", true)
     // ---- bottom bar
     val tiltLight = bool("fx5_tilt_light", true)      // bright edges turn with the phone
     val tabFill = bool("fx5_tab_fill", true)          // the chosen tab fills up like a drop
-    val miniRing = bool("fx3_mini_ring", true)
+    val miniRing = bool("fx3_mini_ring", false)
     val miniSpin = bool("fx3_mini_spin", false)
     val miniMarquee = bool("fx3_mini_marquee", true)
     val miniFollow = bool("fx3_mini_follow", true)
     val glassSheen = bool("fx3_glass_sheen", true)
     val tabTrail = bool("fx3_tab_trail", true)
     // ---- home and pages
-    val flow3d = bool("fx5_flow3d", true)             // big cards stand in a curve
     val pull = bool("fx3_pull", true)
     val titleDepth = bool("fx3_title_depth", true)
-    val cardDepth = bool("fx3_card_depth", true)
-    val mixFan = bool("fx3_mix_fan", true)
     val touchLight = bool("fx3_touch_light", true)
     val skyTime = bool("fx3_sky_time", true)
     val fabIn = bool("fx3_fab_in", true)
@@ -99,23 +96,20 @@ object Fx {
         Switch(dust, Group.Background, R.drawable.ic_sparkles, "Debu cahaya di latar", "Specks of light in the background"),
         Switch(melt, Group.Background, R.drawable.ic_blend, "Warna latar bertukar licin", "Background colours melt"),
         Switch(particles, Group.Background, R.drawable.ic_star, "Zarah cahaya terapung", "Floating light", premium = false),
-        Switch(wordGlow, Group.Lyrics, R.drawable.ic_sparkles, "Cahaya pada perkataan semasa", "Glow on the sung word"),
+        Switch(wordGlow, Group.Lyrics, R.drawable.ic_sparkles, "Cahaya pada perkataan semasa", "Glow on the sung word", premium = false),
         Switch(lyricsEdge, Group.Lyrics, R.drawable.ic_layers, "Tepi atas dan bawah memudar", "Fading edges"),
         Switch(lyricsDots, Group.Lyrics, R.drawable.ic_droplet, "Titisan semasa jeda muzik", "Drops during instrumental parts"),
         Switch(previewSlide, Group.Lyrics, R.drawable.ic_captions, "Pratonton lirik beranimasi", "Animated lyric preview"),
         Switch(tiltLight, Group.Bar, R.drawable.ic_smartphone, "Kilau kaca ikut condong telefon", "Glass glints follow the tilt"),
         Switch(tabFill, Group.Bar, R.drawable.ic_droplet, "Ikon tab terisi macam air", "Tab icons fill like water"),
-        Switch(miniRing, Group.Bar, R.drawable.ic_circle_dot, "Cincin masa keliling cover", "Time ring around the cover"),
+        Switch(miniRing, Group.Bar, R.drawable.ic_circle_dot, "Cincin masa keliling cover", "Time ring around the cover", premium = false),
         Switch(miniSpin, Group.Bar, R.drawable.ic_disc_3, "Cover berputar", "Spinning cover", premium = false),
         Switch(miniMarquee, Group.Bar, R.drawable.ic_text_cursor_input, "Tajuk panjang bergerak", "Long titles scroll"),
         Switch(miniFollow, Group.Bar, R.drawable.ic_hand, "Pemain mini ikut jari", "Small player follows the finger"),
         Switch(glassSheen, Group.Bar, R.drawable.ic_sparkles, "Kilauan kaca bila lagu bertukar", "Light over the glass on a new song"),
         Switch(tabTrail, Group.Bar, R.drawable.ic_droplet, "Ekor cahaya titisan tab", "Trail behind the tab drop"),
-        Switch(flow3d, Group.Home, R.drawable.ic_layers, "Kad besar melengkung 3D", "Big cards in a 3D curve"),
         Switch(pull, Group.Home, R.drawable.ic_refresh_cw, "Tarik untuk segar semula", "Pull to refresh"),
         Switch(titleDepth, Group.Home, R.drawable.ic_type, "Tajuk besar berkedalaman", "Large titles with depth"),
-        Switch(cardDepth, Group.Home, R.drawable.ic_layers, "Kad berkedalaman", "Cards with depth"),
-        Switch(mixFan, Group.Home, R.drawable.ic_disc_album, "Kipas cover mix", "Mix covers fan out"),
         Switch(touchLight, Group.Home, R.drawable.ic_hand, "Cahaya kad ikut sentuhan", "Card light follows the touch"),
         Switch(skyTime, Group.Home, R.drawable.ic_sunset, "Cahaya latar ikut waktu", "Light follows the hour"),
         Switch(fabIn, Group.Home, R.drawable.ic_move, "Butang terapung muncul satu-satu", "Floating buttons appear in turn"),
@@ -146,7 +140,7 @@ object Fx {
 
     // ---- choices and amounts
     val level = str("fx3_level", "premium")           // original | premium | max | custom
-    val scrubStyle = str("fx5_scrub", "wave")         // plain | wavy | wave
+    val scrubStyle = str("fx5_scrub", "plain")        // plain | wavy | wave
     val visColor = str("fx3_vis_color", "white")      // white | song
     val visSense = int("fx3_vis_sense", 100)          // %
     val bgSpeed = int("fx3_bg_speed", 100)            // %
@@ -158,7 +152,6 @@ object Fx {
     val lyricsWeight = int("fx5_lyrics_weight", 600)
     val lyricsBlurAmount = int("fx3_lyrics_blur", 100) // %
     val lyricsAwake = bool("fx3_lyrics_awake", true)
-    val homeSky = str("fx3_home_sky", "both")         // both | aurora | bubbles | stars | off
     val pageMotion = str("fx3_page_motion", "slide")  // slide | fade | zoom
     val motionSpeed = int("fx3_motion_speed", 100)    // %, higher = quicker
     val glassAmount = int("fx3_glass_amount", 100)    // %
@@ -169,7 +162,7 @@ object Fx {
     val touchSound = bool("fx3_touch_sound", false)
 
     private val amounts: List<Pref<*>> = listOf(scrubStyle, visColor, visSense, bgSpeed, bgDim, bgBeat, lyricsColor, lyricsFlow, lyricsGap, lyricsWeight,
-        lyricsBlurAmount, homeSky, pageMotion, motionSpeed, glassAmount, glassKind, lightAmount, introLength)
+        lyricsBlurAmount, pageMotion, motionSpeed, glassAmount, glassKind, lightAmount, introLength)
 
     // ---- not effects, so no level touches them
     val hapticLevel = int("haptic_level", 2)          // 1 light, 2 medium, 3 strong

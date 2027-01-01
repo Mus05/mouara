@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -80,7 +80,7 @@ fun GengFriendScreen(g: String, id: String) {
         val a = tastes[me]; val b = tastes[id]
         if (a != null && b != null) item(key = "match") {
             val p = remember(a, b) { Match.percent(a, b) }; val common = remember(a, b) { Match.common(a, b).take(4) }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().pane(RoundedRectangle(26.dp)).padding(18.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().card(RoundedRectangle(26.dp)).padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Ring(p ?: 0, f.person.tone, Modifier.size(84.dp)) { Text(if (p == null) "?" else "$p%", style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = c.text) }
                     Spacer(Modifier.width(16.dp))
@@ -179,7 +179,7 @@ fun GengChartScreen(g: String) {
         if (tastes == null) { item { Loading() }; return@LargeTitleScreen }
         if (chart.isEmpty()) { item { EmptyState(R.drawable.ic_trophy, tr("Belum ada carta", "No chart yet"), tr("Carta dibina daripada lagu yang geng dengar dalam 7 hari ini.", "It is made from what the gang plays in these 7 days.")) }; return@LargeTitleScreen }
         item(key = "top") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(26.dp)).padding(18.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card(RoundedRectangle(26.dp)).padding(18.dp)) {
                 Text(tr("Paling banyak mendengar minggu ini", "Listened the most this week"), style = M.t.footnote, color = c.text2); Spacer(Modifier.height(12.dp))
                 val best = tastes.orEmpty().filterValues { it.weekMs > 0 && client.cloud.now() - it.at < 7L * 86_400_000 }.entries.sortedByDescending { it.value.weekMs }.take(3); val most = best.firstOrNull()?.value?.weekMs ?: 1
                 best.forEach { (u, t) -> val f = friends.firstOrNull { it.id == u } ?: return@forEach

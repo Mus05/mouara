@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.app.Activity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -38,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,7 +110,7 @@ fun NfcScreen() {
         }
         last?.let { ev ->
             item(key = "result") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(18.dp)) {
                     when (ev) {
                         is NfcTags.Event.Written -> {
                             Text(tr("Ditulis ✓", "Written ✓"), style = M.t.headline, color = Color(0xFF30C48D))
@@ -137,7 +135,7 @@ fun NfcScreen() {
             SLabel(tr("Tulis ke tag", "Write to a tag"))
             val j = job
             if (j != null) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(RoundedRectangle(12.dp)).background(Brush.linearGradient(listOf(c.accent, Color(0xFF8E7CF0)))), contentAlignment = Alignment.Center) {
                             Icon(painterResource(R.drawable.ic_tag), null, tint = Color.White, modifier = Modifier.size(22.dp))

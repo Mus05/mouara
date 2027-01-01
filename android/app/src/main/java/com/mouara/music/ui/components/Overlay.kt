@@ -80,7 +80,6 @@ import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.tr
-import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.theme.M
 import kotlinx.coroutines.delay
@@ -383,7 +382,7 @@ fun MenuQuickActions(actions: List<QuickAction>) {
 @Composable
 fun MenuHeader(title: String, subtitle: String, art: String?, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(50.dp), CircleShape, hdSize = 226)
+        Artwork(art, Modifier.size(50.dp), RoundedRectangle(14.dp), hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

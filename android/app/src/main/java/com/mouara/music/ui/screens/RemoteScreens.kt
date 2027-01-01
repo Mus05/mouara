@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -111,7 +108,7 @@ fun RemoteScreen() {
         item(key = "host") {
             SLabel(tr("Telefon ini", "This phone"))
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(28.dp)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(if (link == null) tr("Benarkan dikawal", "Allow remote control") else tr("Imbas untuk mengawal telefon ini", "Scan to control this phone"), style = M.t.headline, color = c.text)
@@ -289,7 +286,7 @@ fun RemoteControlScreen(link: String) {
         }
         item(key = "search") {
             SLabel(tr("Tukar lagu", "Change the song"))
-            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedRectangle(23.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().card(RoundedRectangle(23.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (query.isEmpty()) Text(tr("Cari lagu untuk dimainkan di sana", "Search a song to play there"), style = M.t.body, color = c.text3)
                 BasicTextField(query, { query = it }, singleLine = true, textStyle = M.t.body.copy(color = c.text), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
             }

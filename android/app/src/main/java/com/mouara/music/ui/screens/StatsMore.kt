@@ -1,18 +1,14 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -109,7 +104,7 @@ internal fun askRange(ctx: Context, done: (LongRange) -> Unit) {
 internal fun WeekMap(l: List<PlayEvent>) {
     val c = M.c; val a = remember(l) { Reading.week(l) }; val most = a.maxOf { it.max() }.coerceAtLeast(1); var at by remember(l) { mutableStateOf<Pair<Int, Int>?>(null) }
     val names = if (Lang.ms) listOf("Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd") else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(20.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Peta waktu", "When, by day and hour"), style = M.t.headline, color = c.text, modifier = Modifier.weight(1f)); at?.let { (d, h) -> Text("${names[d]} %02d:00 · ${formatMinutes(a[d][h] * 60_000)}".format(h), style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text2) } }
         Row(Modifier.padding(top = 12.dp)) {
             Column(Modifier.width(34.dp).height(140.dp), verticalArrangement = Arrangement.SpaceAround) { names.forEach { Text(it, style = M.t.caption2, color = c.text3) } }
@@ -144,7 +139,7 @@ fun StatsCompareScreen() {
     val lib by Library.data.collectAsState(); var days by remember { mutableIntStateOf(7) }; val (now, before) = remember(lib.history, days) { Reading.compare(lib, days) }; val c = M.c
     LargeTitleScreen(tr("Banding tempoh", "Compare periods"), actions = {}) {
         item(key = "d") { Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(7, 14, 30, 90).forEach { d -> SoftChip("$d " + tr("hari", "days"), days == d) { days = d; Haptic.tick() } } } }
-        item(key = "t") { Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).padding(16.dp)) {
+        item(key = "t") { Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(20.dp)).padding(16.dp)) {
             @Composable fun line(k: String, a: String, b: String, up: Int, head: Boolean = false) = Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(k, style = M.t.subhead, color = c.text2, modifier = Modifier.weight(1.1f)); Text(b, style = M.t.subhead, color = c.text2, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(a + if (head) "" else when { up > 0 -> "  ↑"; up < 0 -> "  ↓"; else -> "" }, style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = if (up > 0 && !head) c.accent else c.text, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.1f))

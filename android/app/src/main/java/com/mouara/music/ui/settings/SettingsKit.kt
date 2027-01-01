@@ -1,6 +1,6 @@
 package com.mouara.music.ui.settings
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Pref
@@ -33,14 +33,13 @@ import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.glass.LocalBackdrop
 import com.mouara.music.ui.glass.kit.LiquidSlider
-import com.mouara.music.ui.glass.kit.LiquidToggle
 import com.mouara.music.ui.theme.M
 
 /** A white rounded card holding rows, like the iOS-styled reference. */
 @Composable
 fun SGroup(content: @Composable () -> Unit) {
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)),
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(28.dp)),
     ) { content() }
 }
 
@@ -71,8 +70,8 @@ fun SRow(
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = if (danger) c.danger else c.text)
-                if (subtitle != null) Text(subtitle, style = M.t.subhead, color = c.text2)
+                Text(title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp), color = if (danger) c.danger else c.text)
+                if (subtitle != null) Text(subtitle, style = M.t.footnote, color = c.text2)
             }
             if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
             else if (chevron && onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.size(20.dp))
@@ -86,11 +85,7 @@ fun SToggle(icon: Int?, title: String, pref: Pref<Boolean>, subtitle: String? = 
     com.mouara.music.core.Changes.names[pref.key] = title
     val v by pref.flow.collectAsState()
     SRow(icon, title, subtitle, chevron = false, divider = divider, trailing = {
-        LiquidToggle(
-            selected = { v }, onSelect = { if (it != pref.value) com.mouara.music.core.Haptic.tick(); pref.value = it; onChange(it) }, backdrop = LocalBackdrop.current,
-            accent = if (M.c.dark) androidx.compose.ui.graphics.Color(0xFF30D158) else androidx.compose.ui.graphics.Color(0xFF1C1C1E),
-            light = !M.c.dark,
-        )
+        com.mouara.music.ui.screens.PlainToggle(v)
     }, onClick = { com.mouara.music.core.Haptic.tick(); pref.value = !v; onChange(!v) })
 }
 
@@ -107,8 +102,8 @@ fun SSlider(
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = M.t.headline.copy(fontWeight = FontWeight.Medium), color = M.c.text)
-                Text(label(cur), style = M.t.subhead, color = M.c.text2)
+                Text(title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp), color = M.c.text)
+                Text(label(cur), style = M.t.footnote, color = M.c.text2)
                 LiquidSlider(
                     value = { cur }, onValueChange = { cur = it; onChange(it) }, valueRange = range, visibilityThreshold = 0.001f,
                     backdrop = LocalBackdrop.current, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

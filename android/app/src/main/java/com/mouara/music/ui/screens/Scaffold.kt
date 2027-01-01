@@ -68,6 +68,9 @@ import com.mouara.music.ui.glass.glassLevel
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.shell.LocalChromePadding
+import com.mouara.music.ui.shell.LocalDesk
+import com.mouara.music.ui.shell.TopHeight
+import com.mouara.music.ui.theme.poster
 import com.mouara.music.ui.theme.M
 
 /**
@@ -95,34 +98,41 @@ fun LargeTitleScreen(
     val before = remember { reselect }
     LaunchedEffect(reselect) { if (reselect != before) state.animateScrollToItem(0) }
     val pull = if (onRefresh != null && Fx.pull.now()) rememberPull(onRefresh) else null
-    val depth = Fx.on(Fx.titleDepth)
+    val depth = Fx.on(Fx.titleDepth); val desk = LocalDesk.current
     Box(Modifier.fillMaxSize()) {
         if (pull != null) PullDrop(pull, c.accent, Modifier.align(Alignment.TopCenter).padding(top = top))
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize().then(if (pull != null) Modifier.nestedScroll(pull.connection).graphicsLayer { translationY = pull.y } else Modifier).layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + if (showBack) 52.dp else 8.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(end = if (desk) 12.dp else 0.dp, top = if (desk) TopHeight + 4.dp else top + if (showBack) 52.dp else 8.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
             item(key = "large-title") {
                 if (header != null) header()
                 else Row(
-                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = if (desk) 2.dp else 8.dp, bottom = if (desk) 14.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, style = M.t.largeTitle.copy(brush = titleLight()), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (!depth) Modifier else Modifier.graphicsLayer {
+                    Text(title, style = poster(if (desk) (if (title.length > 24) 38f else 50f) else if (title.length > 20) 28f else if (title.length > 13) 34f else 42f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (!depth) Modifier else Modifier.graphicsLayer {
                         // Goes up more slowly than the page and gets smaller on its way.
                         val y = if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else size.height * 2f; val p = (y / (size.height * 1.7f)).coerceIn(0f, 1f)
                         translationY = y * 0.38f; scaleX = 1f - 0.22f * p; scaleY = scaleX; alpha = 1f - p; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                     }))
                     // With a back button the bar above carries them all the time.
-                    if (!showBack) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+                    if (desk || !showBack) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
                 }
             }
             content()
         }
-        TopBlurBar(backdrop, { fade.value }, title, showBack, actions = actions)
+        if (desk) TopShade { fade.value } else TopBlurBar(backdrop, { fade.value }, title, showBack, actions = actions)
         ToTop(state, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromePadding.current + 6.dp).restOnChrome())
     }
+}
+
+/** Under the strip at the top a page that scrolls fades into the dark. */
+@Composable
+fun TopShade(fade: () -> Float) {
+    val base = Color(0xFF07090C)
+    Box(Modifier.fillMaxWidth().height(TopHeight + 22.dp).graphicsLayer { alpha = fade() }.background(Brush.verticalGradient(0f to base.copy(alpha = 0.94f), 0.62f to base.copy(alpha = 0.80f), 1f to Color.Transparent)))
 }
 
 @Composable
@@ -161,16 +171,10 @@ fun TopBlurBar(backdrop: com.kyant.backdrop.backdrops.LayerBackdrop, fade: () ->
     }
 }
 
-/** White that takes on the light of the cover towards the end of the word. */
-@Composable
-internal fun titleLight(): Brush {
-    val l = com.mouara.music.ui.glass.LocalLight.current
-    return remember(l) { Brush.linearGradient(0f to Color.White, 0.45f to Color.White, 1f to androidx.compose.ui.graphics.lerp(l.b, l.a, 0.35f), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(620f, 90f)) }
-}
-
 /** Avatar in the top-right: opens Settings, like Apple Music's account button. */
 @Composable
 fun ProfileButton() {
+    if (LocalDesk.current) return // there the strip at the top has it on every page
     val c = M.c
     val avatar by Prefs.ytAvatar.flow.collectAsState()
     val name by Prefs.ytName.flow.collectAsState()
@@ -190,7 +194,7 @@ fun BackButton() = GlassIconButton(R.drawable.ic_chevron_left, { Nav.pop() }, si
 /** Simple padded column used by settings-like pages inside LazyColumn items. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(com.kyant.shapes.RoundedRectangle(28.dp))) { content() }
+    Column(modifier.padding(horizontal = 16.dp).fillMaxWidth().card(com.kyant.shapes.RoundedRectangle(28.dp))) { content() }
 }
 
 @Composable

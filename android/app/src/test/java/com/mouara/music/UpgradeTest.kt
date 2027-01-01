@@ -34,17 +34,27 @@ class UpgradeTest {
     @Test fun fromThreeOne() {
         from("look_version" to 4, "accent" to "pearl", "app_icon" to "Drop", "player_style" to "card", "theme" to "dark", "language" to "ms")
         assertEquals("artwork", Prefs.accent.value); assertEquals("Default", Prefs.appIcon.value)
-        assertEquals("5.0 starts with the disc", "disc", Prefs.playerStyle.value)
+        assertEquals("6.0 starts with the poster", "poster", Prefs.playerStyle.value)
         assertEquals("dark", Prefs.theme.value); assertEquals("ms", Prefs.language.value)
         assertEquals(R.drawable.icon5_default_fg, IconSwitcher.current().fg); assertEquals(R.drawable.icon5_default_bg, IconSwitcher.current().bg)
     }
 
     @Test fun fromThreeOhAndFromTheOriginal() {
-        from("look_version" to 3, "player_style" to "card"); assertEquals("disc", Prefs.playerStyle.value)
+        from("look_version" to 3, "player_style" to "card"); assertEquals("poster", Prefs.playerStyle.value)
         from("player_style" to "card", "accent" to "ocean", "app_icon" to "Ocean")
-        assertEquals("disc", Prefs.playerStyle.value); assertEquals("ocean", Prefs.accent.value); assertEquals("Ocean", Prefs.appIcon.value)
-        // Chosen again in 5.0 it stays, also after the next start.
+        assertEquals("poster", Prefs.playerStyle.value); assertEquals("ocean", Prefs.accent.value); assertEquals("Ocean", Prefs.appIcon.value)
+        // Chosen again in 6.0 it stays, also after the next start.
         Prefs.playerStyle.value = "card"; Prefs.init(ctx); assertEquals("card", Prefs.playerStyle.value)
+    }
+
+    /** 6.0 takes over the look once; what somebody chose on purpose for reading or listening stays. */
+    @Test fun fromFive() {
+        from("look_version" to 6, "player_style" to "disc", "font" to "plus_jakarta_sans", "lyrics_font" to "caveat", "nav_labels" to true, "fx5_scrub" to "wave", "fx3_mini_ring" to true, "accent" to "ocean")
+        assertEquals("poster", Prefs.playerStyle.value); assertEquals("inter", Prefs.font.value); assertEquals("caveat", Prefs.lyricsFont.value); assertEquals("cover", Prefs.backdropKind.value)
+        assertEquals(false, Prefs.navLabels.value); assertEquals("plain", com.mouara.music.core.Fx.scrubStyle.value); assertEquals(false, com.mouara.music.core.Fx.miniRing.value); assertEquals("ocean", Prefs.accent.value)
+        // The choice of afterwards is not taken away again.
+        Prefs.playerStyle.value = "disc"; Prefs.navLabels.value = true; Prefs.font.value = "plus_jakarta_sans"; Prefs.init(ctx)
+        assertEquals("disc", Prefs.playerStyle.value); assertEquals(true, Prefs.navLabels.value); assertEquals("plus_jakarta_sans", Prefs.font.value)
     }
 
     /** Android remembers which entry was switched on, also across an update. Whichever it was must still open Mouara. */

@@ -118,8 +118,8 @@ abstract class LookTest {
         Prefs.theme.value = theme; play()
         rule.setContent { MouaraTheme { MainShell() } }
         ui { Nav.select(Tab.Home) }; snap("$theme-home")
-        rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(4); snap("$theme-home2")
-        rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(7); snap("$theme-home3")
+        rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(1); snap("$theme-home2")
+        rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(2); snap("$theme-home3")
         ui { Chrome.collapsed = true }; snap("$theme-home-small-bar"); ui { Chrome.collapsed = false }
         ui { Nav.select(Tab.Explore) }; snap("$theme-explore")
         ui { Nav.select(Tab.Radio) }; snap("$theme-radio")

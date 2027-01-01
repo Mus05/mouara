@@ -40,6 +40,7 @@ import com.mouara.music.ui.components.SectionHeader
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
+import com.mouara.music.ui.shell.LocalDesk
 import com.mouara.music.ui.theme.M
 import com.mouara.music.yt.Mood
 import com.mouara.music.yt.Page
@@ -66,15 +67,7 @@ fun ExploreScreen() {
 }
 
 @Composable
-private fun ExploreButtons(s: Shelf) {
-    val icons = listOf(R.drawable.ic_sparkles, R.drawable.ic_trending_up, R.drawable.ic_sun_moon)
-    val lights = listOf(Color(0xFFFF7A4D), Color(0xFF6E9BFF), Color(0xFF2FCFA6))
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        s.items.filterIsInstance<Mood>().take(3).forEachIndexed { i, m ->
-            com.mouara.music.ui.components.LightTile(m.title, lights[i % 3], Modifier.weight(1f).height(104.dp), icons[i % 3]) { open(m) }
-        }
-    }
-}
+private fun ExploreButtons(s: Shelf) { val l = s.items.filterIsInstance<Mood>().take(3); val desk = LocalDesk.current; MoodStrips(null, l, l.size.coerceAtLeast(2), if (desk) 140.dp else 116.dp) }
 
 @Composable
 fun ErrorRetry(onRetry: () -> Unit) {
@@ -97,18 +90,14 @@ fun RadioScreen() {
     LargeTitleScreen("Radio", onRefresh = { home.refresh(); moods.refresh() }) {
         item(key = "stations") {
             // Each station shows songs it could start from.
-            val heard = remember(lib.history.size / 5) { (lib.history.map { it.song } + lib.liked).distinctBy { it.id }.take(3).map { it.thumbnail } }
-            val likes = remember(lib.liked.size) { lib.liked.takeLast(3).map { it.thumbnail } }
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { val d = minOf((maxWidth - 14.dp) / 2, 210.dp); Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                StationTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"), heard, Modifier.weight(1f), d) {
-                    val seed = (lib.history.map { it.song } + lib.liked).randomOrNull()
-                    if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore)
-                }
-                StationTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"), likes, Modifier.weight(1f), d) {
-                    val seed = lib.liked.randomOrNull()
-                    if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music"))
-                }
-            } }
+            val all = remember(lib.liked.size) { lib.liked.map { it.thumbnail }.distinct() }; val past = remember(lib.history.size / 5) { lib.history.map { it.song.thumbnail }.distinct() }
+            fun mix() { val seed = (lib.history.map { it.song } + lib.liked).randomOrNull(); if (seed != null) PlayerConn.playRadio(seed, tr("Supermix saya", "My Supermix")) else Nav.select(com.mouara.music.ui.nav.Tab.Explore) }
+            fun liked() { val seed = lib.liked.randomOrNull(); if (seed != null) PlayerConn.play(listOf(seed) + lib.liked.shuffled().filter { it.id != seed.id }.take(30), 0, from = tr("Muzik disukai", "Liked Music")) }
+            val tall = if (LocalDesk.current) 150.dp else 132.dp
+            Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StripTile(tr("Supermix saya", "My Supermix"), tr("Campuran tanpa henti", "An endless mix"), past, Modifier.weight(1f), tall) { mix() }
+                StripTile(tr("Muzik disukai", "Liked Music"), tr("Radio dari lagu kegemaran", "Radio from your likes"), all, Modifier.weight(1f), tall) { liked() }
+            }
         }
         item(key = "own") { Group(Modifier.padding(top = 14.dp)) {
             LibRow(R.drawable.ic_sliders_horizontal, tr("Radio sendiri", "Your own radio")) { Nav.push(Route.RadioMaker()) }

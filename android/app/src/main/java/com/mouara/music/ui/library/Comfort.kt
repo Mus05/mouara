@@ -1,6 +1,6 @@
 package com.mouara.music.ui.library
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.Context
@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -192,7 +191,7 @@ fun KidsHost() {
             LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.weight(1f), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(l, key = { it.id }) { p -> Column(Modifier.pressable({ Haptic.tap(); val s = p.songs.filterNot { it.explicit }; if (s.isNotEmpty()) PlayerConn.play(s, 0, from = p.name, radio = false) })) { ItemArt(p.asPlaylist(), Modifier.fillMaxWidth().aspectRatio(1f), RoundedRectangle(26.dp), 400); Text(p.name, style = M.t.title3, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp)) } }
             }
-            if (song != null) Row(Modifier.padding(16.dp).fillMaxWidth().pane(RoundedRectangle(32.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (song != null) Row(Modifier.padding(16.dp).fillMaxWidth().card(RoundedRectangle(32.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.mouara.music.ui.components.Artwork(song?.thumbnail, Modifier.size(64.dp), RoundedRectangle(18.dp), hdSize = 226); Text(song?.title.orEmpty(), style = M.t.title3, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
                 listOf((if (playing) R.drawable.io_pause else R.drawable.io_play) to { PlayerConn.toggle() }, R.drawable.io_play_forward to { PlayerConn.next() }).forEach { (icon, go) -> Box(Modifier.padding(start = 8.dp).size(68.dp).clip(CircleShape).background(c.accent).pressable({ Haptic.tap(); go() }), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = c.onAccent, modifier = Modifier.size(30.dp)) } }
             }

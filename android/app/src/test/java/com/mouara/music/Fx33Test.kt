@@ -40,7 +40,7 @@ class Fx33Test {
     private val day = 24 * 3600_000L
 
     @Test fun levels() {
-        Fx.apply("original"); assertTrue(Fx.switches.none { it.pref.value }); assertEquals("wave", Fx.scrubStyle.value); assertEquals(22, Fx.bgDim.value)
+        Fx.apply("original"); assertTrue(Fx.switches.none { it.pref.value }); assertEquals("plain", Fx.scrubStyle.value); assertEquals(22, Fx.bgDim.value)
         Fx.apply("max"); assertTrue(Fx.switches.all { it.pref.value })
         Fx.apply("premium"); Fx.switches.forEach { assertEquals(it.title, it.premium, it.pref.value) }
         assertEquals("every switch has its own name in memory", Fx.shared.size, Fx.shared.map { it.key }.distinct().size)

@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,7 +16,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -196,7 +193,7 @@ fun IdentifyScreen() {
         result?.let { r ->
             item(key = "result-${r.title}-${r.artist}") {
                 Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().pane(RoundedRectangle(28.dp)).padding(20.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 18.dp).fillMaxWidth().card(RoundedRectangle(28.dp)).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Artwork(r.art, Modifier.size(200.dp), RoundedRectangle(34.dp), hdSize = 544)

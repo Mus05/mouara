@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -165,7 +164,7 @@ internal fun Chart(title: String, values: List<Long>, names: List<String>, named
     val at = if (chosen >= 0) chosen else peak
     val grow = remember { Animatable(if (Fx.live(Fx.countUp)) 0f else 1f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(800, 80, FastOutSlowInEasing)) }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).padding(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(20.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = M.t.headline, color = c.text, modifier = Modifier.weight(1f))
             if (values[at] > 0) Text("${names[at]} · ${say(values[at])}", style = M.t.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.text2)

@@ -1,6 +1,6 @@
 package com.mouara.music.ui.alarm
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Context
@@ -87,7 +87,7 @@ fun AlarmsScreen() {
         item(key = "new") { Box(Modifier.padding(16.dp)) { AccentButton(tr("Penggera baharu", "New alarm"), R.drawable.ic_plus, { val k = Calendar.getInstance(); ask(ctx, 7, 0) { h, m -> val a = Alarm(Alarms.newId(), h, m); saved(ctx, a); editSheet(ctx, a) }; k.time }, Modifier.fillMaxWidth()) } }
         if (all.isEmpty()) item { EmptyState(R.drawable.ic_clock, tr("Belum ada penggera", "No alarms yet"), tr("Bangun dengan lagu kau. Tanpa internet, lagu dalam telefon dimainkan, atau bunyi penggera telefon.", "Wake up with your songs. Without internet, songs on the phone play, or the phone's own alarm sound.")) }
         items(all, key = { it.id }) { a ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).pressable({ editSheet(ctx, a) }).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).pressable({ editSheet(ctx, a) }).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("%02d:%02d".format(a.hour, a.minute), style = M.t.largeTitle.copy(fontWeight = FontWeight.SemiBold), color = if (a.on) c.text else c.text3)
                     Text(Alarms.days(a) + " · " + sourceName(a.source), style = M.t.subhead, color = c.text2); if (a.on) Text(until(a), style = M.t.footnote, color = c.accent)

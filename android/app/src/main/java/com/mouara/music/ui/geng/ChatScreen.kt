@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,7 +77,6 @@ import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.alive.DropsLoading
 import com.mouara.music.ui.components.Actions
-import com.mouara.music.ui.components.Artwork
 import com.mouara.music.ui.components.EmptyState
 import com.mouara.music.ui.components.ItemArt
 import com.mouara.music.ui.components.Loading
@@ -276,7 +275,7 @@ private fun PictureOf(room: Room, s: Said) {
 @Composable
 private fun VoiceOf(room: Room, s: Said) {
     val c = M.c; val now by VoicePlayer.key.collectAsState(); val part = VoicePlayer.part.collectAsState(); val on = now == s.key
-    Row(Modifier.padding(top = 6.dp).widthIn(max = 280.dp).fillMaxWidth().pane(RoundedRectangle(22.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 6.dp).widthIn(max = 280.dp).fillMaxWidth().card(RoundedRectangle(22.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(c.accent).pressable({ VoicePlayer.toggle(s.key, { room.media(s.key) }) { Overlay.toast(tr("Nota suara ini dah dipadam", "This voice note has been cleared")) } }), contentAlignment = Alignment.Center) {
             Icon(painterResource(if (on) R.drawable.io_pause else R.drawable.io_play), if (on) tr("Jeda", "Pause") else tr("Main", "Play"), tint = c.onAccent, modifier = Modifier.size(17.dp))
         }
@@ -298,7 +297,7 @@ internal fun CardOf(card: Card, modifier: Modifier = Modifier) {
         else -> Unit
     } }
     val current by NowPlaying.song.collectAsState(); val here = i is Song && current?.id == i.id
-    Row(modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).pressable({ open() }, { if (i is Song) Actions.songMenu(i) }).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth().card(RoundedRectangle(20.dp)).pressable({ open() }, { if (i is Song) Actions.songMenu(i) }).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
         ItemArt(if (i is Playlist) i.copy(local = false) else i, Modifier.size(56.dp), if (i is Artist) CircleShape else RoundedRectangle(13.dp), 226); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(i.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = if (here) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

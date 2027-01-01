@@ -75,8 +75,9 @@ import kotlin.random.Random
 
 /** Drawn over the plain time line of 3.2: glow at its end, the repeated part, marked moments, the time under the finger. */
 @Composable
-internal fun BoxScope.ScrubExtras(frac: Float, dragging: Boolean, dur: Long, fg: Color, thick: Dp) {
-    val glow = Fx.timeGlow.now() && Fx.scrubStyle.now() != "wave"; val bubble = Fx.timeBubble.now()
+internal fun BoxScope.ScrubExtras(frac: Float, dragging: Boolean, dur: Long, fg: Color, thick: Dp, quiet: Boolean = false) {
+    // On the plain line of the poster the end glows only under the finger.
+    val glow = Fx.timeGlow.now() && Fx.scrubStyle.now() != "wave" && (!quiet || dragging); val bubble = Fx.timeBubble.now()
     val a by Loop.a.collectAsState(); val b by Loop.b.collectAsState()
     val song by NowPlaying.song.collectAsState(); val lib by Library.data.collectAsState()
     val marks = song?.let { lib.marks[it.id] }.orEmpty()

@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -236,12 +234,11 @@ fun newsSheet() = Overlay.sheet { dismiss ->
     val inside = com.mouara.music.account.Account.state.value != com.mouara.music.account.Account.State.SignedOut
     SheetTitle(tr("Apa yang baharu dalam ${BuildConfig.VERSION_NAME}", "What's new in ${BuildConfig.VERSION_NAME}"), tr("Rupa baharu. Semua ciri lama masih ada.", "A new look. Everything from before is still here."))
     listOf(
-        Triple(R.drawable.ic_droplet, tr("Kaca cecair", "Liquid glass"), tr("Gelap sepenuhnya, dengan cahaya daripada cover lagu di belakang kaca", "Dark throughout, with the light of the cover behind the glass")),
-        Triple(R.drawable.ic_disc_3, tr("Cakera pemain", "The player's disc"), tr("Seret cakera ke tepi untuk tukar lagu, tarik ke bawah untuk tutup", "Turn the disc sideways to change songs, pull it down to close")),
-        Triple(R.drawable.ic_app_window, tr("Ikon baharu", "New icons"), tr("Titisan kaca dengan bar bunyi, enam warna. Pilih di Tetapan > Rupa", "A drop of glass with bars of sound, in six colours. Settings > Appearance")),
-        Triple(R.drawable.ic_search, tr("Carian yang mengembang", "Search that grows"), tr("Butang cari dalam bar bawah menjadi kotak carian", "The search button in the bar turns into the search field")),
-        Triple(R.drawable.ic_mic_vocal, tr("Halaman artis", "Artist pages"), tr("Sentuh gambar untuk besarkan, skrol untuk lihat ia cair", "Tap the picture to open it, scroll and watch it melt")),
-        Triple(R.drawable.ic_sliders_horizontal, tr("Ikut mata kau", "To your eyes"), tr("Tetapan > Rupa: kaca jernih atau berkabus, dan kekuatan cahaya", "Settings > Appearance: clear or frosted glass, and how bright the light is")),
+        Triple(R.drawable.ic_image, tr("Cover memenuhi skrin", "The cover fills the screen"), tr("Gambar lagu di belakang semua halaman, sama macam Mouara PC", "The picture of the song behind every page, as in Mouara for PC")),
+        Triple(R.drawable.ic_house, tr("Halaman Utama baharu", "A new Home"), tr("Seret rak untuk buka rekod satu demi satu. Sentuh nama rak untuk tukar.", "Pull the shelf to open one record after another. Tap a shelf's name to change it.")),
+        Triple(R.drawable.ic_maximize_2, tr("Pemain seperti poster", "A player like a poster"), tr("Tajuk besar atau lirik di atas cover. Cakera kaca masih ada di Tetapan > Rupa.", "A large title or the lyrics over the cover. The glass disc is still in Settings > Appearance.")),
+        Triple(R.drawable.ic_smartphone, tr("Telefon melintang", "Lying on its side"), tr("Pusingkan telefon: menu di kiri dan semuanya macam di PC. Tarik menu ke kanan untuk lihat namanya.", "Turn the phone: the menu at the left and everything as on the PC. Pull the menu to the right to read its names.")),
+        Triple(R.drawable.ic_library, tr("Pustaka dan Tetapan", "Library and Settings"), tr("Lebih kemas, dengan album dan playlist sebagai cover besar", "Tidier, with albums and playlists as large covers")),
     ).forEach { (icon, a, b) -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(M.c.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = M.c.accent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(a, style = M.t.headline, color = M.c.text); Text(b, style = M.t.subhead, color = M.c.text2) }

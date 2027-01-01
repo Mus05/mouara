@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.drawBehind
 import com.mouara.music.ui.components.rowMotion
@@ -58,53 +57,11 @@ import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
-import com.mouara.music.yt.Shelf
-import com.mouara.music.yt.ShelfStyle
 import com.mouara.music.yt.YtItem
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-@Composable
-fun LibraryScreen() {
-    val c = M.c
-    val lib by Library.data.collectAsState()
-    val name by Prefs.ytName.flow.collectAsState()
-    LargeTitleScreen(tr("Pustaka", "Library"), actions = {
-        GlassIconButton(R.drawable.ic_clock, { Nav.push(Route.LibraryList("history")) }, size = 36.dp, iconSize = 18.dp, contentDescription = tr("Sejarah", "History"))
-        ProfileButton()
-    }) {
-        item(key = "stats") { ListeningCard(name) }
-        if (lib.pins.isNotEmpty()) item(key = "pins") {
-            val all = remember(lib) { (lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists + lib.albums + lib.artists).associateBy { it.key } }
-            val pinned = lib.pins.mapNotNull { all[it] }
-            if (pinned.isNotEmpty()) Carousel(Shelf(tr("Disemat", "Pinned"), pinned))
-        }
-        item(key = "rows") {
-            Spacer(Modifier.height(10.dp))
-            Group {
-                LibRow(R.drawable.ic_list_music, tr("Playlist", "Playlists"), "${lib.playlists.size + lib.savedPlaylists.size}") { Nav.push(Route.LibraryList("playlists")) }
-                LibRow(R.drawable.ic_mic_vocal, tr("Artis", "Artists"), "${lib.artists.size}") { Nav.push(Route.LibraryList("artists")) }
-                LibRow(R.drawable.ic_disc_album, tr("Album", "Albums"), "${lib.albums.size}") { Nav.push(Route.LibraryList("albums")) }
-                if (lib.artists.isNotEmpty()) LibRow(R.drawable.ic_sparkles, tr("Keluaran baharu", "New releases")) { Nav.push(Route.Releases) }
-                if (lib.notes.isNotEmpty()) LibRow(R.drawable.ic_tag, tr("Tag dan bintang", "Tags and stars"), "${lib.notes.size}") { Nav.push(Route.Tags) }
-                LibRow(R.drawable.ic_heart, tr("Lagu disukai", "Liked songs"), "${lib.liked.size}") { Nav.push(Route.LibraryList("liked")) }
-                LibRow(R.drawable.ic_download, tr("Dimuat turun", "Downloads"), "${lib.downloads.size}") { Nav.push(Route.LibraryList("downloads")) }
-                LibRow(R.drawable.ic_folder, tr("Muzik tempatan", "Local music"), "${lib.local.size}") { Nav.push(Route.LibraryList("local")) }
-                if (lib.lines.isNotEmpty()) LibRow(R.drawable.ic_message_square_quote, tr("Baris disimpan", "Kept lines"), "${lib.lines.size}") { Nav.push(Route.KeptLines) }
-                val bin = remember(lib.trash) { Library.bin().size }
-                LibRow(R.drawable.ic_audio_lines, tr("Lagu dikenal pasti", "Recognised songs"), "${lib.identified.size}", last = lib.later.isEmpty() && bin == 0) { Nav.push(Route.LibraryList("identified")) }
-                if (lib.later.isNotEmpty()) LibRow(R.drawable.ic_list_clock, tr("Dengar kemudian", "Listen later"), "${lib.later.size}", last = bin == 0) { Nav.push(Route.LibraryList("later")) }
-                if (bin > 0) LibRow(R.drawable.ic_trash, tr("Tong sampah", "Bin"), "$bin", last = true) { Nav.push(Route.Bin) }
-            }
-        }
-        val recent: List<YtItem> = ((lib.playlists.map { it.asPlaylist() } + lib.savedPlaylists).filter { it.key !in lib.archived } + lib.albums + lib.artists).take(12)
-        if (recent.isNotEmpty()) item(key = "recent") { Carousel(Shelf(tr("Baru ditambah", "Recently added"), recent)) }
-        val history = Library.recentSongs(20)
-        if (history.isNotEmpty()) shelf(Shelf(tr("Baru dimainkan", "Recently played"), history, style = ShelfStyle.List), "libh")
-    }
-}
 
 /** "Your listening experience" card from the reference video. */
 @Composable
@@ -115,7 +72,7 @@ fun ListeningCard(name: String) {
     val tilts = Fx.on(Fx.tiltCard); val tilt = if (tilts) com.mouara.music.ui.player.rememberTilt() else null
     val since = remember(Prefs.installedAt.value) { SimpleDateFormat("MM/yy", Locale.US).format(Date(Prefs.installedAt.value)) }
     Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(158.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).pane(RoundedRectangle(34.dp), strength = 1.25f)
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(158.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).card(RoundedRectangle(34.dp))
             .then(if (tilt == null) Modifier else Modifier.drawBehind {
                 // Light that slides over the card as the phone is turned, like a bank card.
                 val t = tilt.value; val x = size.width * (0.5f + t.x * 0.8f)
@@ -322,7 +279,7 @@ private fun DownloadsHead(songs: List<com.mouara.music.yt.Song>) {
                 Overlay.confirm(tr("Padam semua muat turun?", "Delete all downloads?"), tr("${songs.size} lagu akan dibuang dari telefon. Lagu kekal dalam pustaka.", "${songs.size} songs are removed from the phone. They stay in your library."), tr("Padam", "Delete")) { com.mouara.music.playback.Downloads.remove(songs) }
             }))
         }
-        if (running.isNotEmpty()) Row(Modifier.padding(top = 10.dp).fillMaxWidth().pane(RoundedRectangle(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (running.isNotEmpty()) Row(Modifier.padding(top = 10.dp).fillMaxWidth().card(RoundedRectangle(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Memuat turun ${running.size} lagu", "Downloading ${running.size} songs"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = M.c.text)
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(5.dp).clip(com.kyant.shapes.Capsule()).background(M.c.chip)) { Box(Modifier.fillMaxWidth(running.values.average().toFloat().coerceIn(0.02f, 1f)).height(5.dp).clip(com.kyant.shapes.Capsule()).background(M.c.accent)) }
@@ -342,7 +299,7 @@ fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit) {
 
 @Composable
 fun StatBox(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.pane(RoundedRectangle(18.dp)).padding(14.dp)) {
+    Column(modifier.card(RoundedRectangle(18.dp)).padding(14.dp)) {
         Text(value, style = M.t.title3.copy(fontWeight = FontWeight.SemiBold), color = M.c.text, maxLines = 1)
         Text(label, style = M.t.footnote, color = M.c.text2, maxLines = 2)
     }

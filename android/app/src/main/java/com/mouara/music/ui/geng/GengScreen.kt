@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,7 +48,6 @@ import com.mouara.music.geng.Member
 import com.mouara.music.geng.Person
 import com.mouara.music.geng.Pictures
 import com.mouara.music.geng.Place
-import com.mouara.music.ui.alive.Spinner
 import com.mouara.music.ui.alive.reveal
 import com.mouara.music.ui.components.AccentButton
 import com.mouara.music.ui.components.Actions
@@ -105,7 +104,7 @@ fun GengScreen() {
 @Composable
 internal fun Field(text: String, hint: String, modifier: Modifier = Modifier, lines: Int = 1, big: Boolean = false, onChange: (String) -> Unit) {
     val c = M.c; val style = if (big) M.t.title3 else M.t.body
-    Box(modifier.fillMaxWidth().pane(RoundedRectangle(23.dp)).padding(horizontal = 16.dp, vertical = 13.dp)) {
+    Box(modifier.fillMaxWidth().card(RoundedRectangle(23.dp)).padding(horizontal = 16.dp, vertical = 13.dp)) {
         if (text.isEmpty()) Text(hint, style = style, color = c.text3)
         BasicTextField(text, onChange, singleLine = lines == 1, maxLines = lines, textStyle = style.copy(color = c.text), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
     }
@@ -147,7 +146,7 @@ private fun WhoAreYou() {
     val c = M.c; var name by remember { mutableStateOf(com.mouara.music.core.Prefs.ytName.value.take(24)) }; var tone by remember { mutableIntStateOf((0..6).random()) }
     LargeTitleScreen("Geng", showBack = false) {
         item(key = "form") {
-            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedRectangle(26.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().card(RoundedRectangle(26.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Avatar(Person(name.ifBlank { "?" }, tone = tone), 92.dp)
                 Text(tr("Kawan panggil kau apa?", "What do your friends call you?"), style = M.t.headline, color = c.text)
                 Field(name, tr("Nama kau", "Your name"), big = true) { name = it.take(24) }
@@ -208,7 +207,7 @@ private fun GangHome(client: GengClient, g: String, gang: Gang) {
 
         item(key = "now-title") { SectionHeader(tr("Tengah dengar", "Listening now")) }
         if (hosts.isEmpty()) item(key = "now-none") {
-            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Sign(R.drawable.ic_headphones, c.accent, 46.dp); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(if (others.isEmpty()) tr("Jemput kawan dahulu", "Invite a friend first") else tr("Sunyi sekarang", "Quiet right now"), style = M.t.headline, color = c.text)
@@ -286,7 +285,7 @@ private fun TitleWithButton(title: String, icon: Int?, label: String, onClick: (
 @Composable
 private fun AskRow(p: Person, yes: () -> Unit, no: () -> Unit) {
     val c = M.c
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(22.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(22.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(p, 42.dp); Spacer(Modifier.width(12.dp))
         Text(tr("${p.name} nak join lagu kau", "${p.name} wants to listen along"), style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         GlassIconButton(R.drawable.ic_x, no, size = 40.dp, iconSize = 18.dp, contentDescription = tr("Tolak", "Decline")); Spacer(Modifier.width(8.dp))

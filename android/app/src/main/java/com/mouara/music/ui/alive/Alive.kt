@@ -1,7 +1,5 @@
 package com.mouara.music.ui.alive
 
-import com.mouara.music.ui.components.onFinger
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,8 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,31 +36,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.R
 import com.mouara.music.core.Fx
-import com.mouara.music.core.Prefs
 import com.mouara.music.core.tr
-import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.SectionHeader
-import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.theme.M
 import com.mouara.music.yt.SearchFilter
 import com.mouara.music.yt.Song
@@ -76,7 +61,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 /*
@@ -111,152 +95,13 @@ fun dayPart(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): DayPa
 
 // ---------------------------------------------------------------------------------------------- living header
 
-/**
- * Soft aurora behind the top of Home: three colour blobs drifting slowly (tinted by what is playing, or by the
- * accent), light bubbles rising through it like air in water, all fading into the page. [fade] goes 0..1 as the
- * page scrolls so it melts away under the content.
- */
-@Composable
-fun LivingHeader(fade: () -> Float, height: Dp = 360.dp) {
-    val c = M.c
-    val sky by Fx.homeSky.flow.collectAsState()
-    if (sky == "off") return
-    val byHour = Fx.on(Fx.skyTime)
-    val part = remember { dayPart() }
-    val song by NowPlaying.song.collectAsState()
-    val palette by NowPlaying.palette.collectAsState()
-    val hsv = remember(c.accent) { FloatArray(3).also { android.graphics.Color.colorToHSV(c.accent.toArgb(), it) } }
-    fun shifted(deg: Float) = Color(android.graphics.Color.HSVToColor(floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1].coerceAtLeast(0.45f), hsv[2].coerceAtLeast(0.7f))))
-    val own = if (song != null && palette.size >= 3) palette.take(3).map { Color(it) } else listOf(c.accent, shifted(42f), shifted(-58f))
-    // A breath of the hour: gold in the morning, warm at sunset, deep blue at night.
-    val hour = when (part) { DayPart.Morning -> Color(0xFFFFC46B); DayPart.Noon -> Color(0xFF6BC5FF); DayPart.Evening -> Color(0xFFFF7E5F); DayPart.Night -> Color(0xFF4A5BD6) }
-    val base = if (byHour) listOf(own[0], lerp(own[1], hour, 0.55f), lerp(own[2], hour, 0.35f)) else own
-    val c1 by animateColorAsState(base[0], tween(1200), label = "a1")
-    val c2 by animateColorAsState(base[1], tween(1200), label = "a2")
-    val c3 by animateColorAsState(base[2], tween(1200), label = "a3")
-    val phase by loop(0f, 1f, 26_000, rest = 0.2f)
-    val strength = if (c.dark) 0.5f else 0.32f
-    val bg = c.bg
-    val bubbles = remember {
-        val r = kotlin.random.Random(5)
-        List(16) { floatArrayOf(r.nextFloat(), r.nextFloat(), 1.5f + r.nextFloat() * 4f, 0.5f + r.nextFloat() * 0.9f) } // x, offset, radius dp, speed
-    }
-    val melted = androidx.compose.runtime.rememberUpdatedState(fade)
-    val gone by remember { androidx.compose.runtime.derivedStateOf { melted.value() >= 1f } }
-    // Clipped: in landscape the colour circles are taller than the header.
-    Canvas(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = 1f - fade(); clip = true }) {
-        if (gone) return@Canvas // scrolled away: no colours to mix, and the clock is not even read
-        val p = if (motionOn) phase else 0.2f
-        val w = size.width; val h = size.height
-        val a = 2f * PI.toFloat() * p
-        fun blob(col: Color, cx: Float, cy: Float, r: Float) =
-            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = strength), col.copy(alpha = 0f)), Offset(cx, cy), r), r, Offset(cx, cy))
-        if (sky == "both" || sky == "aurora") {
-        blob(c1, w * (0.22f + 0.12f * sin(a)), h * (0.22f + 0.08f * cos(a * 2f)), w * 0.62f)
-        blob(c2, w * (0.82f + 0.10f * cos(a + 1.3f)), h * (0.18f + 0.10f * sin(a + 0.7f)), w * 0.55f)
-        blob(c3, w * (0.55f + 0.16f * sin(a * 1f + 2.4f)), h * (0.46f + 0.07f * cos(a + 2f)), w * 0.5f)
-        }
-        if (sky == "stars") bubbles.forEachIndexed { i, b ->
-            // Two stars from each: they twinkle where they are.
-            for (k in 0..1) {
-                val x = w * ((b[0] + k * 0.47f) % 1f); val y = h * 0.8f * ((b[1] + k * 0.31f) % 1f)
-                val tw = 0.35f + 0.65f * (0.5f + 0.5f * sin(a * (3 + i % 4) + i * 1.7f + k))
-                val r = (0.7f + 0.35f * b[2] * 0.6f).dp.toPx(); val star = if (c.dark) Color.White else c1
-                drawCircle(Brush.radialGradient(listOf(star.copy(alpha = 0.5f * tw), star.copy(alpha = 0f)), Offset(x, y), r * 5f), r * 5f, Offset(x, y))
-                drawCircle(star.copy(alpha = 0.9f * tw), r, Offset(x, y))
-            }
-        }
-        // Bubbles rising.
-        if (sky == "both" || sky == "bubbles") bubbles.forEach { b ->
-            val prog = ((p * 6f * b[3] + b[1]) % 1f)
-            val y = h * (1.05f - prog * 1.1f)
-            val x = w * b[0] + sin((prog * 6f + b[1] * 10f)) * 10.dp.toPx()
-            val r = b[2].dp.toPx()
-            val alpha = (sin(prog * PI.toFloat()) * (if (c.dark) 0.28f else 0.4f))
-            drawCircle(Color.White.copy(alpha = alpha * 0.35f), r, Offset(x, y))
-            drawCircle(Color.White.copy(alpha = alpha), r, Offset(x, y), style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = alpha), r * 0.28f, Offset(x - r * 0.35f, y - r * 0.35f))
-        }
-        // Melt into the page.
-        drawRect(Brush.verticalGradient(0.45f to bg.copy(alpha = 0f), 1f to bg))
-    }
-}
-
 // ---------------------------------------------------------------------------------------------- greeting
 
-private fun greetingFor(part: DayPart) = when (part) {
+internal fun greetingFor(part: DayPart) = when (part) {
     DayPart.Morning -> tr("Selamat pagi", "Good morning")
     DayPart.Noon -> tr("Selamat tengah hari", "Good afternoon")
     DayPart.Evening -> tr("Selamat petang", "Good evening")
     DayPart.Night -> tr("Selamat malam", "Good night")
-}
-
-private fun lineFor(part: DayPart, seed: Int): String {
-    val lines = when (part) {
-        DayPart.Morning -> listOf(
-            tr("Mulakan hari dengan lagu yang buat kau senyum.", "Start the day with a song that makes you smile."),
-            tr("Kopi dah siap? Muzik pun dah sedia.", "Coffee ready? So is the music."),
-        )
-        DayPart.Noon -> listOf(
-            tr("Rehat sekejap, biar muzik yang bekerja.", "Take a break, let the music do the work."),
-            tr("Tengah hari yang panjang perlukan rentak yang baik.", "A long afternoon needs a good beat."),
-        )
-        DayPart.Evening -> listOf(
-            tr("Senja dah tiba. Masa untuk sesuatu yang santai.", "The sun is setting. Time for something easy."),
-            tr("Perjalanan pulang lebih indah dengan lagu kegemaran.", "The ride home is better with a favourite song."),
-        )
-        DayPart.Night -> listOf(
-            tr("Malam yang sesuai untuk lagu jiwang.", "A good night for heartfelt songs."),
-            tr("Perlahankan rentak, biar malam berbisik.", "Slow it down and let the night whisper."),
-        )
-    }
-    return lines[seed % lines.size]
-}
-
-/** Greeting with a gently moving sun / moon, and one line that suits the hour. */
-@Composable
-fun GreetingBlock(name: String) {
-    val c = M.c
-    val part = remember { dayPart() }
-    val seed = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    val icon = when (part) {
-        DayPart.Morning -> R.drawable.ic_sunrise
-        DayPart.Noon -> R.drawable.ic_sun
-        DayPart.Evening -> R.drawable.ic_sunset
-        DayPart.Night -> R.drawable.ic_moon_star
-    }
-    val bob by loop(-1f, 1f, 2600, rest = 0f, reverse = true)
-    val spin by loop(0f, 360f, 24_000, rest = 0f)
-    val enter = remember { Animatable(if (motionOn) 0f else 1f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 160f)) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-            .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18.dp.toPx() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.14f)).border(0.8.dp, c.accent.copy(alpha = 0.25f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(icon), null, tint = c.accent,
-                modifier = Modifier.size(22.dp).graphicsLayer {
-                    if (motionOn) {
-                        translationY = bob * 2.dp.toPx()
-                        rotationZ = if (part == DayPart.Noon) spin else bob * 6f
-                    }
-                },
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                greetingFor(part) + if (name.isNotBlank()) ", ${name.substringBefore(' ')}" else "",
-                style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(lineFor(part, seed), style = M.t.footnote, color = c.text2, maxLines = 2)
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------- vibes

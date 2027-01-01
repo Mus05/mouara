@@ -1,6 +1,6 @@
 package com.mouara.music.ui.player
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +42,6 @@ import com.mouara.music.App
 import com.mouara.music.R
 import com.mouara.music.core.Haptic
 import com.mouara.music.core.Lang
-import com.mouara.music.core.Opt
 import com.mouara.music.core.formatTime
 import com.mouara.music.core.now
 import com.mouara.music.core.tr
@@ -206,7 +205,7 @@ fun LyricsEditScreen(s: Song) {
     LargeTitleScreen(tr("Sunting lirik", "Edit the lyrics"), actions = {}) {
         item(key = "e") { Column(Modifier.padding(horizontal = 16.dp)) {
             Text(s.title + if (start?.synced == true) tr(". Baris yang tak diubah kekal masanya.", ". Lines you leave alone keep their times.") else "", style = M.t.subhead, color = c.text2)
-            Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 260.dp).pane(RoundedRectangle(18.dp)).padding(16.dp)) {
+            Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 260.dp).card(RoundedRectangle(18.dp)).padding(16.dp)) {
                 if (text.isEmpty()) Text(tr("Tulis atau tampal lirik di sini, satu baris setiap baris lagu.", "Write or paste the lyrics here, one line for each line of the song."), style = M.t.body, color = c.text3)
                 BasicTextField(text, { text = it }, textStyle = M.t.body.copy(color = c.text, lineHeight = M.t.body.fontSize * 1.6f), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
             }
@@ -259,7 +258,7 @@ fun KeptLinesScreen() {
     LargeTitleScreen(tr("Baris disimpan", "Kept lines"), actions = {}) {
         if (lib.lines.isEmpty()) item { EmptyState(R.drawable.ic_message_square_quote, tr("Belum ada baris", "No lines yet"), tr("Tahan mana-mana baris lirik, kemudian pilih \"Simpan baris ini\".", "Hold any line of the lyrics, then choose \"Keep this line\".")) }
         items(lib.lines.size, key = { lib.lines[it].key }) { i -> val k = lib.lines[i]
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(20.dp)).pressable({ playFrom(k.song, (k.ms - 400).coerceAtLeast(0)) }, { keptMenu(k) }).padding(16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(20.dp)).pressable({ playFrom(k.song, (k.ms - 400).coerceAtLeast(0)) }, { keptMenu(k) }).padding(16.dp)) {
                 Text("\u201C${k.text}\u201D", style = M.t.title3, color = c.text)
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Artwork(k.song.thumbnail, Modifier.size(34.dp), RoundedRectangle(6.dp), hdSize = 120); Spacer(Modifier.size(10.dp))

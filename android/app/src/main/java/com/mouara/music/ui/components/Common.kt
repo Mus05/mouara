@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -189,8 +187,8 @@ fun SongRow(
         }
         if (showArt) {
             Box {
-                Artwork(song.thumbnail, Modifier.size(50.dp), CircleShape, hdSize = 226)
-                if (isCurrent) Box(Modifier.size(50.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                Artwork(song.thumbnail, Modifier.size(50.dp), RoundedRectangle(13.dp), hdSize = 226)
+                if (isCurrent) Box(Modifier.size(50.dp).clip(RoundedRectangle(13.dp)).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                     NowBars(Color.White, Modifier.size(18.dp, 16.dp))
                 }
             }
@@ -228,7 +226,7 @@ fun ExplicitBadge() {
     ) { Text("E", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = M.c.bg) }
 }
 
-private val CardShape = RoundedRectangle(26.dp)
+private val CardShape = RoundedRectangle(22.dp)
 
 /** Square / round card used in carousels and grids. */
 @Composable
@@ -268,7 +266,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String
             Modifier.fillMaxWidth().then(if (onMore != null) Modifier.pressable(onMore) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = M.t.title2, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(title, style = com.mouara.music.ui.theme.poster(21f, 600), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (onMore != null) Icon(painterResource(R.drawable.ic_chevron_right), null, tint = c.text3, modifier = Modifier.padding(start = 2.dp).size(22.dp))
         }
     }

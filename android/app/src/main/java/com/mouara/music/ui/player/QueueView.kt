@@ -79,7 +79,7 @@ internal fun makeRoom(i: Int, from: Int, to: Int): Int = when { i == from -> 0; 
 
 /** "Playing Next": reorder with a long-press drag, swipe a row away to remove it (and take that back). */
 @Composable
-fun QueueView(fg: Color, modifier: Modifier = Modifier) {
+fun QueueView(fg: Color, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     val queue by PlayerConn.queue.collectAsState()
     val index by PlayerConn.index.collectAsState()
     val jam by com.mouara.music.geng.Jams.session.collectAsState()
@@ -102,10 +102,10 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Seterusnya", "Playing Next"), style = M.t.headline.copy(fontWeight = FontWeight.SemiBold), color = fg)
+                Text(if (onClose != null) tr("Barisan", "Queue") else tr("Seterusnya", "Playing Next"), style = com.mouara.music.ui.theme.poster(21f), color = fg)
                 val left = upcoming.sumOf { (it.durationSec ?: 0) * 1000L }
                 Text(
-                    listOfNotNull(name.ifBlank { null }?.let { tr("Dari ", "From ") + it }, if (upcoming.isEmpty()) null else "${upcoming.size} " + tr("lagu", "songs"), if (left > 60_000) formatMinutes(left) else null, if (left > 60_000) endsAt(left) else null).joinToString(" · "),
+                    listOfNotNull(name.ifBlank { null }?.takeIf { onClose == null }?.let { tr("Dari ", "From ") + it }, if (upcoming.isEmpty()) null else "${upcoming.size} " + tr("lagu", "songs"), if (left > 60_000) formatMinutes(left) else null, if (left > 60_000) endsAt(left) else null).joinToString(" · "),
                     style = M.t.footnote, color = fg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -113,6 +113,7 @@ fun QueueView(fg: Color, modifier: Modifier = Modifier) {
             SmallIcon(if (repeat == 2) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, fg, active = repeat != 0, fg = fg, size = 18.dp, label = tr("Ulang", "Repeat"), spin = 360f) { PlayerConn.cycleRepeat() }
             SmallIcon(R.drawable.ic_infinity, fg, active = auto, fg = fg, size = 20.dp, label = tr("Radio tanpa henti", "Endless radio")) { Prefs.autoRadio.value = !auto }
             SmallIcon(R.drawable.ic_ellipsis, fg, fg = fg, size = 18.dp, label = tr("Pilihan barisan", "Queue options")) { queueSheet({ find = ""; chosen = null }, { chosen = emptySet() }) }
+            if (onClose != null) SmallIcon(R.drawable.ic_x, fg, fg = fg, size = 17.dp, label = tr("Tutup", "Close"), box = 38.dp) { onClose() }
         }
         if (find != null) FindRow(find!!, fg, { find = it }) { find = null }
         if (locked) Row(Modifier.padding(horizontal = 22.dp, vertical = 2.dp).pressable({ Ways.queueLock.value = false; Haptic.tap() }), verticalAlignment = Alignment.CenterVertically) {
@@ -219,7 +220,7 @@ private fun NowRow(fg: Color) {
     val song by NowPlaying.song.collectAsState(); val playing by NowPlaying.playing.collectAsState()
     val s = song ?: return
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedRectangle(14.dp)).background(fg.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(s.thumbnail, Modifier.size(40.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226)
+        Artwork(s.thumbnail, Modifier.size(40.dp), com.kyant.shapes.RoundedRectangle(11.dp), hdSize = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Sedang dimainkan", "Now playing"), style = M.t.caption2, color = fg.copy(alpha = 0.6f))
@@ -259,7 +260,7 @@ private fun QueueRow(s: Song, abs: Int, fg: Color, hints: Boolean, moving: Boole
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (picked != null) { Icon(painterResource(if (picked) R.drawable.ic_check else R.drawable.ic_circle_dot), null, tint = fg.copy(alpha = if (picked) 1f else 0.3f), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
-            Artwork(s.thumbnail, Modifier.size(46.dp), androidx.compose.foundation.shape.CircleShape, hdSize = 226)
+            Artwork(s.thumbnail, Modifier.size(46.dp), com.kyant.shapes.RoundedRectangle(12.dp), hdSize = 226)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = M.t.callout.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

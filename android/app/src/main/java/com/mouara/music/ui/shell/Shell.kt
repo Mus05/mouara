@@ -15,6 +15,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.mouara.music.ui.nav.Route
+import com.mouara.music.ui.screens.isSettings
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -66,8 +72,8 @@ import com.mouara.music.ui.theme.M
 /** Space screens must leave at the bottom for the floating chrome. */
 val LocalChromePadding = compositionLocalOf { 160.dp }
 
-/** True in landscape / wide windows, where the floating chrome sits in a single row. */
-val LocalWide = compositionLocalOf { false }
+/** True while the phone lies on its side: then Mouara looks as it does on the PC (DeskChrome.kt). */
+val LocalDesk = compositionLocalOf { false }
 
 fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.Home -> if (selected) R.drawable.io_home else R.drawable.io_home_outline
@@ -89,16 +95,30 @@ fun tabLabel(t: Tab) = when (t) {
 
 @Composable
 fun MainShell() {
-    val c = M.c
-    val conf = LocalConfiguration.current
-    val wide = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560
+    val conf = LocalConfiguration.current; val density = LocalDensity.current
+    val desk = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560
+    if (desk) HideSystemBars()
+    val k = if (desk) deskScale(conf.screenHeightDp) else 1f
+    // What fills the screen by itself (driving, the clock on the desk, karaoke) was made for the real size.
+    val real: @Composable (@Composable () -> Unit) -> Unit = { f -> CompositionLocalProvider(LocalDensity provides density, LocalConfiguration provides conf, LocalDesk provides false, content = f) }
+    // One place for both, so that a page keeps where it was when the phone is turned.
+    val small = remember(conf, k) { if (k == 1f) conf else android.content.res.Configuration(conf).apply { screenWidthDp = (conf.screenWidthDp / k).toInt(); screenHeightDp = (conf.screenHeightDp / k).toInt(); smallestScreenWidthDp = (conf.smallestScreenWidthDp / k).toInt() } }
+    CompositionLocalProvider(LocalDensity provides (if (desk) androidx.compose.ui.unit.Density(density.density * k, density.fontScale.coerceAtMost(1.15f)) else density), LocalConfiguration provides small) { Shell(desk, real) }
+}
+
+/** Pages on which the picture of the cover reaches all the way down. */
+private fun Route.isPoster() = this == Route.Home || this is Route.AlbumPage || this is Route.ArtistPage || this is Route.PlaylistPage || this is Route.LocalPlaylistPage
+
+@Composable
+private fun Shell(desk: Boolean, real: @Composable (@Composable () -> Unit) -> Unit) {
+    val c = M.c; val conf = LocalConfiguration.current
     val song by NowPlaying.song.collectAsState()
     val hasSong = song != null
     val rootBackdrop = rememberLayerBackdrop()
     val contentBackdrop = rememberLayerBackdrop()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // The same whether the bar is open or folded: changing it would lay out every page anew at the end of a scroll.
-    val chromePad = navBottom + if (wide) PaneBare + 12.dp else if (hasSong) PaneOpen + 14.dp else PaneBare + 14.dp
+    val chromePad = if (desk) (if (hasSong) DeskBarHeight + DeskBarFoot + 10.dp else 20.dp) else navBottom + if (hasSong) PaneOpen + 14.dp else PaneBare + 14.dp
 
     BackHandler(enabled = Nav.depth > 1 || Nav.playerOpen || Nav.tab != Tab.Home) { Nav.pop() }
 
@@ -133,7 +153,7 @@ fun MainShell() {
     val light = remember(palette, lead) { com.mouara.music.ui.glass.Light.of(palette, lead) }
     val level = remember { mutableStateOf(Offset.Zero) }
     val tilt = if (Fx.on(Fx.tiltLight)) com.mouara.music.ui.player.rememberTilt() else level
-    CompositionLocalProvider(com.mouara.music.ui.glass.LocalLight provides light, com.mouara.music.ui.glass.LocalTiltLight provides tilt, LocalWide provides wide, LocalChromePadding provides chromePad, com.mouara.music.ui.components.LocalRows provides com.mouara.music.ui.components.rowStyle()) {
+    CompositionLocalProvider(com.mouara.music.ui.glass.LocalLight provides light, com.mouara.music.ui.glass.LocalTiltLight provides tilt, LocalDesk provides desk, LocalChromePadding provides chromePad, com.mouara.music.ui.components.LocalRows provides com.mouara.music.ui.components.rowStyle()) {
         Box(Modifier.fillMaxSize().background(c.bg).watchFinger()) {
             // Behind the open player nothing of this is visible, so it is not drawn. The recording below keeps its last
             // picture for the glass of menus and sheets.
@@ -143,18 +163,35 @@ fun MainShell() {
                     // The screen content: recorded so the tab bar and mini player can bend it.
                     val sunk = sinking()
                     Box(Modifier.fillMaxSize().sinks(sunk)) {
-                        Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) { com.mouara.music.ui.glass.LightField(Modifier.fillMaxSize()); ScreenHost() }
-                        CompositionLocalProvider(LocalBackdrop provides contentBackdrop) { if (!com.mouara.music.ui.components.Pick.open) BottomChrome(hasSong, wide); PickBar(); OfflineNote() }
+                        // The camera hole and the buttons of the system at the short sides, when the phone lies on its side.
+                        val sides = if (desk) WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal) else WindowInsets(0)
+                        // The picture goes on behind the menu, so its glass has something to bend too.
+                        Box(Modifier.fillMaxSize().layerBackdrop(contentBackdrop).nestedScroll(scrollWatcher)) {
+                            com.mouara.music.ui.glass.Behind(Nav.current.isPoster(), Modifier.fillMaxSize())
+                            if (!desk) ScreenHost()
+                            else Box(Modifier.fillMaxSize().windowInsetsPadding(sides).padding(start = DeskInset)) {
+                                // The pages ask how wide the screen is: here, only their part of it.
+                                val page = remember(conf) { android.content.res.Configuration(conf).apply { screenWidthDp = conf.screenWidthDp - DeskInset.value.toInt() } }
+                                CompositionLocalProvider(LocalConfiguration provides page) { ScreenHost() }
+                            }
+                        }
+                        CompositionLocalProvider(LocalBackdrop provides contentBackdrop) {
+                            val picking = com.mouara.music.ui.components.Pick.open
+                            if (desk) Box(Modifier.fillMaxSize().windowInsetsPadding(sides)) { DeskChrome(hasSong, picking) } else if (!picking) BottomChrome(hasSong)
+                            PickBar(); OfflineNote()
+                        }
                     }
                 }
             }
             CompositionLocalProvider(LocalBackdrop provides rootBackdrop, LocalDrift provides Drift.front) {
                 Box(Modifier.fillMaxSize().sinks(sinking())) { PlayerHost() }
-                com.mouara.music.ui.player.VideoFullscreenHost()
-                com.mouara.music.drive.DriveHost()
-                com.mouara.music.ui.desk.DeskHost()
-                com.mouara.music.ui.player.KaraokeHost()
-                com.mouara.music.ui.library.KidsHost()
+                real {
+                    com.mouara.music.ui.player.VideoFullscreenHost()
+                    com.mouara.music.drive.DriveHost()
+                    com.mouara.music.ui.desk.DeskHost()
+                    com.mouara.music.ui.player.KaraokeHost()
+                    com.mouara.music.ui.library.KidsHost()
+                }
                 OverlayHost()
             }
             TapFxHost()
@@ -173,6 +210,7 @@ private fun ScreenHost() {
         (known - open).forEach { holder.removeState(it) }
         known.clear(); known.addAll(open)
     }
+    val side = LocalDesk.current
     AnimatedContent(
         targetState = Triple(Nav.tab, Nav.current, Nav.depth),
         transitionSpec = {
@@ -180,7 +218,9 @@ private fun ScreenHost() {
             val way = Fx.pageMotion.value; val deeper = targetState.third >= initialState.third
             // The pages are clear glass over one light, so the old one is gone before the new one is really there.
             val settle = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.82f, stiffness = 300f)
-            if (sameTab && way == "fade") fadeIn(tween(240, 60)) togetherWith fadeOut(tween(110))
+            // Between two parts of the settings the list at the left stays where it is.
+            if (sameTab && side && initialState.second.isSettings() && targetState.second.isSettings()) fadeIn(tween(200)) togetherWith fadeOut(tween(200))
+            else if (sameTab && way == "fade") fadeIn(tween(240, 60)) togetherWith fadeOut(tween(110))
             else if (sameTab && way == "zoom") (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.86f, stiffness = 340f), if (deeper) 0.88f else 1.08f) + fadeIn(tween(220, 60))) togetherWith
                 (androidx.compose.animation.scaleOut(tween(200), if (deeper) 1.06f else 0.92f) + fadeOut(tween(110)))
             else if (!sameTab) (fadeIn(tween(260, 50)) + slideInVertically(settle) { it / 26 }) togetherWith fadeOut(tween(100))

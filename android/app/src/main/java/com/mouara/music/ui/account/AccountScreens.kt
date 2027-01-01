@@ -1,8 +1,7 @@
 package com.mouara.music.ui.account
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -14,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -86,7 +84,7 @@ internal fun Entry(
     last: Boolean = false, onDone: () -> Unit = {}, onChange: (String) -> Unit,
 ) {
     val c = M.c; val focus = LocalFocusManager.current; var open by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().pane(RoundedRectangle(23.dp)).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().card(RoundedRectangle(23.dp)).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(vertical = 13.dp)) {
             if (text.isEmpty()) Text(hint, style = M.t.body, color = c.text3)
             BasicTextField(
@@ -128,7 +126,7 @@ fun SignInScreen() {
             Text(tr("Lagu, playlist, sejarah dan tetapan kau disimpan dalam akaun, dan muncul semula di telefon baharu.", "Your songs, playlists, history and settings are kept in your account and come back on a new phone."), style = M.t.subhead, color = c.text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         }
         item(key = "form") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card(RoundedRectangle(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (new) Entry(name, tr("Nama kau", "Your name"), ContentType.PersonFirstName) { name = it.take(24) }
                 Entry(mail, tr("E-mel", "E-mail"), if (new) ContentType.NewUsername + ContentType.EmailAddress else ContentType.Username + ContentType.EmailAddress, keyboard = KeyboardType.Email) { mail = it.take(200).trim() }
                 Entry(secret, if (new) tr("Kata laluan baharu", "New password") else tr("Kata laluan", "Password"), if (new) ContentType.NewPassword else ContentType.Password, keyboard = KeyboardType.Password, secret = true, last = true, onDone = ::go) { secret = it.take(200) }
@@ -235,7 +233,7 @@ fun AccountScreen() {
 @Composable
 private fun Choice(h: com.mouara.music.account.Head) {
     val c = M.c
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Akaun dan telefon ini ada lagu berlainan", "Your account and this phone have different songs"), style = M.t.headline, color = c.text)
         Text(tr("Akaun: ${h.songs} lagu disukai, ${h.lists} playlist, disimpan ${whenSaved(h.at)}", "Account: ${h.songs} liked songs, ${h.lists} playlists, saved ${whenSaved(h.at)}") + if (h.phone.isNotBlank()) " · ${h.phone}" else "", style = M.t.subhead, color = c.text2)
         AccentButton(tr("Gabungkan kedua-duanya", "Bring both together"), R.drawable.ic_blend, { Saver.choose(Keeper.Choice.Both) }, Modifier.fillMaxWidth())

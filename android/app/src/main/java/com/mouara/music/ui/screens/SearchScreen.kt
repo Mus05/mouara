@@ -2,8 +2,6 @@ package com.mouara.music.ui.screens
 
 import androidx.compose.ui.layout.layout
 import com.mouara.music.ui.glass.iris
-import com.mouara.music.ui.glass.pane
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import com.mouara.music.ui.components.AccentButton
@@ -71,6 +69,8 @@ import com.mouara.music.ui.components.SongRow
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.glass.glass
 import com.mouara.music.ui.shell.LocalChromePadding
+import com.mouara.music.ui.shell.LocalDesk
+import com.mouara.music.ui.shell.TopHeight
 import com.mouara.music.ui.theme.M
 import com.mouara.music.yt.Album
 import com.mouara.music.yt.Artist
@@ -136,7 +136,7 @@ object SearchState {
 @OptIn(FlowPreview::class)
 @Composable
 fun SearchScreen() {
-    val c = M.c
+    val c = M.c; val desk = LocalDesk.current
     val focus = LocalFocusManager.current
     val lib by Library.data.collectAsState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -170,8 +170,9 @@ fun SearchScreen() {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding = PaddingValues(top = top + 142.dp, bottom = LocalChromePadding.current + 12.dp),
+            contentPadding = PaddingValues(top = if (desk) TopHeight + 2.dp else top + 142.dp, bottom = LocalChromePadding.current + 12.dp),
         ) {
+            if (desk) item(key = "desk-head") { SearchHead(asks, { focused = it }, { focus.clearFocus(); if (SearchState.query.contains("https://")) openLink(SearchState.query, scope) else SearchState.submit() }, { com.mouara.music.core.Haptic.tap(); speak() }, SearchFilter.entries.map { it to filterLabel(it) }) }
             val typing = SearchState.query.isNotBlank() && SearchState.query != SearchState.submitted
             when {
                 SearchState.source == 1 -> {
@@ -232,20 +233,10 @@ fun SearchScreen() {
                             }
                         }
                     }
-                    item(key = "browse") {
-                        val moods = rememberLoad("moods") { YouTube.moodsAndGenres() }
-                        (moods.value as? Load.Ok)?.value?.shelves?.firstOrNull()?.let { MoodGrid(it, tr("Layari kategori", "Browse categories")) }
-                    }
+                    item(key = "browse") { SearchBrowse() }
                 }
                 else -> {
-                    item(key = "filters") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(SearchFilter.entries, key = { it.name }) { f ->
-                                val sel = SearchState.filter == f
-                                com.mouara.music.ui.components.SoftChip(filterLabel(f), sel) { SearchState.filter = f; SearchState.run() }
-                            }
-                        }
-                    }
+                    if (!desk) item(key = "filters") { Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { Segments(SearchFilter.entries.map { it to filterLabel(it) }, SearchState.filter, height = 42.dp) { SearchState.filter = it; SearchState.run() } } }
                     if (SearchState.filter in listOf(SearchFilter.All, SearchFilter.Songs, SearchFilter.Videos)) item(key = "lengths") {
                         val kept = SearchState.submitted.trim() in com.mouara.music.core.Opt.savedSearches.now().lines()
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,8 +268,9 @@ fun SearchScreen() {
                 }
             }
         }
+        if (desk) { val gone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60 } }; val fade = androidx.compose.animation.core.animateFloatAsState(if (gone) 1f else 0f, label = "bar"); TopShade { fade.value } }
         // Search header: glass field + source switch, floating over the list.
-        Column(Modifier.fillMaxWidth().padding(top = top + 8.dp)) {
+        else Column(Modifier.fillMaxWidth().padding(top = top + 8.dp)) {
             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).height(56.dp).growsFrom(top + 8.dp).glass(Capsule(), backdrop, tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(alpha = 0.5f), blur = 10.dp).iris(Capsule(), on = Fx.searchGlow.now(), width = if (focused) 2.dp else 1.3.dp).padding(horizontal = 18.dp),
@@ -305,16 +297,7 @@ fun SearchScreen() {
                 Spacer(Modifier.width(10.dp))
                 ProfileButton()
             }
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().height(44.dp).glass(Capsule(), backdrop, tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(alpha = 0.5f), blur = 10.dp).padding(4.dp)) {
-                listOf("YouTube Music", tr("Pustaka", "Library")).forEachIndexed { i, label ->
-                    val sel = SearchState.source == i
-                    Box(
-                        Modifier.weight(1f).fillMaxSize().then(if (sel) Modifier.pane(Capsule(), strength = 1.6f) else Modifier.clip(Capsule()))
-                            .pressable({ SearchState.source = i }),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, style = M.t.callout.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal), color = c.text) }
-                }
-            }
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth().glass(Capsule(), backdrop, tint = androidx.compose.ui.graphics.Color(0xFF0B0D13).copy(alpha = 0.5f), blur = 10.dp)) { Segments(listOf(0 to "YouTube Music", 1 to tr("Pustaka", "Library")), SearchState.source, Modifier.fillMaxWidth(), height = 44.dp, even = true) { SearchState.source = it } }
         }
     }
 }
@@ -365,12 +348,12 @@ private fun ResultRow(item: YtItem, context: List<YtItem> = emptyList()) {
 private fun TopResult(item: YtItem) {
     val c = M.c
     Row(
-        Modifier.padding(16.dp).fillMaxWidth().pane(RoundedRectangle(34.dp))
+        Modifier.padding(16.dp).fillMaxWidth().card(RoundedRectangle(34.dp))
             .pressable({ if (item is Song) com.mouara.music.playback.PlayerConn.playRadio(item, tr("Main dari Carian", "Playing from Search")) else open(item) }, { longPress(item) })
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.thumbnail, Modifier.size(84.dp), if (item is Artist || item is Song) CircleShape else RoundedRectangle(22.dp), hdSize = 400)
+        Artwork(item.thumbnail, Modifier.size(84.dp), if (item is Artist) CircleShape else RoundedRectangle(20.dp), hdSize = 400)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Keputusan teratas", "Top result"), style = M.t.footnote, color = c.text2)

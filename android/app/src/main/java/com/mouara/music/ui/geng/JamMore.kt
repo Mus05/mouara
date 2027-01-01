@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -252,7 +252,7 @@ fun SessionsScreen() {
     val lib by Library.data.collectAsState(); val c = M.c; val fmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()) }
     LargeTitleScreen(tr("Sesi lepas", "Past sessions"), actions = {}) {
         if (lib.sessions.isEmpty()) item { EmptyState(R.drawable.ic_users, tr("Belum ada sesi", "No sessions yet"), tr("Sesi dengar bersama disimpan di sini, hanya di telefon ini.", "Sessions of listening together are kept here, only on this phone.")) }
-        items(lib.sessions, key = { it.at }) { l -> Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().pane(RoundedRectangle(22.dp)).pressable({ sessionSheet(l) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(lib.sessions, key = { it.at }) { l -> Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth().card(RoundedRectangle(22.dp)).pressable({ sessionSheet(l) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(l.songs.firstOrNull()?.thumbnail, Modifier.size(54.dp), RoundedRectangle(15.dp), hdSize = 226); Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) { Text(l.name, style = M.t.headline, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(l.people.joinToString(", "), style = M.t.subhead, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(fmt.format(Date(l.at)) + " · ${l.songs.size} " + tr("lagu", "songs"), style = M.t.footnote, color = c.text3) }
         } }

@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
@@ -91,14 +90,13 @@ fun EqualizerScreen() {
         item(key = "compare") { CompareRow() }
         item(key = "scenes") {
             SLabel(tr("Suasana sekali sentuh", "One-tap scenes"))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(AudioFx.scenes) { s -> SceneCard(s, fxOn && s.key == style) { AudioFx.setStyle(s.key) } }
-            }
+            val across = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 200).coerceIn(2, 6); val gap = 11.dp
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(gap)) { AudioFx.scenes.chunked(across).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { row.forEach { s -> SoundCard(s.key, AudioFx.styleLabel(s.key), fxOn && s.key == style, Modifier.weight(1f)) { com.mouara.music.core.Haptic.tap(); AudioFx.setStyle(s.key) } }; repeat(across - row.size) { Spacer(Modifier.weight(1f)) } } } }
         }
         item(key = "eq") {
             SLabel("Equalizer")
             SGroup { SToggle(R.drawable.ic_sliders_horizontal, tr("Equalizer 10 jalur", "10-band equalizer"), Prefs.eqEnabled, AudioFx.presetLabel(preset), divider = false) { AudioFx.setEnabled(it) } }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().pane(RoundedRectangle(24.dp)).padding(vertical = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().card(RoundedRectangle(24.dp)).padding(vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                     Text("+${AudioFx.RANGE.toInt()} dB", style = M.t.caption, color = c.text3, modifier = Modifier.weight(1f))
                     Text(tr("Seret untuk ubah", "Drag to adjust"), style = M.t.caption, color = c.text3)
@@ -175,7 +173,7 @@ private fun Stage(style: String, fxOn: Boolean) {
     val dark = Color(0xFF14121F)
     Box(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(176.dp).clip(RoundedRectangle(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A1E5C), dark, Color(0xFF4A1D3F)))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF23282D), Color(0xFF15181B)))),
     ) {
         Canvas(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) { l.frame; bars(l.shown, Color.White) }
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,21 +195,6 @@ private fun Stage(style: String, fxOn: Boolean) {
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(R.drawable.ic_zap), tr("Hidup / mati", "On / off"), tint = if (fxOn) dark else Color.White, modifier = Modifier.size(18.dp)) }
         }
-    }
-}
-
-@Composable
-private fun SceneCard(s: AudioFx.Scene, on: Boolean, onClick: () -> Unit) {
-    val c = M.c
-    Column(
-        Modifier.width(112.dp).height(92.dp).clip(RoundedRectangle(22.dp))
-            .background(if (on) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))) else Brush.linearGradient(listOf(c.card, c.card)))
-            .pressable(onClick).padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val fg = if (on) Color.White else c.text
-        Icon(painterResource(s.icon), null, tint = fg, modifier = Modifier.size(24.dp))
-        Text(AudioFx.styleLabel(s.key), style = M.t.subhead.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

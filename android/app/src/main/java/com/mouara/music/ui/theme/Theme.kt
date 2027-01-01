@@ -98,7 +98,7 @@ val accentChoices: List<Pair<String, Color>> = listOf(
     "custom" to Color(0xFFFF375F),
 )
 
-/** Every font from the brief; Plus Jakarta Sans is the default. All are variable fonts. */
+/** Every font from the brief; Inter is the default since 6.0. All are variable fonts. */
 data class FontChoice(val key: String, val label: String, val res: Int)
 
 val fontChoices = listOf(
@@ -130,6 +130,18 @@ fun fontFamily(key: String): FontFamily = familyCache.getOrPut(key) {
     FontFamily(weights.map { w ->
         Font(res, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     })
+}
+
+/** The same letters drawn for large sizes: closer together and finer, where the font has such a cut (Inter has). */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val largeCut: FontFamily by lazy { FontFamily(listOf(500 to 500, 600 to 620, 700 to 700).map { (w, real) -> Font(R.font.inter, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(real), FontVariation.Setting("opsz", 32f))) }) }
+
+/** Words as big as a poster (6.0). [size] in sp. */
+@Composable
+fun poster(size: Float, weight: Int = 700): TextStyle {
+    val key by Prefs.font.flow.collectAsState()
+    return TextStyle(fontFamily = remember(key) { if (key == "inter") largeCut else fontFamily(key) }, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = (size * 1.03f).sp, letterSpacing = (-size * if (size > 40f) 0.042f else 0.03f).sp,
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None))
 }
 
 val Jakarta: FontFamily get() = fontFamily("plus_jakarta_sans")

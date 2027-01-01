@@ -1,6 +1,6 @@
 package com.mouara.music.ui.geng
 
-import com.mouara.music.ui.glass.pane
+import com.mouara.music.ui.screens.card
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -35,12 +35,10 @@ import com.mouara.music.geng.ChatPrefs
 import com.mouara.music.geng.Circle
 import com.mouara.music.geng.Friend
 import com.mouara.music.geng.Geng
-import com.mouara.music.geng.GengPrefs
 import com.mouara.music.geng.Place
 import com.mouara.music.geng.Room
 import com.mouara.music.geng.Said
 import com.mouara.music.geng.shareable
-import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlayerConn
 import com.mouara.music.ui.components.AccentButton
 import com.mouara.music.ui.components.Artwork
@@ -80,7 +78,7 @@ internal fun PollOf(room: Room, s: Said, me: String) {
     Column(Modifier.padding(top = 6.dp).widthIn(max = 320.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         s.msg.poll.forEachIndexed { i, t ->
             val n = votes[i].size; val mine = me in votes[i]; val part by androidx.compose.animation.core.animateFloatAsState(if (all == 0) 0f else n.toFloat() / all, label = "poll")
-            Box(Modifier.fillMaxWidth().height(42.dp).pane(RoundedRectangle(14.dp)).pressable({ Haptic.tick(); attempt { room.vote(s, i) } })) {
+            Box(Modifier.fillMaxWidth().height(42.dp).card(RoundedRectangle(14.dp)).pressable({ Haptic.tick(); attempt { room.vote(s, i) } })) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(part).background(c.accent.copy(alpha = if (mine) 0.32f else 0.16f)))
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (mine) { Icon(painterResource(R.drawable.ic_check), null, tint = c.accent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)) }
@@ -170,7 +168,7 @@ internal fun galleryOf(room: Room) = Overlay.sheet { _ ->
     all.take(90).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         row.forEach { s ->
             val data by produceState<String?>(null, s.key) { value = runCatching { room.media(s.key) }.getOrNull() }; val pic = remember(data) { data?.let(::picture) }
-            Box(Modifier.weight(1f).aspectRatio(1f).pane(RoundedRectangle(23.dp)).pressable({ if (pic != null) Overlay.dialog { Image(pic, null, Modifier.fillMaxWidth().aspectRatio(s.msg.ratio).clip(RoundedRectangle(16.dp))) } })) { if (pic != null) Image(pic, tr("Gambar", "Picture"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            Box(Modifier.weight(1f).aspectRatio(1f).card(RoundedRectangle(23.dp)).pressable({ if (pic != null) Overlay.dialog { Image(pic, null, Modifier.fillMaxWidth().aspectRatio(s.msg.ratio).clip(RoundedRectangle(16.dp))) } })) { if (pic != null) Image(pic, tr("Gambar", "Picture"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
     } }

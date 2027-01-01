@@ -1,6 +1,5 @@
 package com.mouara.music.ui.screens
 
-import com.mouara.music.ui.glass.pane
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -188,7 +186,7 @@ fun SpotifyLoginScreen() {
                 // Errors sit inside the page box, where the mini player can't cover them.
                 error?.let { msg ->
                     Column(
-                        Modifier.align(Alignment.Center).padding(20.dp).pane(RoundedRectangle(20.dp)).padding(18.dp),
+                        Modifier.align(Alignment.Center).padding(20.dp).card(RoundedRectangle(20.dp)).padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(msg, style = M.t.subhead, color = c.danger)

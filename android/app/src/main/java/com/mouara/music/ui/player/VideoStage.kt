@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -268,7 +267,7 @@ internal fun Immersive(landscape: Boolean?) {
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
         view.keepScreenOn = true
-        onDispose { a.requestedOrientation = before; bars.show(WindowInsetsCompat.Type.systemBars()); view.keepScreenOn = false }
+        onDispose { a.requestedOrientation = before; if (!com.mouara.music.ui.shell.SystemBars.away) bars.show(WindowInsetsCompat.Type.systemBars()); view.keepScreenOn = false }
     }
 }
 

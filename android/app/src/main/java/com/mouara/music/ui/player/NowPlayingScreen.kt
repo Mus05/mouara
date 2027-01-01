@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,19 +28,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,7 +68,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -91,8 +86,6 @@ import com.mouara.music.ui.alive.heartBurst
 import com.mouara.music.ui.alive.sheen
 import com.mouara.music.core.tr
 import com.mouara.music.data.Library
-import com.mouara.music.lyrics.LyricsRepo
-import com.mouara.music.lyrics.allLyricsProviders
 import com.mouara.music.playback.AudioFx
 import com.mouara.music.playback.NowPlaying
 import com.mouara.music.playback.PlaybackService
@@ -107,7 +100,6 @@ import com.mouara.music.ui.components.MenuQuickActions
 import com.mouara.music.ui.components.MenuSection
 import com.mouara.music.ui.components.Overlay
 import com.mouara.music.ui.components.QuickAction
-import com.mouara.music.ui.components.SheetTitle
 import com.mouara.music.ui.components.pressable
 import com.mouara.music.ui.glass.GlassIconButton
 import com.mouara.music.ui.glass.LocalBackdrop
@@ -115,9 +107,7 @@ import com.mouara.music.ui.nav.Nav
 import com.mouara.music.ui.nav.Route
 import com.mouara.music.ui.theme.M
 import com.mouara.music.yt.Song
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private enum class Mode { Main, Lyrics, Queue }
 
@@ -140,12 +130,13 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val conf = LocalConfiguration.current
     val wide = conf.screenWidthDp > conf.screenHeightDp && conf.screenWidthDp >= 560
     val mode = when { Nav.queueOpen -> Mode.Queue; Nav.lyricsOpen -> Mode.Lyrics; else -> Mode.Main }
-    val disc = style != "immersive" && style != "card"
+    val onPoster = style == "poster"
+    val disc = style != "immersive" && style != "card" && !onPoster
     val immersiveStyle = style == "immersive"
     val immersive = immersiveStyle && !wide
     val stage = rememberDiscStage()
     // 1 while lyrics or queue are open: the playing cover moves up into their header.
-    val lifted = animateFloatAsState(if (disc && mode != Mode.Main && !wide) 1f else 0f, spring(0.82f, 260f), label = "lifted")
+    val lifted = animateFloatAsState(if ((disc || onPoster) && mode != Mode.Main && !wide) 1f else 0f, spring(0.82f, 260f), label = "lifted")
     // Dark text on light artwork (immersive/flow), white text everywhere else.
     val fg = if (lightArt && bgMode != "blur" && mode == Mode.Main && immersive) Color(0xFF121214) else Color.White
     val view = LocalView.current
@@ -202,6 +193,12 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
                 }
                 bgMode == "solid" -> Box(Modifier.fillMaxSize().background(Color(surface)))
+                bgMode != "river" && onPoster -> {
+                    com.mouara.music.ui.glass.HeroLight(full = true, url = s.thumbnail, open = true)
+                    // Words and queue want it darker; the picture of a video stands on its own ground.
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = maxOf(lifted.value * 0.62f, 1f - artShown) }.background(Color(0xFF07090C)))
+                    if (dim > 0.22f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (dim - 0.22f).coerceIn(0f, 0.7f))))
+                }
                 bgMode != "river" -> {
                     com.mouara.music.ui.glass.LightField(Modifier.fillMaxSize(), player = true, lyrics = { lifted.value })
                     if (dim > 0.22f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (dim - 0.22f).coerceIn(0f, 0.7f))))
@@ -214,7 +211,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             }
             if (floating) LightMotes(fg, Modifier.fillMaxSize()) { levels.frame; levels.beat }
             if (disc) DiscCovers(stage, s, { if (mode == Mode.Main || !wide) artShown else 0f }, { lifted.value })
-            if (artShown > 0f && !disc) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown * PlayerOpen.part(0.2f, 0.9f) }.follows(swipe, card = false)) {
+            if (artShown > 0f && !disc && !onPoster) Box(Modifier.fillMaxSize().graphicsLayer { alpha = artShown * PlayerOpen.part(0.2f, 0.9f) }.follows(swipe, card = false)) {
                 if (immersive && mode == Mode.Main) ImmersiveArt(s, tilt)
                 if (wide && immersiveStyle && mode == Mode.Main) ImmersiveArtWide(s, tilt)
             }
@@ -223,7 +220,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             // The buttons come after the cover, from below.
             alpha = PlayerOpen.part(0.45f, 0.95f)
         }) {
-            if (wide) WideLayout(s, fg, mode, dismissDrag, immersiveStyle, disc)
+            if (onPoster) { val sheet = when (mode) { Mode.Main -> Sheet.Title; Mode.Lyrics -> Sheet.Words; Mode.Queue -> Sheet.Queue }; if (wide) PosterWide(s, fg, sheet, dismissDrag, onClose) else PosterLayout(s, fg, sheet, dismissDrag, onClose) }
+            else if (wide) WideLayout(s, fg, mode, dismissDrag, immersiveStyle, disc)
             else AnimatedContent(mode, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "mode") { m ->
                 when (m) {
                     Mode.Main -> if (disc) DiscLayout(s, fg, dismissDrag, stage, { 1f - lifted.value }) else if (immersive) ImmersiveLayout(s, fg, dismissDrag) else CardLayout(s, fg, dismissDrag)
@@ -527,12 +525,12 @@ private fun WideLayout(s: Song, fg: Color, mode: Mode, drag: Modifier, immersive
 private fun Modifier.tiltCard(): Modifier = this.card3d(rememberTilt())
 
 @Composable
-private fun videoOn(): Boolean = VideoMode.state.collectAsState().value == VideoMode.State.On
+internal fun videoOn(): Boolean = VideoMode.state.collectAsState().value == VideoMode.State.On
 
 /** What the layouts share about the cover, which lies in the layer behind them. */
-private class CoverTouch(val swipe: CoverSwipe, val taps: CoverTaps, val awake: () -> Float, val open: () -> Unit)
+internal class CoverTouch(val swipe: CoverSwipe, val taps: CoverTaps, val awake: () -> Float, val open: () -> Unit)
 private val LocalStage = androidx.compose.runtime.staticCompositionLocalOf<DiscStage> { error("no player") }
-private val LocalCover = androidx.compose.runtime.compositionLocalOf<CoverTouch> { error("no player") }
+internal val LocalCover = androidx.compose.runtime.compositionLocalOf<CoverTouch> { error("no player") }
 
 @Composable
 private fun TitleRow(s: Song, fg: Color) {
@@ -552,7 +550,7 @@ private fun TitleRow(s: Song, fg: Color) {
 private fun Modifier.basicMarqueeSafe(): Modifier = this.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500)
 
 @Composable
-private fun LikeButton(s: Song, fg: Color) {
+internal fun LikeButton(s: Song, fg: Color) {
     val lib by Library.data.collectAsState()
     val liked = lib.likedAt.containsKey(s.id)
     GlassIconButton(
@@ -563,7 +561,7 @@ private fun LikeButton(s: Song, fg: Color) {
 }
 
 @Composable
-private fun MoreButton(s: Song, fg: Color) {
+internal fun MoreButton(s: Song, fg: Color) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
     GlassIconButton(
         R.drawable.ic_ellipsis_vertical, { playerMenu(s, bounds) }, size = 46.dp, iconSize = 21.dp, tint = fg, surface = fg.copy(alpha = 0.10f),

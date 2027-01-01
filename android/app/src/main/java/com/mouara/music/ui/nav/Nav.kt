@@ -11,6 +11,7 @@ import com.mouara.music.yt.Playlist
 
 sealed interface Route {
     data object Home : Route
+    data object Shelves : Route
     data object Explore : Route
     data object Radio : Route
     data object Library : Route
@@ -123,6 +124,9 @@ object Nav {
         s.add(r)
         playerOpen = false
     }
+
+    /** Puts a page in the place of the one on top, without going deeper. */
+    fun swap(r: Route) { val s = stacks.getValue(tab); if (s.last() == r) return; forward = true; if (s.size == 1) s.add(r) else s[s.lastIndex] = r }
 
     fun pop(): Boolean {
         if (queueOpen) { queueOpen = false; return true }

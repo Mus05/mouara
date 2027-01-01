@@ -54,7 +54,7 @@ class Glass5PlayerTest : LookTest() {
 class Glass5HomeTest : LookTest() {
     @Test fun home() {
         play(); rule.setContent { MouaraTheme { MainShell() } }; ui { Nav.select(Tab.Home) }; snap("5-home")
-        listOf(3, 5, 7).forEachIndexed { i, at -> scrollTo(at); snap("5-home${i + 2}") }
+        listOf(1, 2).forEachIndexed { i, at -> scrollTo(at); snap("5-home${i + 2}") }
         ui { Nav.push(com.mouara.music.ui.nav.Route.AlbumPage("al0", null)) }; snap("5-album"); ui { Nav.pop() }
     }
 }

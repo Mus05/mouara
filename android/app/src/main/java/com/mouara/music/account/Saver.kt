@@ -63,7 +63,7 @@ object Choices {
 
     enum class Own(val keys: List<Pref<*>>) {
         Look(listOf(Prefs.theme, Prefs.pureBlack, Prefs.accent, Fx.customAccent, Fx.darkFrom, Fx.darkTo, Prefs.font, Fx.textScale, Fx.boldText, Fx.highContrast, Prefs.playerStyle, Prefs.playerBackground)),
-        Effects(Fx.switches.map { it.pref } + listOf(Fx.level, Prefs.motion, Fx.motionSpeed, Fx.homeSky, Prefs.visualizer, Fx.hapticLevel)),
+        Effects(Fx.switches.map { it.pref } + listOf(Fx.level, Prefs.motion, Fx.motionSpeed, Prefs.visualizer, Fx.hapticLevel)),
         Sound(listOf(Prefs.eqEnabled, Prefs.eqBands, Prefs.eqBands10, Prefs.eqPreset, Prefs.soundStyle, Prefs.bassBoost, Prefs.virtualizer, Prefs.fxOn, Prefs.fxSpace, Prefs.fxSpaceAmount, Prefs.fxClarity, Prefs.fxResonance, Prefs.fxVocal, Prefs.fxOrbit, Prefs.fxNight, Prefs.fxOutput) + com.mouara.music.core.Opt.sound),
         Quality(listOf(Prefs.quality, Prefs.qualityMobile, Prefs.qualityDownload, Prefs.hiFi, Prefs.videoQuality, Prefs.videoMobile, Fx.dataSaver, Fx.downloadWifi, Fx.downloadLikes)),
         Lyrics(listOf(Prefs.lyricsSize, Prefs.lyricsFont, Prefs.lyricsAlign, Prefs.lyricsBlur, Prefs.lyricsGlow, Fx.lyricsColor, Fx.lyricsFlow, Fx.lyricsGap, Fx.lyricsWeight)),

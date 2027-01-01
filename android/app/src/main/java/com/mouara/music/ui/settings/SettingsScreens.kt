@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,21 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.kyant.shapes.RoundedRectangle
 import com.mouara.music.App
 import com.mouara.music.BuildConfig
 import com.mouara.music.R
 import com.mouara.music.backup.Backup
-import com.mouara.music.backup.WifiShare
 import com.mouara.music.core.CrashLog
 import com.mouara.music.core.Lang
 import com.mouara.music.core.Prefs
@@ -99,8 +94,9 @@ fun SettingsScreen() {
         }
     }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    LargeTitleScreen(tr("Tetapan", "Settings"), actions = {}) {
-        item(key = "find") { SettingsSearch(query) { query = it } }
+    val desk = com.mouara.music.ui.shell.LocalDesk.current // there the other parts stand at the left
+    LargeTitleScreen(if (desk) tr("Akaun dan segerak", "Accounts and sync") else tr("Tetapan", "Settings"), actions = {}) {
+        if (!desk) item(key = "find") { SettingsSearch(query) { query = it } }
         if (query.trim().length >= 2) { item(key = "hits") { SettingsHits(query) }; return@LargeTitleScreen }
         item(key = "off") { SwitchedOffRow() }
         item(key = "mouara") {
@@ -181,7 +177,7 @@ fun SettingsScreen() {
                 SRow(R.drawable.ic_refresh_cw, tr("Segerak semula import Spotify", "Re-sync Spotify imports"), divider = false) { scope.launch { SpotifyImport.resyncAll() } }
             }
         }
-        item(key = "main") {
+        if (!desk) item(key = "main") {
             Spacer(Modifier.height(10.dp))
             SGroup {
                 SRow(R.drawable.ic_settings, tr("Umum", "General"), tr("Bahasa, penapis kandungan, tab mula", "Language, content filters, start tab")) { Nav.push(Route.SettingsPage("general")) }
@@ -197,7 +193,7 @@ fun SettingsScreen() {
                 SRow(R.drawable.ic_layout_grid, "Widget", tr("Tambah widget pil, lirik dan sedang main", "Add the pill, lyrics and now playing widgets"), divider = false) { Nav.push(Route.SettingsPage("widgets")) }
             }
         }
-        item(key = "data") {
+        if (!desk) item(key = "data") {
             SGroup {
                 SRow(R.drawable.ic_database, tr("Data", "Data"), tr("Muat turun, cache, sandaran, sejarah", "Downloads, cache, backup, history")) { Nav.push(Route.SettingsPage("data")) }
                 val update by Updater.state.collectAsState()
@@ -421,6 +417,7 @@ private fun AppearanceSettings() {
         item {
             SLabel(tr("Kaca dan warna", "Glass and colour"))
             SGroup {
+                SChoice(R.drawable.ic_image, tr("Latar di belakang kaca", "Behind the glass"), Prefs.backdropKind, listOf("cover" to tr("Kulit lagu", "Cover of the song"), "light" to tr("Cahaya", "Light")))
                 SChoice(R.drawable.ic_droplet, tr("Kaca", "Glass"), Fx.glassKind, listOf("clear" to tr("Jernih", "Clear"), "frosted" to tr("Berkabus", "Frosted")))
                 SIntSlider(R.drawable.ic_sun, tr("Cahaya latar", "Light behind the pages"), Fx.lightAmount, 0..160, "%")
                 SToggle(R.drawable.ic_contrast, tr("Hitam pekat", "Pure black"), Prefs.pureBlack)
@@ -445,7 +442,7 @@ private fun AppearanceSettings() {
             }
             SLabel(tr("Pemain", "Player"))
             SGroup {
-                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("disc" to tr("Cakera kaca", "Glass disc"), "immersive" to tr("Artwork penuh", "Full artwork"), "card" to tr("Kad", "Card")))
+                SChoice(R.drawable.ic_rectangle_horizontal, tr("Gaya pemain", "Player style"), Prefs.playerStyle, listOf("poster" to tr("Poster", "Poster"), "disc" to tr("Cakera kaca", "Glass disc"), "immersive" to tr("Artwork penuh", "Full artwork"), "card" to tr("Kad", "Card")))
                 SChoice(R.drawable.ic_blend, tr("Latar pemain", "Player background"), Prefs.playerBackground, listOf("flow" to tr("Cahaya cover", "Light of the cover"), "river" to tr("Aliran warna", "Colour flow"), "blur" to tr("Artwork kabur", "Blurred artwork"), "solid" to tr("Warna padu", "Solid colour")))
                 SToggle(R.drawable.ic_badge_check, tr("Tunjuk lencana codec", "Show codec badge"), Prefs.showCodec)
                 SToggle(R.drawable.ic_image, tr("Artwork HD", "HD artwork"), Prefs.hdArtwork, tr("Ambil resolusi asal dari pelayan", "Fetch the original resolution"))

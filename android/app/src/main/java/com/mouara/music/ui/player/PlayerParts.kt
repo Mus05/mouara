@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -116,9 +115,9 @@ fun FlowBackground(colors: List<Int>, base: Color, modifier: Modifier = Modifier
     }
 }
 
-/** Apple-style scrubber: thin capsule that thickens while dragging, times and codec badge below. */
+/** Apple-style scrubber: thin capsule that thickens while dragging, times and codec badge below; [inline] = the times at its two ends. */
 @Composable
-fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false, inline: Boolean = false, tall: Dp = 32.dp, line: Dp = 6.dp) {
     val pos by NowPlaying.position.collectAsState()
     val dur by NowPlaying.duration.collectAsState()
     val badge by NowPlaying.badge.collectAsState()
@@ -127,10 +126,12 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
     var dragFrac by remember { mutableFloatStateOf(0f) }
     val look = Fx.scrubStyle.now(); val total = Fx.timeTotal.now()
     val frac = if (dragging) dragFrac else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-    val thick by animateDpAsState(if (dragging) 11.dp else 6.dp, label = "t")
-    Column(modifier.fillMaxWidth()) {
+    val thick by animateDpAsState(if (dragging) line * 1.8f else line, label = "t")
+    val shown = if (dragging) (dragFrac * dur).toLong() else pos
+    val ground = if (inline) 0.26f else 0.22f; val done = if (inline) 1f else if (dragging) 0.95f else 0.78f
+    @Composable fun Line(place: Modifier) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(if (look == "wave" && !compact) 46.dp else 26.dp)
+            place.height(if (inline && tall < 32.dp) tall else if (look == "wave" && !compact) 46.dp else if (inline) tall else 26.dp)
                 .pointerInput(dur) {
                     detectTapGestures { o -> if (dur > 0) PlayerConn.seek((o.x / size.width * dur).toLong()) }
                 }
@@ -149,13 +150,22 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
             contentAlignment = Alignment.CenterStart,
         ) {
             if (look != "plain") FancyLine(look, frac, fg, dragging)
-            else Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = 0.22f))) {
-                Box(Modifier.fillMaxWidth(frac).height(thick).background(fg.copy(alpha = if (dragging) 0.95f else 0.78f)))
+            else Box(Modifier.fillMaxWidth().height(thick).clip(Capsule()).background(fg.copy(alpha = ground))) {
+                Box(Modifier.fillMaxWidth(frac).height(thick).clip(Capsule()).background(fg.copy(alpha = done)))
             }
-            ScrubExtras(frac, dragging, dur, fg, thick)
+            ScrubExtras(frac, dragging, dur, fg, thick, quiet = inline)
         }
+    }
+    // Tapped, the time at the right changes between what is left and the whole length.
+    val swap = Modifier.pointerInput(Unit) { detectTapGestures { Fx.timeTotal.value = !Fx.timeTotal.value; Haptic.tick() } }; val right = if (total) formatTime(dur) else "-" + formatTime((dur - shown).coerceAtLeast(0))
+    if (inline) {
+        val time = M.t.caption.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { RollTime(formatTime(shown), time, fg.copy(alpha = 0.92f), Modifier.width(40.dp), still = dragging); Line(Modifier.weight(1f)); RollTime(right, time, fg.copy(alpha = 0.92f), Modifier.width(46.dp).then(swap), end = true, still = dragging) }
+        return
+    }
+    Column(modifier.fillMaxWidth()) {
+        Line(Modifier.fillMaxWidth())
         if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val shown = if (dragging) (dragFrac * dur).toLong() else pos
             RollTime(formatTime(shown), M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), fg.copy(alpha = 0.65f), Modifier.weight(1f), still = dragging)
             if (showCodec && badge.isNotBlank()) Row(
                 Modifier.clip(Capsule()).border(0.8.dp, fg.copy(alpha = 0.35f), Capsule()).pressable({ qualitySheet() }).padding(horizontal = 11.dp, vertical = 4.dp),
@@ -165,9 +175,7 @@ fun Scrubber(fg: Color, modifier: Modifier = Modifier, compact: Boolean = false)
                 Text(badge, style = M.t.caption.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = 0.8f))
                 Icon(painterResource(R.drawable.ic_chevron_down), tr("Kualiti", "Quality"), tint = fg.copy(alpha = 0.6f), modifier = Modifier.padding(start = 3.dp).size(12.dp))
             }
-            // Tapped, it changes between what is left and the whole length.
-            RollTime(if (total) formatTime(dur) else "-" + formatTime((dur - shown).coerceAtLeast(0)), M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), fg.copy(alpha = 0.65f),
-                Modifier.weight(1f).pointerInput(Unit) { detectTapGestures { Fx.timeTotal.value = !Fx.timeTotal.value; Haptic.tick() } }, end = true, still = dragging)
+            RollTime(right, M.t.caption.copy(fontFamily = Mono, fontSize = 11.5.sp), fg.copy(alpha = 0.65f), Modifier.weight(1f).then(swap), end = true, still = dragging)
         }
     }
 }
@@ -215,29 +223,38 @@ fun SmallIcon(icon: Int, tint: Color, active: Boolean = false, fg: Color = tint,
     ) { Icon(painterResource(icon), label, tint = tint, modifier = Modifier.size(size).graphicsLayer { if (spin == 180f) rotationX = turn.value else rotationZ = turn.value }) }
 }
 
-/** System media volume, kept in sync with the hardware buttons. */
+/** The phone's own volume for music, kept in step with its buttons. */
+@androidx.compose.runtime.Stable
+internal class PhoneVolume(private val am: AudioManager) {
+    val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    var level by mutableIntStateOf(0); private set
+    var bluetooth by mutableStateOf(false); private set
+    private var before = 0
+    fun read() { level = am.getStreamVolume(AudioManager.STREAM_MUSIC); bluetooth = isBluetooth(am) }
+    fun set(v: Int) { val to = v.coerceIn(0, max); if (to != level) { level = to; Haptic.tick(); runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, to, 0) } } }
+    fun mute() { if (level > 0) { before = level; set(0) } else set(before.takeIf { it > 0 } ?: (max / 3).coerceAtLeast(1)) }
+}
+
 @Composable
-fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
+internal fun rememberPhoneVolume(): PhoneVolume {
     val ctx = LocalContext.current
-    val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val max = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
-    var vol by remember { mutableIntStateOf(am.getStreamVolume(AudioManager.STREAM_MUSIC)) }
-    var bt by remember { mutableStateOf(false) }
+    val v = remember { PhoneVolume(ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).also { it.read() } }
     DisposableEffect(Unit) {
-        val r = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) { vol = am.getStreamVolume(AudioManager.STREAM_MUSIC); bt = isBluetooth(am) }
-        }
+        val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) = v.read() }
         val f = IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply { addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY) }
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") ctx.registerReceiver(r, f)
-        bt = isBluetooth(am)
         onDispose { runCatching { ctx.unregisterReceiver(r) } }
     }
-    var before by remember { mutableIntStateOf(0) }
-    fun set(v: Int) { if (v != vol) { vol = v; Haptic.tick(); runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } } }
+    return v
+}
+
+@Composable
+fun VolumeRow(fg: Color, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current; val v = rememberPhoneVolume()
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GlassVolume(vol, max, fg, Modifier.weight(1f), onMute = { if (vol > 0) { before = vol; set(0) } else set(before.takeIf { it > 0 } ?: (max / 3).coerceAtLeast(1)) }, onSet = ::set)
+        GlassVolume(v.level, v.max, fg, Modifier.weight(1f), onMute = { v.mute() }, onSet = { v.set(it) })
         Spacer(Modifier.width(12.dp))
-        GlassIconButton(if (bt) R.drawable.ic_bluetooth else R.drawable.ic_cast, { openOutputSwitcher(ctx) }, size = 54.dp, iconSize = 21.dp, tint = fg, surface = fg.copy(alpha = 0.05f), contentDescription = tr("Peranti bunyi", "Sound device"))
+        GlassIconButton(if (v.bluetooth) R.drawable.ic_bluetooth else R.drawable.ic_cast, { openOutputSwitcher(ctx) }, size = 54.dp, iconSize = 21.dp, tint = fg, surface = fg.copy(alpha = 0.05f), contentDescription = tr("Peranti bunyi", "Sound device"))
     }
 }
 

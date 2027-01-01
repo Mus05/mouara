@@ -28,8 +28,8 @@ android {
         applicationId = "com.mouara.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "5.0"
+        versionCode = 31
+        versionName = "6.0"
         vectorDrawables.useSupportLibrary = true
         // webClient: only for the Google button; without it only e-mail is offered.
         listOf("apiKey" to "FIRE_KEY", "appId" to "FIRE_APP", "projectId" to "FIRE_PROJECT", "databaseUrl" to "FIRE_DB", "webClient" to "FIRE_WEB").forEach { (k, name) ->

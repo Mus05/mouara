@@ -11,6 +11,7 @@ import com.mouara.music.ui.settings.SettingsScreen
 fun RouteContent(route: Route) {
     when (route) {
         Route.Home -> HomeScreen()
+        Route.Shelves -> ShelvesScreen()
         Route.Explore -> ExploreScreen()
         Route.Radio -> RadioScreen()
         Route.Library -> LibraryScreen()
@@ -36,8 +37,8 @@ fun RouteContent(route: Route) {
         is Route.LocalPlaylistPage -> LocalPlaylistScreen(route)
         is Route.Browse -> BrowseScreen(route)
         is Route.LibraryList -> LibraryListScreen(route.kind)
-        Route.Settings -> SettingsScreen()
-        is Route.SettingsPage -> SettingsPage(route.page)
+        Route.Settings -> if (com.mouara.music.ui.shell.LocalDesk.current) SettingsDesk(route) else com.mouara.music.ui.settings.SettingsScreen()
+        is Route.SettingsPage -> if (com.mouara.music.ui.shell.LocalDesk.current) SettingsDesk(route) else com.mouara.music.ui.settings.SettingsPage(route.page)
         Route.Stats -> StatsScreen()
         Route.Identify -> IdentifyScreen()
         Route.Login -> LoginScreen()
