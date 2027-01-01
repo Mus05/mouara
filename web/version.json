@@ -1,32 +1,28 @@
 {
   "source": "https://github.com/Mus05/mouara",
   "android": {
-    "version": "5.0",
-    "versionCode": 30,
-    "date": "2026-12-30",
-    "size": 22887968,
-    "url": "https://github.com/Mus05/mouara/releases/download/v5.0/Mouara-5.0.apk",
-    "sha256": "fe409c5ba4bc0621d09275b1f96e5610b5ebe12a357d09b73f12a3783f1ba1ce",
+    "version": "6.0",
+    "versionCode": 31,
+    "date": "2027-01-01",
+    "size": 23002656,
+    "url": "https://github.com/Mus05/mouara/releases/download/v6.0/Mouara-6.0.apk",
+    "sha256": "d618cb1ca8cd4d6c8a9d8f0ba80cd005d0f146662412c2b8a77980ec2fcd99c6",
     "notes": {
       "ms": [
-        "Rupa baharu: kaca cecair di atas hitam, disinari cahaya daripada cover lagu. Tema cerah tiada lagi",
-        "Pemain jadi cakera kaca. Seret ke tepi untuk tukar lagu, tarik ke bawah untuk tutup",
-        "Ikon baharu, titisan kaca dalam enam warna",
-        "Folder, tag, bintang, playlist pintar, dan import daripada senarai lain",
-        "Karaoke skrin penuh, sunting dan selaraskan lirik, dan kad lirik",
-        "Equalizer parametrik, AutoEq, had kelantangan, dan bunyi hujan atau ombak",
-        "Lima widget baharu, Android Auto, profil, dan mod kanak-kanak",
-        "Guna akaun di beberapa telefon? Kemas kini semuanya"
+        "Rupa baharu dari hujung ke hujung, sama macam Mouara PC: cover lagu memenuhi skrin di belakang semua halaman",
+        "Halaman Utama baharu: seret rak untuk buka rekod satu demi satu",
+        "Pemain seperti poster, dengan tajuk besar atau lirik di atas cover",
+        "Pusingkan telefon: menu di kiri, carian di atas dan pemain di bawah, macam di PC",
+        "Pustaka, album, artis, Carian, Tetapan dan Studio bunyi disusun semula",
+        "Cakera kaca dan cahaya 5.0 masih boleh dipilih di Tetapan > Rupa"
       ],
       "en": [
-        "A new look: liquid glass over black, lit by the cover of the song. The light theme is gone",
-        "The player is a disc of glass. Turn it sideways to change songs, pull it down to close",
-        "New icons, a drop of glass in six colours",
-        "Folders, tags, stars, smart playlists, and imports from other lists",
-        "Full-screen karaoke, editing and timing lyrics, and lyrics cards",
-        "Parametric equalizer, AutoEq, a volume limit, and the sound of rain or waves",
-        "Five new widgets, Android Auto, profiles, and a kids mode",
-        "Your account on several phones? Update all of them"
+        "A new look from edge to edge, the same as Mouara for PC: the cover of the song fills the screen behind every page",
+        "A new Home: pull the shelf to open one record after another",
+        "A player like a poster, with a large title or the lyrics over the cover",
+        "Turn the phone: the menu at the left, search at the top and the player below, as on the PC",
+        "Library, albums, artists, Search, Settings and the sound studio laid out anew",
+        "The glass disc and the light of 5.0 can still be chosen in Settings > Appearance"
       ]
     }
   },
